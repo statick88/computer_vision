@@ -1,0 +1,207 @@
+---
+title: "Quiz Módulo 4: Segmentación y Tracking"
+subtitle: "Sesiones 7-8 — Segmentación Semántica/Instancia, SAM, Tracking Multi-Objeto, Métricas"
+author: "Computer Vision - De Píxeles a IA Multimodal"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+---
+
+# Quiz Módulo 4: Segmentación y Tracking
+
+**Instrucciones**: Selecciona la respuesta correcta. Cada pregunta tiene una única respuesta válida. Tiempo estimado: 20 minutos.
+
+---
+
+## Pregunta 1 — Tipos de Segmentación (Bloom: Entender)
+
+Diferencia clave entre **Segmentación Semántica** e **Segmentación de Instancias**:
+
+A) Semántica: cada píxel → clase; Instancias: cada píxel → (clase, ID instancia) — distingue objetos mismos clase  
+B) Semántica usa U-Net; Instancias usa Mask R-CNN exclusivamente  
+C) Semántica es pixel-level; Instancias es box-level only  
+D) No hay diferencia, son sinónimos  
+
+---
+
+## Pregunta 2 — Arquitectura U-Net (Bloom: Analizar)
+
+En U-Net, las **skip connections** (conexiones de salto) concatenan features del encoder al decoder en misma resolución. Su propósito principal:
+
+A) Reducir parámetros  
+B) **Recuperar información espacial fina** (detalles, bordes) perdida en downsampling  
+C) Permitir entrenamiento más profundo (residual)  
+D) A y B  
+
+---
+
+## Pregunta 3 — Loss para Segmentación (Bloom: Evaluar)
+
+Dataset **muy desbalanceado** (fondo 95%, objeto 5%). ¿Qué loss es **más adecuada**?
+
+A) `CrossEntropyLoss` estándar  
+B) `DiceLoss` / `FocalLoss` / `TverskyLoss` (α=0.3, β=0.7)  
+C) `MSELoss`  
+D) `BCELoss` sin pesos  
+
+---
+
+## Pregunta 4 — Mask R-CNN (Bloom: Entender)
+
+Mask R-CNN extiende Faster R-CNN añadiendo una **rama de máscara** (branch) en paralelo a clasificación y regresión de caja.
+
+La máscara se predice **por RoI** (Region of Interest) usando:
+
+A) `RoIAlign` → FCN pequeña (conv + upsample) → máscara binaria por clase (K×M×M)  
+B) `RoIPool` → Linear → máscara global  
+C) Heatmap regression en toda la imagen  
+D) Pixel-wise classification sin RoI  
+
+---
+
+## Pregunta 5 — Segment Anything Model (SAM) (Bloom: Analizar)
+
+SAM (Meta AI) usa **promptable segmentation**: point prompts, box prompts, text prompts.
+
+El **Image Encoder** (ViT-H/ViT-L/ViT-B) genera embeddings de imagen. El **Prompt Encoder** procesa prompts. El **Mask Decoder** (transformer ligero) predice máscaras.
+
+¿Qué permite **zero-shot generalization** a objetos/dominios no vistos?
+
+A) Entrenamiento en 1B+ máscaras (SA-1B) con **prompt engineering** diverse  
+B) Uso exclusivo de box prompts  
+C) Backbone ResNet en lugar de ViT  
+D) Fine-tuning obligatorio por dominio  
+
+---
+
+## Pregunta 6 — Métricas: IoU vs Dice (Bloom: Entender)
+
+Para una máscara binaria:
+- IoU (Jaccard) = |A ∩ B| / |A ∪ B|
+- Dice (F1) = 2|A ∩ B| / (|A| + |B|)
+
+Relación matemática:
+
+A) Dice = 2 × IoU / (1 + IoU)  
+B) Dice = IoU²  
+C) Dice = IoU + 0.5  
+D) Son idénticas  
+
+---
+
+## Pregunta 7 — Tracking: SORT vs DeepSORT (Bloom: Analizar)
+
+**SORT** (Simple Online Realtime Tracking) usa:
+- Kalman Filter (predicción movimiento)
+- Hungarian Algorithm (asociación detección-track por IoU)
+
+**DeepSORT** añade:
+
+A) **Appearance features** (deep appearance descriptor / Re-ID embedding) para asociación → reduce identity switches  
+B) Particle Filter en lugar de Kalman  
+C) Detección de objetos en cada frame (SORT no detecta)  
+D) Entrenamiento end-to-end diferenciable  
+
+---
+
+## Pregunta 8 — Métricas Tracking: MOTA, IDF1, HOTA (Bloom: Evaluar)
+
+- **MOTA** (Multiple Object Tracking Accuracy): penaliza FP, FN, ID switches
+- **IDF1**: F1 score de identidades (precision/recall de IDs correctos)
+- **HOTA** (Higher Order Tracking Accuracy): balancea detección + asociación
+
+Un tracker tiene **MOTA alta (0.85)** pero **IDF1 baja (0.45)**. ¿Qué problema tiene?
+
+A) **Muchos identity switches** (pierde/reasigna IDs), aunque detecta bien  
+B) Muchas falsas detecciones (FP)  
+C) Muchas detecciones perdidas (FN)  
+D) Baja velocidad  
+
+---
+
+## Pregunta 9 — ByteTrack (Bloom: Entender)
+
+**ByteTrack** mejora tracking asociando **todas** las detecciones (high-score + low-score) en dos etapas:
+1. High-score detections → Kalman + Hungarian (IoU)
+2. Low-score detections → asociar a tracks no emparejados (IoU solo)
+
+Ventaja principal vs DeepSORT:
+
+A) **No requiere Re-ID features** (más rápido, menos GPU), usa solo motion + IoU  
+B) Mejor precisión en occlusiones severas  
+C) Funciona sin detector  
+D) Entrenamiento end-to-end  
+
+---
+
+## Pregunta 10 — Segmentación + Tracking: MOTS / MOTSChallenge (Bloom: Aplicar)
+
+En **MOTS** (Multi-Object Tracking and Segmentation), cada track tiene una **máscara por frame**. Métrica principal: **sMOTSA** (segmentation MOTS Accuracy).
+
+¿Qué penaliza sMOTSA adicionalmente vs MOTA?
+
+A) **Error de segmentación** (IoU máscara < threshold) además de FP/FN/ID switches  
+B) Solo ID switches  
+C) Velocidad de inferencia  
+D) Tamaño de máscara  
+
+---
+
+## Pregunta 11 — Pipeline Segmentación Instancias en Video (Bloom: Crear)
+
+Diseñas sistema para **segmentar y trackear herramientas quirúrgicas** en video laparoscópico (10 clases, occlusiones frecuentes, 30 FPS requeridos).
+
+Arquitectura **recomendada**:
+
+A) Mask R-CNN (ResNet-50-FPN) + DeepSORT (Re-ID) → 15 FPS, alta precisión  
+B) **YOLOv8-seg (nano/small) + ByteTrack** → 30+ FPS, buena precisión, sin Re-ID  
+C) SAM (ViT-H) prompt con box de YOLO + SORT → 2 FPS, zero-shot  
+D) U-Net + Optical Flow (Farneback) → 60 FPS, sin IDs persistentes  
+
+---
+
+## Pregunta 12 — Evaluación Cualitativa (Bloom: Evaluar)
+
+Revisas predicciones de segmentación en video. Observas: **flickering** (parpadeo) de máscaras entre frames consecutivos (IoU frame-t-frame > 0.9 pero máscara "vibra").
+
+¿Qué post-procesamiento **mitiga** esto sin reentrenar?
+
+A) **Temporal smoothing**: filtro Kalman / EMA sobre logits o máscaras binarias  
+B) Aumentar `conf_thresh` del detector  
+C) Cambiar loss a Dice  
+D) Usar backbone más grande  
+
+---
+
+## Clave de Respuestas
+
+| Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
+|----------|-----------|-----------------|-------------|
+| 1 | A | Sesión 7 | Entender |
+| 2 | B | Sesión 7 | Analizar |
+| 3 | B | Sesión 7 | Evaluar |
+| 4 | A | Sesión 7 | Entender |
+| 5 | A | Sesión 8 | Analizar |
+| 6 | A | Sesión 7 | Entender |
+| 7 | A | Sesión 8 | Analizar |
+| 8 | A | Sesión 8 | Evaluar |
+| 9 | A | Sesión 8 | Entender |
+| 10 | A | Sesión 8 | Aplicar |
+| 11 | B | Sesión 8 | Crear |
+| 12 | A | Sesión 8 | Evaluar |
+
+---
+
+## Autoevaluación
+
+- **11-12 correctas**: ✅ Dominio sólido — listo para Módulo 5
+- **9-10 correctas**: ⚠️ Repasar: SAM prompting, métricas tracking (IDF1, HOTA), ByteTrack
+- **<9 correctas**: 🔴 Revisar Labs 4-5 y sesiones 7-8 antes de continuar
+
+---
+
+::: {.callout-tip}
+**Para profundizar**: Revisa `lab-practicos/4_segmentation_sam.qmd` y `lab-practicos/5_tracking_video.qmd` — ejercicios de SAM prompting, ByteTrack, y evaluación MOTS.
+:::

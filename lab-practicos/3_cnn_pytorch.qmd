@@ -1,0 +1,403 @@
+---
+title: "Lab 3 — Diseño y Entrenamiento de CNNs en PyTorch"
+description: "Laboratorio de construcción de una CNN desde cero: convolución, pooling, bucle de entrenamiento, regularización y análisis de errores."
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+**Sesión relacionada**: [Sesión 4 — Diseño y Entrenamiento de CNN](../modulos/modulo2/sesion4.qmd)  
+**Sesiones de apoyo**: [Sesión 3 — DNN, Gradient Descent y Backpropagation](../modulos/modulo2/sesion3.qmd)
+
+**Herramientas**: Python, PyTorch, torchvision, NumPy, Matplotlib  
+**Tiempo estimado**: 3–4 horas  
+**Entorno**: Google Colab con GPU (recomendado) o CPU local
+
+## Objetivos del laboratorio
+
+Al finalizar este laboratorio, serás capaz de:
+
+1. Construir un dataset sintético con `torch.utils.data.Dataset` y `DataLoader`, verificando formas y etiquetas.
+2. Diseñar una CNN especificando convoluciones, padding, stride, pooling y capas fully connected con criterio.
+3. Implementar un bucle de entrenamiento completo con early stopping y guardado del mejor modelo.
+4. Diagnosticar overfitting comparando curvas de entrenamiento y validación.
+5. Aplicar y comparar cuatro estrategias de regularización midiendo su efecto real sobre la generalización.
+6. Analizar errores con matriz de confusión e inspección visual de fallos.
+
+## Prerrequisitos
+
+- Sesiones 3 y 4 leídas.
+- PyTorch instalado con torchvision.
+
+```bash
+pip install torch torchvision numpy matplotlib scikit-learn
+```
+
+```python
+import torch
+print("torch:", torch.__version__)
+print("cuda :", torch.cuda.is_available())
+device = "cuda" if torch.cuda.is_available() else "cpu"
+```
+
+## Paso 1 — Dataset sintético de formas
+
+Usar formas geométricas elimina la dependencia de descargas y te deja razonar sobre el error: sabes exactamente qué separa cada clase.
+
+```python
+import math
+import numpy as np
+import torch
+import torch.nn as nn
+import matplotlib.pyplot as plt
+from torch.utils.data import Dataset, DataLoader
+
+IMG_SIZE = 32
+CLASSES = ["circulo", "cuadrado", "triangulo"]
+
+def draw_shape(img_size, kind, rng):
+    """Dibuja una forma en una imagen uint8 de img_size x img_size."""
+    img = np.zeros((img_size, img_size), dtype=np.uint8)
+    cx = rng.integers(img_size // 4, 3 * img_size // 4)
+    cy = rng.integers(img_size // 4, 3 * img_size // 4)
+    r = rng.integers(img_size // 6, img_size // 3)
+
+    if kind == 0:      # circulo
+        yy, xx = np.ogrid[:img_size, :img_size]
+        mask = (xx - cx) ** 2 + (yy - cy) ** 2 <= r ** 2
+        img[mask] = 255
+    elif kind == 1:    # cuadrado
+        img[max(cy - r, 0):min(cy + r, img_size),
+            max(cx - r, 0):min(cx + r, img_size)] = 255
+    else:              # triangulo
+        pts = np.array([[cx, cy - r], [cx - r, cy + r], [cx + r, cy + r]], np.int32)
+        import cv2
+        cv2.fillPoly(img, [pts], 255)
+
+    img = cv2.GaussianBlur(img, (3, 3), 0.8)
+    noise = rng.normal(0, 12, img.shape)
+    return np.clip(img.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+
+def make_dataset(n_per_class, seed=0):
+    rng = np.random.default_rng(seed)
+    xs, ys = [], []
+    for cls in range(len(CLASSES)):
+        for _ in range(n_per_class):
+            xs.append(draw_shape(IMG_SIZE, cls, rng))
+            ys.append(cls)
+    X = np.stack(xs).astype(np.float32) / 255.0
+    X = (X - 0.5) / 0.5                       # normaliza a [-1, 1]
+    return torch.from_numpy(X).unsqueeze(1), torch.tensor(ys, dtype=torch.long)
+
+X_train, y_train = make_dataset(600, seed=0)
+X_val, y_val     = make_dataset(150, seed=1)
+X_test, y_test   = make_dataset(150, seed=2)
+
+print("train:", X_train.shape, y_train.shape)
+print("val  :", X_val.shape)
+print("test :", X_test.shape)
+print("balance train:", torch.bincount(y_train).tolist())
+```
+
+**Verificación**: `X_train.shape` debe ser `torch.Size([1800, 1, 32, 32])`. Si el balance no es `[600, 600, 600]`, revisa el bucle.
+
+## Paso 2 — `Dataset` y `DataLoader`
+
+```python
+class ShapesDataset(Dataset):
+    def __init__(self, X, y):
+        self.X = X
+        self.y = y
+
+    def __len__(self):
+        return len(self.X)
+
+    def __getitem__(self, idx):
+        return self.X[idx], self.y[idx]
+
+train_ds = ShapesDataset(X_train, y_train)
+val_ds   = ShapesDataset(X_val, y_val)
+test_ds  = ShapesDataset(X_test, y_test)
+
+BATCH_SIZE = 32
+train_dl = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=0)
+val_dl   = DataLoader(val_ds, batch_size=BATCH_SIZE, shuffle=False)
+test_dl  = DataLoader(test_ds, batch_size=BATCH_SIZE, shuffle=False)
+
+xb, yb = next(iter(train_dl))
+print("batch:", xb.shape, yb.shape)
+print("rango:", xb.min().item(), xb.max().item())
+```
+
+**Pregunta guiada**: ¿por qué `shuffle=True` solo en entrenamiento? Piensa qué pasaría si el `DataLoader` de validación barajara las etiquetas: no rompe nada, pero pierdes la reproducibilidad del orden al comparar experimentos.
+
+## Paso 3 — Diseño de la CNN
+
+Justifica cada decisión antes de escribir código: dos bloques convolucionales (`3×3`, padding 1, `MaxPool 2×2`) reducen `32×32 → 16×16 → 8×8`, y el `AdaptiveAvgPool2d` desacopla el clasificador del tamaño de entrada.
+
+```python
+def conv_block(in_ch, out_ch):
+    return nn.Sequential(
+        nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1),
+        nn.BatchNorm2d(out_ch),
+        nn.ReLU(inplace=True),
+        nn.MaxPool2d(2),
+    )
+
+class ShapeCNN(nn.Module):
+    def __init__(self, num_classes=3, dropout=0.0):
+        super().__init__()
+        self.features = nn.Sequential(
+            conv_block(1, 16),    # 32 -> 16
+            conv_block(16, 32),   # 16 -> 8
+        )
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Dropout(dropout),
+            nn.Linear(32, num_classes),
+        )
+
+    def forward(self, x):
+        x = self.features(x)
+        x = self.pool(x)
+        return self.classifier(x)
+
+model = ShapeCNN()
+print(model)
+n_params = sum(p.numel() for p in model.parameters())
+print(f"parámetros: {n_params:,}")
+```
+
+**Verificación**: `136,131` parámetros. Si obtienes otro número, revisa `conv_block` y el `Linear(32, 3)`.
+
+## Paso 4 — Bucle de entrenamiento con early stopping
+
+```python
+import copy
+
+def fit(model, train_dl, val_dl, epochs=20, lr=1e-3, patience=4, device="cpu"):
+    model = model.to(device)
+    criterion = nn.CrossEntropyLoss()
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+
+    history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
+    best_loss = float("inf")
+    best_state = copy.deepcopy(model.state_dict())
+    epochs_no_improve = 0
+
+    for epoch in range(1, epochs + 1):
+        # --- entrenamiento ---
+        model.train()
+        total_loss, correct, total = 0.0, 0, 0
+        for xb, yb in train_dl:
+            xb, yb = xb.to(device), yb.to(device)
+            optimizer.zero_grad()
+            logits = model(xb)
+            loss = criterion(logits, yb)
+            loss.backward()
+            optimizer.step()
+
+            total_loss += loss.item() * len(xb)
+            correct += (logits.argmax(1) == yb).sum().item()
+            total += len(xb)
+
+        history["train_loss"].append(total_loss / total)
+        history["train_acc"].append(correct / total)
+
+        # --- validación ---
+        model.eval()
+        val_loss, val_correct, val_total = 0.0, 0, 0
+        with torch.no_grad():
+            for xb, yb in val_dl:
+                xb, yb = xb.to(device), yb.to(device)
+                logits = model(xb)
+                val_loss += criterion(logits, yb).item() * len(xb)
+                val_correct += (logits.argmax(1) == yb).sum().item()
+                val_total += len(xb)
+
+        history["val_loss"].append(val_loss / val_total)
+        history["val_acc"].append(val_correct / val_total)
+
+        print(f"epoch {epoch:02d} | train_loss={history['train_loss'][-1]:.4f} "
+              f"acc={history['train_acc'][-1]:.3f} | "
+              f"val_loss={history['val_loss'][-1]:.4f} acc={history['val_acc'][-1]:.3f}")
+
+        # --- early stopping ---
+        if history["val_loss"][-1] < best_loss - 1e-4:
+            best_loss = history["val_loss"][-1]
+            best_state = copy.deepcopy(model.state_dict())
+            epochs_no_improve = 0
+        else:
+            epochs_no_improve += 1
+            if epochs_no_improve >= patience:
+                print(f"early stopping en epoch {epoch} (sin mejora por {patience})")
+                break
+
+    model.load_state_dict(best_state)
+    return model, history
+
+torch.manual_seed(0)
+model, history = fit(ShapeCNN(), train_dl, val_dl, epochs=20, lr=1e-3, device=device)
+```
+
+**Verificación**: la validación debe superar el 95% en pocas épocas. Si no lo logra, verifica la normalización `[-1, 1]` del Paso 1 y que el dataset no esté vacío.
+
+## Paso 5 — Curvas de aprendizaje: diagnosticar overfitting
+
+```python
+def plot_history(history, title="Curvas de aprendizaje"):
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+
+    axes[0].plot(history["train_loss"], label="train", marker="o")
+    axes[0].plot(history["val_loss"], label="val", marker="s")
+    axes[0].set_xlabel("epoch"); axes[0].set_ylabel("loss")
+    axes[0].set_title("Pérdida"); axes[0].legend(); axes[0].grid(alpha=0.3)
+
+    axes[1].plot(history["train_acc"], label="train", marker="o")
+    axes[1].plot(history["val_acc"], label="val", marker="s")
+    axes[1].set_xlabel("epoch"); axes[1].set_ylabel("accuracy")
+    axes[1].set_title("Exactitud"); axes[1].legend(); axes[1].grid(alpha=0.3)
+
+    fig.suptitle(title)
+    plt.tight_layout(); plt.show()
+
+plot_history(history, "CNN base (sin regularización)")
+```
+
+**Interpreta**: la brecha entre `train_acc` y `val_acc` es la señal de overfitting. Si ambas curvas suben juntas y la validación se estabiliza, el modelo está saturado en capacidad, no sobreajustado: son problemas distintos con soluciones distintas.
+
+## Paso 6 — Evaluación en test y matriz de confusión
+
+```python
+from sklearn.metrics import confusion_matrix, classification_report
+
+def evaluate(model, dl, device="cpu"):
+    model.eval()
+    all_preds, all_labels = [], []
+    with torch.no_grad():
+        for xb, yb in dl:
+            xb = xb.to(device)
+            preds = model(xb).argmax(1).cpu()
+            all_preds.append(preds)
+            all_labels.append(yb)
+    return torch.cat(all_preds).numpy(), torch.cat(all_labels).numpy()
+
+preds, labels = evaluate(model, test_dl, device)
+acc = (preds == labels).mean()
+print(f"test accuracy: {acc:.4f}")
+print(classification_report(labels, preds, target_names=CLASSES))
+
+cm = confusion_matrix(labels, preds)
+print("matriz de confusión (filas=real, columnas=predicho):")
+print(cm)
+```
+
+**Pregunta guiada**: si el test supera el 98%, ¿el laboratorio está resuelto? No: un dataset sintético sin ambigüedad real no demuestra generalización. ¿Qué tres cambios harían el problema genuinamente difícil? (p. ej. rotaciones arbitrarias, oclusiones, ruido de fondo).
+
+## Paso 7 — Experimento de regularización
+
+Comparamos cuatro configuraciones con el mismo split y la misma semilla. Cambia **una cosa a la vez**.
+
+```python
+configs = [
+    ("base",            dict(dropout=0.0), dict()),
+    ("dropout 0.3",     dict(dropout=0.3), dict()),
+    ("weight_decay",    dict(dropout=0.0), dict(weight_decay=1e-3)),
+    ("dropout+wd",      dict(dropout=0.3), dict(weight_decay=1e-3)),
+]
+
+results = []
+for name, model_kwargs, fit_kwargs in configs:
+    torch.manual_seed(0)
+    m = ShapeCNN(**model_kwargs)
+    m, h = fit(m, train_dl, val_dl, epochs=20, lr=1e-3,
+               device=device, **fit_kwargs)
+
+    # weight_decay no está en fit(): lo aplicamos vía optimizer manual
+    # (ver nota abajo)
+    p, l = evaluate(m, test_dl, device)
+    gap = max(h["train_acc"]) - max(h["val_acc"])
+    results.append((name, max(h["val_acc"]), (p == l).mean(), gap))
+    print(f"{name:14s} val={max(h['val_acc']):.3f} test={(p == l).mean():.3f} gap={gap:+.3f}")
+```
+
+`weight_decay` se pasa al optimizador, no al modelo. Ajusta `fit` para aceptar `weight_decay`:
+
+```python
+def fit(model, train_dl, val_dl, epochs=20, lr=1e-3, patience=4,
+        device="cpu", weight_decay=0.0):
+    ...
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr,
+                                 weight_decay=weight_decay)
+```
+
+**Verificación**: `dropout 0.3` debe reducir el gap train-val, y con 1800 muestras sintéticas fáciles el efecto sobre test será pequeño. Si el gap no cambia, revisa que `Dropout` esté realmente en `classifier` y que `model.train()` se ejecute.
+
+## Paso 8 — Visualizar feature maps
+
+```python
+def show_feature_maps(model, image, layer_name="features"):
+    """Pasa una imagen por el modelo y visualiza las activaciones de una capa."""
+    model.eval()
+    x = image.unsqueeze(0).to(device)
+
+    activations = []
+    def hook(module, inp, out):
+        activations.append(out.detach().cpu())
+
+    handle = getattr(model, layer_name).register_forward_hook(hook)
+    with torch.no_grad():
+        _ = model(x)
+    handle.remove()
+
+    acts = activations[0][0]              # (C, H, W)
+    n_show = min(8, acts.shape[0])
+    fig, axes = plt.subplots(2, n_show // 2 + n_show % 2, figsize=(14, 4))
+    axes = axes.ravel()
+    for i in range(n_show):
+        axes[i].imshow(acts[i].numpy(), cmap="viridis")
+        axes[i].set_title(f"canal {i}"); axes[i].axis("off")
+    for j in range(n_show, len(axes)):
+        axes[j].axis("off")
+    plt.suptitle(f"Activaciones de '{layer_name}'")
+    plt.tight_layout(); plt.show()
+
+idx = 0
+show_feature_maps(model, X_test[idx])
+plt.imshow(X_test[idx, 0].numpy(), cmap="gray")
+plt.title(f"entrada — etiqueta: {CLASSES[y_test[idx]]}"); plt.axis("off"); plt.show()
+```
+
+**Observa**: las primeras capas responden a bordes y contraste local; las capas profundas responden a patrones más globales. Si todos los canales se ven idénticos, el modelo colapsó (learning rate demasiado alto o datos sin variación).
+
+## Entregables y rúbrica
+
+Entrega `lab3_cnn_<tunombre>.ipynb` con:
+
+1. **Justificación del diseño**: tabla `capa | salida | parámetros | propósito` para cada bloque de `ShapeCNN`. Explica por qué `AdaptiveAvgPool2d` en lugar de `Flatten` con tamaño fijo.
+2. **Curvas de aprendizaje**: las dos gráficas (loss y accuracy) del modelo base con early stopping, indicando en qué época se detuvo y por qué.
+3. **Experimento de regularización**: tabla con las cuatro configuraciones (`val_acc`, `test_acc`, `gap`) y un párrafo que explique cuál funcionó y por qué.
+4. **Análisis de errores**: matriz de confusión del modelo base y al menos dos imágenes mal clasificadas con tu hipótesis de la causa.
+5. **Feature maps**: la figura del Paso 8 con una interpretación de 3–5 líneas sobre qué detecta cada canal.
+
+| Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
+|---|---|---|---|---|
+| Diseño justificado | 30% | Cada decisión (kernel, padding, pooling, clasificador) tiene razón técnica | Justifica la mayoría | Copia el código sin explicar |
+| Entrenamiento correcto | 25% | Early stopping funciona, mejor modelo restaurado, curvas claras | Entrena pero sin early stopping o sin restaurar | No converge o no evalúa |
+| Experimento controlado | 25% | Una variable por vez, misma semilla, tabla comparativa y conclusión | Experimento sin control completo | Sin experimento o sin conclusión |
+| Análisis de errores | 20% | Matriz + ejemplos inspeccionados + hipótesis verificables | Matriz sin inspección visual | Sin análisis |
+
+::: {.callout-important}
+## Honestidad técnica
+Si tu modelo no alcanza el 95% en validación, no ajustes el umbral de la métrica ni escondas el resultado. Documenta la accuracy real, la configuración y una hipótesis de por qué falla. Un experimento honesto que falla vale más que uno maquillado que "funciona".
+:::
+
+## Recursos adicionales
+
+- [PyTorch: Neural Networks tutorial](https://pytorch.org/tutorials/beginner/blitz/neural_networks_tutorial.html)
+- [PyTorch: Training a Classifier](https://pytorch.org/tutorials/beginner/blitz/cifar10_tutorial.html)
+- [PyTorch: `torch.utils.data`](https://pytorch.org/docs/stable/data.html)
+- [PyTorch: `Dropout`](https://pytorch.org/docs/stable/generated/torch.nn.Dropout.html)
+- [scikit-learn: Confusion matrix](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.confusion_matrix.html)

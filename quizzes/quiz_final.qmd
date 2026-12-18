@@ -1,0 +1,408 @@
+---
+title: "Quiz Final Integrador: Computer Vision - De Píxeles a IA Multimodal"
+subtitle: "Evaluación Global — Módulos 1-5 (Sesiones 1-12)"
+author: "Computer Vision - De Píxeles a IA Multimodal"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+---
+
+# Quiz Final Integrador
+
+**Instrucciones**: Este quiz evalúa competencias transversales integrando todos los módulos. 25 preguntas, única respuesta correcta. Tiempo: 40 minutos.
+
+---
+
+## Sección A: Fundamentos y Procesamiento Clásico (Módulo 1)
+
+### Pregunta 1 — Pipeline Clásico vs Deep Learning (Bloom: Analizar)
+
+¿En qué escenario **NO** es recomendable usar pipeline clásico (OpenCV: filtros, umbralización, morfología, contornos) y **SÍ** Deep Learning?
+
+A) Detectar círculos perfectos en fondo uniforme (ej. monedas en mesa blanca)  
+B) Segmentar defectos superficiales **variables** en piezas metálicas con texturas complejas  
+C) Contar objetos por color en cinta transportadora controlada  
+D) Alinear documentos por esquinas (detección de corners)  
+
+---
+
+### Pregunta 2 — Preprocesamiento para CNN (Bloom: Aplicar)
+
+Entrenas CNN para clasificación. Tus imágenes tienen **iluminación variable** y **ruido Gaussiano**. Secuencia óptima de preprocesamiento:
+
+A) `GaussianBlur` → `CLAHE` (ecualización adaptativa) → Normalize ImageNet  
+B) `EqualizeHist` → `GaussianBlur` → Normalize  
+C) `MedianBlur` → `Threshold(Otsu)` → Resize  
+D) Solo `Resize` + `Normalize` (la CNN aprende invariancias)  
+
+---
+
+## Sección B: CNNs y Transfer Learning (Módulo 2)
+
+### Pregunta 3 — Receptive Field Efectivo (Bloom: Analizar)
+
+ResNet-50: stem (conv7×7, s=2) + maxpool(3×3, s=2) + 4 stages (conv3×3).
+¿Cuál es el **receptive field** aproximado de una neurona en la salida final (stage 4, stride 32)?
+
+A) ~32 px  
+B) ~100 px  
+C) ~200 px  
+D) ~400 px  
+
+---
+
+### Pregunta 4 — Fine-tuning Strategy (Bloom: Evaluar)
+
+Dataset: **500 imágenes, 10 clases**, dominio médico (diferente a ImageNet). Modelo: EfficientNet-B0 preentrenado.
+
+Estrategia **menos recomendable**:
+
+A) Congelar stem + stages 1-3, fine-tune stage 4 + head, lr=1e-3  
+B) Fine-tune **todo** con lr=1e-4, weight decay=1e-2, 50 epochs  
+C) Congelar **todo**, solo head, lr=1e-2, 20 epochs  
+D) Progressive unfreezing: head → stage 4 → stage 3 → ... con lr decreciente  
+
+---
+
+### Pregunta 5 — Métricas Desbalanceo (Bloom: Analizar)
+
+Clasificación 3 clases: distribución 70% / 20% / 10%. Modelo: Acc=85%, pero clase minoritaria Recall=0.30.
+
+¿Qué métrica **revela** el problema mejor que Accuracy?
+
+A) **Macro F1** (promedia F1 por clase, penaliza clases minoritarias)  
+B) Micro F1  
+C) AUC-ROC (one-vs-rest)  
+D) Precision@1  
+
+---
+
+## Sección C: Object Detection (Módulo 3)
+
+### Pregunta 6 — Anchor-Free vs Anchor-Based (Bloom: Entender)
+
+YOLOv8 (anchor-free) vs YOLOv5 (anchor-based). Ventaja **crítica** de anchor-free en **dominio nuevo** (ej. imágenes satelitales, objetos alargados irregulares):
+
+A) No requiere **clustering de anchors** previo → generaliza mejor a aspect ratios no vistos  
+B) Entrena 3x más rápido  
+C) No usa NMS  
+D) Elimina necesidad de FPN  
+
+---
+
+### Pregunta 7 — mAP@[0.5:0.95] Interpretation (Bloom: Evaluar)
+
+Modelo A: mAP@0.5=0.80, mAP@[0.5:0.95]=0.50  
+Modelo B: mAP@0.5=0.70, mAP@[0.5:0.95]=0.60
+
+Para **inspección de calidad** donde **localización precisa** es crítica (medir dimensiones defecto):
+
+A) **Modelo B** — mayor mAP@[0.5:0.95] indica cajas más ajustadas  
+B) Modelo A — mayor mAP@0.5 indica más detecciones  
+C) Son equivalentes  
+D) Ninguno sirve  
+
+---
+
+### Pregunta 8 — Data Augmentation Detection (Bloom: Aplicar)
+
+¿Cuál augmentation **cambia distribución de tamaños** de objetos relativos a imagen, requiriendo ajuste de anchors/heads?
+
+A) `Mosaic` (4 imágenes en 1)  
+B) `MixUp` (interpolación lineal imágenes + labels)  
+C) `CopyPaste` (copiar instancias entre imágenes)  
+D) Todas las anteriores  
+
+---
+
+## Sección D: Segmentación y Tracking (Módulo 4)
+
+### Pregunta 9 — Loss Segmentación Desbalanceada (Bloom: Evaluar)
+
+Segmentación binaria: fondo 98%, objeto 2%. Loss **óptima** combinando región y borde:
+
+A) **Dice + Focal Tversky (α=0.3, β=0.7) + Boundary Loss** (distancia a contorno)  
+B) CrossEntropy con weight=[0.02, 0.98]  
+C) BCE + Dice  
+D) IoU Loss sola  
+
+---
+
+### Pregunta 10 — SAM Prompting (Bloom: Analizar)
+
+Usas SAM (ViT-B) para segmentación interactiva. Usuario da **point prompt** (click positivo) en objeto.
+
+El **Prompt Encoder** procesa el punto como:
+
+A) **Positional encoding** (coordenadas) + **learned embedding** (tipo: point/box/text) → suma → MLP → embedding  
+B) Solo coordenadas normalizadas  
+C) Heatmap Gaussiano centrado en punto  
+D) One-hot encoding de ubicación  
+
+---
+
+### Pregunta 11 — Tracking: Identity Switches (Bloom: Evaluar)
+
+Tracker ByteTrack en video crowds (mucha oclusión). Métricas: MOTA=0.75, IDF1=0.55, **ID Switches=120** (alto).
+
+Acción **más efectiva** para reducir ID switches **sin reentrenar detector**:
+
+A) Aumentar `track_buffer` (frames para mantener track perdido) + ajustar `match_thresh` (IoU asociación)  
+B) Cambiar a DeepSORT con Re-ID  
+C) Entrenar detector con más datos  
+D) Reducir `conf_thresh` del detector  
+
+---
+
+### Pregunta 12 — Segmentación Video: Consistencia Temporal (Bloom: Crear)
+
+Segmentas video frame-a-frame con Mask R-CNN. Observas **flickering** (máscaras vibran entre frames).
+
+Solución **arquitectónica** (no post-proceso):
+
+A) **Video Instance Segmentation** (ej. Mask2Former Video, SeqFormer) — attention temporal / memory tokens  
+B) Usar backbone más grande (ResNet-101 → Swin-L)  
+C) Aumentar `score_thresh`  
+D) Entrenar con augmentations temporales  
+
+---
+
+## Sección E: Vision Transformers y Multimodal (Módulo 5)
+
+### Pregunta 13 — ViT vs CNN: Inductive Bias (Bloom: Analizar)
+
+CNN tiene **inductive bias** fuerte: translation equivariance, locality. ViT **no** (atención global).
+
+¿Qué implica para **datos limitados** (pocos miles de imágenes)?
+
+A) **CNN converge mejor** con pocos datos; ViT requiere preentrenamiento masivo (JFT-300M, ImageNet-21k)  
+B) ViT siempre supera a CNN  
+C) ViT no necesita data augmentation  
+D) Son equivalentes  
+
+---
+
+### Pregunta 14 — Positional Embedding Interpolation (Bloom: Aplicar)
+
+ViT-B/16 preentrenado 224×224 (196 patches). Fine-tuneas en **512×512** (1024 patches).
+
+Técnica estándar para **positional embeddings**:
+
+A) **Interpolación bicúbica** de pos_embed (196→1024) manteniendo token CLS  
+B) Reentrenar pos_embed desde cero (random init)  
+C) Usar pos_embed sinusoidal fijo (sin parámetros)  
+D) Duplicar pos_embed (tile)  
+
+---
+
+### Pregunta 15 — CLIP: Zero-Shot vs Linear Probe (Bloom: Evaluar)
+
+Evalúas CLIP ViT-B/32 en tu dominio (clasificación 50 clases, 1k imgs/clase).
+
+- **Zero-shot**: 68% top-1
+- **Linear probe** (congela CLIP, entrena Linear en features): 82% top-1
+- **Full fine-tune**: 87% top-1
+
+Conclusión **correcta**:
+
+A) **Linear probe aprovecha features preentrenados** sin distorsionarlas; zero-shot limitado por prompt engineering; full fine-tune óptimo si datos suficientes  
+B) Zero-shot es mejor que linear probe  
+C) Full fine-tune siempre sobreajusta  
+D) CLIP no sirve para este dominio  
+
+---
+
+### Pregunta 16 — Attention Visualization: CLS Token (Bloom: Entender)
+
+En ViT, el token `[CLS]` agrega información global. Para **localizar** objeto en imagen (weakly supervised localization), usas:
+
+A) **Attention map del token CLS** (última capa, promedio heads) → heatmap sobre parches  
+B) Grad-CAM en última capa conv (no aplica a ViT puro)  
+C) Features del token CLS + classifier weights (CAM)  
+D) A y C son válidas para ViT  
+
+---
+
+### Pregunta 17 — Multimodal Retrieval: FAISS Index (Bloom: Aplicar)
+
+Indexas 1M embeddings CLIP imagen (512-d) para búsqueda por texto.
+
+Configuración **FAISS óptima** balanceando memoria, velocidad, recall:
+
+A) `IVF1024,PQ32` (IVF: inverted file, PQ: product quantization) → ~50ms, recall@10 > 0.95  
+B) `Flat` (brute force) → exacto pero ~200ms  
+C) `HNSW32` → ~5ms pero mayor memoria  
+D) `IVF65536,Flat` → muy lento en build  
+
+---
+
+### Pregunta 18 — BLIP: VQA vs Captioning (Bloom: Analizar)
+
+BLIP usa **mismo encoder/decoder** para VQA y Captioning. Diferencia clave en **forward pass**:
+
+A) **VQA**: question + image → Text Encoder (bidireccional) → Text Decoder (causal) → answer  
+   **Captioning**: image → Text Decoder (causal) → caption (sin question)  
+B) VQA usa solo encoder; Captioning usa solo decoder  
+C) Arquitecturas completamente separadas  
+D) No hay diferencia  
+
+---
+
+## Sección F: Integración Transversal y Casos Prácticos
+
+### Pregunta 19 — Sistema Completo: Detección + Segmentación + Tracking (Bloom: Crear)
+
+Diseñas: **Detección de peatones** → **Segmentación instancia** → **Tracking** en video tráfico (30 FPS, 1080p).
+
+Pipeline **producción** (latencia < 33ms/frame):
+
+A) **YOLOv8-seg-n + ByteTrack** (shared backbone) → ~15ms/frame en T4 GPU  
+B) Faster R-CNN + Mask R-CNN + DeepSORT → ~200ms/frame  
+C) SAM (ViT-H) prompt por frame + SORT → ~500ms/frame  
+D) Cascade R-CNN + Mask R-CNN + QDTrack → ~100ms/frame  
+
+---
+
+### Pregunta 20 — Domain Adaptation: Sim2Real (Bloom: Evaluar)
+
+Entrenas detector en **datos sintéticos** (Unity/Unreal, 100k imgs, perfect labels). Despliegas en real (cámaras fábrica).
+
+Brecha principal y mitigación **más efectiva**:
+
+A) **Domain gap** (texturas, iluminación, ruido) → **Domain Randomization** (augmentations agresivas) + **Fine-tune con pocos datos reales** (1-5k)  
+B) Solo fine-tune con datos reales  
+C) Usar solo datos reales  
+D) Entrenar GAN para traducir sim→real  
+
+---
+
+### Pregunta 21 — Active Learning Loop (Bloom: Crear)
+
+Budget: etiquetar 2,000 imágenes de 50,000 sin etiquetar. Modelo actual: mAP@0.5=0.72.
+
+Estrategia **active learning** óptima:
+
+A) **Uncertainty sampling** (entropía predicción / margin) + **Diversity** (core-set / clustering embeddings) → batch 500 × 4 iteraciones  
+B) Aleatorio 2,000  
+C) Solo las de menor confidence  
+D) Solo las de mayor loss  
+
+---
+
+### Pregunta 22 — Model Compression: Deployment Edge (Bloom: Aplicar)
+
+Despliegas YOLOv8s (22M params) en **Jetson Orin** (embedded, 30 TOPS). Requisito: 30 FPS, 1080p.
+
+Técnicas **combinadas** óptimas:
+
+A) **Export ONNX → TensorRT (FP16/INT8 calibration) + LoRA fine-tune si accuracy drop > 2%**  
+B) Solo FP32 ONNX  
+C) Podar 50% canales sin fine-tune  
+D) Distilación a YOLOv8n sin cuantización  
+
+---
+
+### Pregunta 23 — Evaluation: Out-of-Distribution (OOD) Detection (Bloom: Analizar)
+
+Tu clasificador (ResNet-50, 10 clases) en producción. Llega imagen **OOD** (ej. texto, textura, clase no entrenada).
+
+Softmax confidence: 0.92 (falso positivo alta confianza).
+
+Método **efectivo** para detectar OOD **sin reentrenar**:
+
+A) **Temperature Scaling** + **Mahalanobis distance** en penúltima capa features  
+B) Solo threshold en softmax (ej. < 0.8)  
+C) Ensemble de 5 modelos  
+D) Rotación de test-time augmentation  
+
+---
+
+### Pregunta 24 — MLOps: Monitoring Drift (Bloom: Evaluar)
+
+Monitoreas modelo en producción. Métricas: **Prediction drift** (distribución softmax cambia), **Feature drift** (embeddings cambian), **Label drift** (distribución clases reales cambia).
+
+¿Qué drift **requiere reentrenamiento urgente**?
+
+A) **Label drift** (covariate shift + concept shift) — la tarea cambió  
+B) Prediction drift solo  
+C) Feature drift solo  
+D) Ninguno requiere reentrenamiento  
+
+---
+
+### Pregunta 25 — Ethics: Bias en Computer Vision (Bloom: Evaluar)
+
+Tu detector de personas (YOLOv8) tiene **Recall 0.95** en grupo A y **0.70** en grupo B (diferencia tono de piel, oclusión cultural).
+
+Acción **ética y técnica** prioritaria:
+
+A) **Auditar** con dataset balanceado por subgrupos → **Re-weighting loss** / **Subgroup augmentation** / **Data collection** dirigido → Documentar limitaciones en Model Card  
+B) Desplegar igual (promedio 0.82 es bueno)  
+C) Subir `conf_thresh` para grupo B  
+D) Eliminar grupo B del dataset  
+
+---
+
+## Clave de Respuestas
+
+| Pregunta | Respuesta | Módulo | Bloom |
+|----------|-----------|--------|-------|
+| 1 | B | 1 | Analizar |
+| 2 | A | 1 | Aplicar |
+| 3 | D | 2 | Analizar |
+| 4 | B | 2 | Evaluar |
+| 5 | A | 2 | Analizar |
+| 6 | A | 3 | Entender |
+| 7 | A | 3 | Evaluar |
+| 8 | D | 3 | Aplicar |
+| 9 | A | 4 | Evaluar |
+| 10 | A | 4 | Analizar |
+| 11 | A | 4 | Evaluar |
+| 12 | A | 4 | Crear |
+| 13 | A | 5 | Analizar |
+| 14 | A | 5 | Aplicar |
+| 15 | A | 5 | Evaluar |
+| 16 | D | 5 | Entender |
+| 17 | A | 5 | Aplicar |
+| 18 | A | 5 | Analizar |
+| 19 | A | 1-4 | Crear |
+| 20 | A | 1-5 | Evaluar |
+| 21 | A | 2,5 | Crear |
+| 22 | A | 3,5 | Aplicar |
+| 23 | A | 2 | Analizar |
+| 24 | A | Transversal | Evaluar |
+| 25 | A | Transversal | Evaluar |
+
+---
+
+## Puntuación y Certificación
+
+| Rango | Nivel | Acción Recomendada |
+|-------|-------|-------------------|
+| 23-25 | **Experto** ✅ | Listo para roles CV Senior / Lead |
+| 20-22 | **Avanzado** ⚡ | Profundizar en 1-2 áreas débiles |
+| 17-19 | **Intermedio** ⚠️ | Repasar Módulos 3-5 + Labs |
+| 14-16 | **Básico** 🔴 | Revisar Módulos 1-2 + Labs 1-3 |
+| <14 | **Insuficiente** ❌ | Recurso completo desde Módulo 1 |
+
+---
+
+## Próximos Pasos
+
+1. **Proyecto Final Integrador** → Aplica todo en caso real end-to-end
+2. **Especialización**: Medical CV / Autonomous Driving / Industrial Inspection / Generative CV
+3. **Portfolio**: Publica 3 proyectos en GitHub con: README, requirements, demo, Model Card
+4. **Certificación**: Completa proyecto final con rúbrica pública ≥ 85/100
+
+---
+
+::: {.callout-tip}
+**Recursos de repaso por módulo**:
+- M1: `lab-practicos/1_opencv_fundamentals.qmd`
+- M2: `lab-practicos/2_cnn_transfer_learning.qmd`
+- M3: `lab-practicos/3_yolo_detection.qmd`
+- M4: `lab-practicos/4_segmentation_sam.qmd`, `lab-practicos/5_tracking_video.qmd`
+- M5: `lab-practicos/9_vit_multimodal.qmd`
+:::

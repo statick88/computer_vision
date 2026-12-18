@@ -1,0 +1,512 @@
+---
+title: "DNN, Gradient Descent y Backpropagation"
+description: "Redes neuronales densas, funciones de activación, pérdida, descenso de gradiente y retropropagación desde cero"
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+```{=html}
+<div class="sesion-meta">
+  <span class="badge modulo">Módulo 2</span>
+  <span class="badge sesion">Sesión 3 de 12</span>
+  <span class="badge tiempo">⏱️ Tiempo estimado: 5 horas</span>
+  <span class="badge dificultad difficulty-medium">⭐⭐ Nivel de dificultad</span>
+</div>
+```
+
+## Objetivos de aprendizaje
+
+Al finalizar esta sesión, el estudiante será capaz de:
+
+<div class="objetivo-aprendizaje">
+
+1. **Explicar** el funcionamiento de una neurona artificial, las funciones de activación (sigmoide, ReLU, softmax) y la pérdida de entropía cruzada en un problema de clasificación.
+2. **Calcular** los gradientes de pesos y sesgos de una red de dos capas aplicando la regla de la cadena (retropropagación).
+3. **Implementar** un clasificador de dos capas desde cero con NumPy y **verificar** sus gradientes con diferencias finitas (error relativo menor que $10^{-5}$).
+4. **Aplicar** descenso de gradiente por mini-lotes y los optimizadores SGD, momentum y Adam para entrenar una red, e **interpretar** las curvas de pérdida para diagnosticar la tasa de aprendizaje.
+5. **Usar** PyTorch autograd y `nn.Module` para construir y entrenar un perceptrón multicapa equivalente al implementado en NumPy.
+
+</div>
+
+## Prerrequisitos
+
+<div class="prerrequisito">
+
+- **Sesiones 1 y 2**: representación de imágenes y características; intuición de que un clasificador recibe un vector de entrada y produce una etiqueta.
+- **Álgebra lineal**: producto matricial, transpuesta, vectores y matrices.
+- **Cálculo**: derivadas parciales y regla de la cadena.
+- **Python + NumPy**: funciones, arreglos y gráficas con Matplotlib.
+- Entorno configurado según [Configuración del Entorno](../../SETUP.qmd).
+
+</div>
+
+## Activación de conocimientos previos
+
+1. En la Sesión 2 clasificabas formas con heurísticas escritas por ti (número de vértices, circularidad). ¿Qué tendría que aprender un sistema para clasificar sin que un humano programe esas reglas?
+2. Si ajustas un solo parámetro $w$ de una función $f(w)$ y observas cómo cambia el error, ¿qué información te dice si debes aumentar o disminuir $w$?
+3. ¿Por qué una red que solo usa combinaciones lineales de la entrada no puede resolver un problema como "un punto dentro de un círculo" o un XOR?
+
+---
+
+## Contenido teórico
+
+### 3.1 De la neurona biológica al perceptrón
+
+Una **neurona artificial** calcula una suma ponderada de sus entradas, le suma un sesgo y aplica una función no lineal:
+
+<div class="formula-box">
+
+$$z = \sum_{i=1}^{n} w_i x_i + b = \mathbf{w}^\top \mathbf{x} + b, \qquad a = \sigma(z)$$
+
+</div>
+
+Una **red neuronal densa (DNN)** apila neuronas en capas: la salida de una capa es la entrada de la siguiente:
+
+$$\mathbf{z}^{(1)} = W^{(1)}\mathbf{x} + \mathbf{b}^{(1)}, \qquad \mathbf{h} = \sigma(\mathbf{z}^{(1)}), \qquad \mathbf{z}^{(2)} = W^{(2)}\mathbf{h} + \mathbf{b}^{(2)}$$
+
+Cada capa transforma la representación: las primeras capas capturan combinaciones simples de la entrada y las últimas combinan esas combinaciones para separar clases. Un **perceptrón multicapa (MLP)** es una red con al menos una capa oculta.
+
+### 3.2 Funciones de activación
+
+Si todas las capas fueran lineales, la composición sería otra transformación lineal ($W_2(W_1 x) = (W_2 W_1) x$) y la red no ganaría expresividad. La **no linealidad** es lo que permite aproximar fronteras de decisión curvas.
+
+| Activación | Fórmula | Rango | Derivada | Uso típico |
+|------------|---------|-------|----------|------------|
+| **Sigmoide** | $\sigma(z) = \frac{1}{1+e^{-z}}$ | $(0,1)$ | $\sigma(z)(1-\sigma(z))$ | Salida binaria; se satura con $\lvert z \rvert$ grande |
+| **Tanh** | $\tanh(z)$ | $(-1,1)$ | $1-\tanh^2(z)$ | Capas ocultas pequeñas; centrada en 0 |
+| **ReLU** | $\max(0, z)$ | $[0,\infty)$ | $1$ si $z>0$, $0$ si $z\le 0$ | Estándar en capas ocultas; barata y con gradientes estables |
+| **Leaky ReLU** | $\max(0.01z, z)$ | $\mathbb{R}$ | $1$ o $0.01$ | Evita neuronas "muertas" de ReLU |
+| **Softmax** | $p_i = \frac{e^{z_i}}{\sum_j e^{z_j}}$ | $(0,1)$, suma 1 | ver sección 3.3 | Capa de salida multiclase |
+
+Detalles importantes de ReLU: no se satura en valores positivos (el gradiente es 1), pero si $z\le 0$ su gradiente es 0 y la neurona puede quedar "muerta" si su sesgo la empuja siempre a esa zona. En la práctica se inicializa con He ($\sqrt{2/n_{\text{in}}}$) y se usa ReLU como opción por defecto.
+
+### 3.3 Función de pérdida: entropía cruzada y softmax
+
+Para clasificación multiclase, la red termina en una capa **softmax** que convierte los *logits* $z_i$ en probabilidades. El **logit** es el valor sin normalizar que sale de la última capa lineal; su nombre proviene de la función logística.
+
+<div class="formula-box">
+
+$$p_i = \frac{e^{z_i}}{\sum_{j=1}^{C} e^{z_j}}, \qquad \mathcal{L} = -\frac{1}{N}\sum_{n=1}^{N}\sum_{c=1}^{C} y_{n,c}\,\log \hat{p}_{n,c}$$
+
+</div>
+
+$y_{n,c}$ es 1 si la muestra $n$ pertenece a la clase $c$ y 0 en las demás (one-hot). Para una sola muestra, la pérdida se reduce a $-\log \hat{p}_{y}$: **cuanto más probable consideró la red la clase correcta, menor la pérdida**. Por eso se llama entropía cruzada: mide cuánto se aparta la distribución predicha de la distribución real.
+
+**La derivada elegante.** Al combinar softmax con entropía cruzada, el gradiente respecto a los logits es simplemente:
+
+$$\frac{\partial \mathcal{L}}{\partial z_i} = p_i - y_i \quad \text{(por muestra)}$$
+
+Esto explica por qué se usa softmax + entropía cruzada en lugar de MSE para clasificación: el gradiente es proporcional al error de predicción y no se satura cuando la red está equivocada de forma confiada.
+
+**Nota práctica:** en PyTorch, `nn.CrossEntropyLoss` espera logits sin softmax (aplica log-softmax internamente); si aplicas softmax antes cometes un error común.
+
+### 3.4 Retropropagación (backpropagation)
+
+Entrenar la red significa encontrar $W, b$ que minimicen $\mathcal{L}$. El optimizador necesita $\frac{\partial \mathcal{L}}{\partial \theta}$ para cada parámetro $\theta$. **Backpropagation** aplica la regla de la cadena sobre el grafo de operaciones de la red, desde la pérdida hacia las primeras capas, reutilizando cálculos intermedios.
+
+Para la red de dos capas del laboratorio (entrada $X \in \mathbb{R}^{N\times d}$, oculta con ReLU, salida softmax):
+
+<div class="formula-box">
+
+$$\begin{aligned}
+Z_1 &= X W_1 + \mathbf{b}_1, & H &= \text{ReLU}(Z_1), & Z_2 &= H W_2 + \mathbf{b}_2, & P &= \text{softmax}(Z_2)\\
+dZ_2 &= \frac{P - Y}{N}, & dW_2 &= H^\top dZ_2, & db_2 &= \sum_n dZ_2\\
+dH &= dZ_2 W_2^\top, & dZ_1 &= dH \odot \mathbf{1}[Z_1 > 0], & dW_1 &= X^\top dZ_1, & db_1 &= \sum_n dZ_1
+\end{aligned}$$
+
+</div>
+
+Puntos clave:
+
+- La forma de cada gradiente es igual a la forma del parámetro correspondiente.
+- $dZ_2 = (P - Y)/N$ combina el error de la predicción; $H^\top dZ_2$ acumula la contribución de cada unidad oculta a la pérdida.
+- La derivada de ReLU es una máscara booleana: multiplica por 1 donde $Z_1 > 0$ y por 0 donde no.
+- El error se **propaga hacia atrás** multiplicando por las transpuestas de las matrices de pesos; de ahí el nombre retropropagación.
+
+### 3.5 Descenso de gradiente y sus variantes
+
+El **descenso de gradiente** actualiza cada parámetro en dirección opuesta al gradiente:
+
+<div class="formula-box">
+
+$$\theta \leftarrow \theta - \eta \frac{\partial \mathcal{L}}{\partial \theta}$$
+
+</div>
+
+Variantes según cuántas muestras se usan para estimar el gradiente:
+
+| Variante | Muestras por paso | Ventaja | Desventaja |
+|----------|-------------------|---------|------------|
+| **Batch GD** | Todas ($N$) | Gradiente exacto, estable | Costoso por paso; pocas actualizaciones |
+| **SGD puro** | 1 | Muy frecuente, escapa de mesetas | Muy ruidoso |
+| **Mini-batch SGD** | 32–256 | Compromiso: ruido útil y uso eficiente de GPU | Requiere elegir el tamaño de lote |
+
+El **tamaño de lote** controla el compromiso entre velocidad de convergencia y ruido: lotes grandes dan gradientes más precisos pero generalizan peor en algunos casos y consumen más memoria.
+
+**Tasa de aprendizaje $\eta$.** Es el hiperparámetro más importante:
+
+- **Demasiado grande**: la pérdida oscila o diverge ($\text{NaN}$).
+- **Demasiado pequeña**: el entrenamiento avanza muy lento o se estanca.
+- **Estrategia común**: *warmup* + decaimiento (cosine o step) al final del entrenamiento.
+
+**Momentum** acumula una media móvil de los gradientes para reducir el ruido y acelerar:
+
+$$v_t = \beta v_{t-1} + \frac{\partial \mathcal{L}}{\partial \theta}, \qquad \theta \leftarrow \theta - \eta v_t \qquad (\beta \approx 0.9)$$
+
+**Adam** mantiene una media móvil del gradiente ($m_t$) y de su cuadrado ($v_t$), con corrección de sesgo:
+
+$$m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t, \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2, \qquad \theta \leftarrow \theta - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}$$
+
+En la práctica, Adam ($\eta \approx 10^{-3}$) es el optimizador por defecto para redes profundas; SGD con momentum suele usarse en visión por computador cuando se busca la mejor generalización con muchos épocas.
+
+### 3.6 Autograd en PyTorch
+
+PyTorch registra automáticamente las operaciones sobre tensores con `requires_grad=True` y construye un grafo dinámico. Al llamar `loss.backward()` calcula todos los gradientes; esos gradientes se **acumulan** en `.grad`, por lo que hay que reiniciarlos con `optimizer.zero_grad()` en cada paso.
+
+```python
+import torch
+import torch.nn as nn
+
+model = nn.Sequential(
+    nn.Linear(2, 32), nn.ReLU(),
+    nn.Linear(32, 2),
+)
+criterion = nn.CrossEntropyLoss()          # logits, no probabilities
+optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
+
+optimizer.zero_grad()                       # clear accumulated gradients
+logits = model(X_tensor)                    # forward pass
+loss = criterion(logits, y_tensor)          # scalar loss
+loss.backward()                             # backpropagation
+optimizer.step()                            # update parameters
+```
+
+Ese ciclo de cuatro líneas —`zero_grad`, forward, `backward`, `step`— es el corazón de todo entrenamiento en PyTorch, desde un MLP hasta una red de 100 millones de parámetros.
+
+---
+
+## Práctica guiada (Laboratorio)
+
+Entrenarás una red de dos capas para clasificar dos clases **no linealmente separables** (un círculo interno y un anillo externo), primero con NumPy puro (para entender cada gradiente) y luego con PyTorch.
+
+### Paso 1 — Datos sintéticos: círculos concéntricos
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(42)
+
+def make_circles(n_per_class=200, seed=42):
+    """Generate two concentric classes: inner circle (0) and outer ring (1)."""
+    rng = np.random.default_rng(seed)
+    n = n_per_class
+    r0 = rng.normal(0.0, 0.35, n)
+    t0 = rng.uniform(0, 2 * np.pi, n)
+    X0 = np.column_stack([r0 * np.cos(t0), r0 * np.sin(t0)])
+    r1 = rng.normal(2.0, 0.30, n)
+    t1 = rng.uniform(0, 2 * np.pi, n)
+    X1 = np.column_stack([r1 * np.cos(t1), r1 * np.sin(t1)])
+    X = np.vstack([X0, X1])
+    y = np.array([0] * n + [1] * n)
+    perm = rng.permutation(len(X))
+    return X[perm], y[perm]
+
+X, y = make_circles()
+plt.figure(figsize=(4.5, 4.5))
+plt.scatter(X[y == 0, 0], X[y == 0, 1], s=12, label="Clase 0 (interior)")
+plt.scatter(X[y == 1, 0], X[y == 1, 1], s=12, label="Clase 1 (anillo)")
+plt.axis("equal"); plt.legend(); plt.title("Datos no linealmente separables")
+plt.show()
+
+# Train / test split (80 / 20)
+n_train = int(0.8 * len(X))
+X_train, y_train, X_test, y_test = X[:n_train], y[:n_train], X[n_train:], y[n_train:]
+print("Train:", X_train.shape, "| Test:", X_test.shape)
+```
+
+**Observa:** ninguna recta separa las dos clases. Un modelo lineal tendría ~50% de exactitud; la capa oculta con ReLU es la que permite construir una frontera curva.
+
+### Paso 2 — Red de dos capas en NumPy: forward y loss
+
+```python
+def init_params(in_dim=2, hidden=32, out_dim=2, seed=0):
+    """He initialization for ReLU layers."""
+    rng = np.random.default_rng(seed)
+    W1 = rng.normal(0, np.sqrt(2.0 / in_dim), (in_dim, hidden))
+    b1 = np.zeros(hidden)
+    W2 = rng.normal(0, np.sqrt(2.0 / hidden), (hidden, out_dim))
+    b2 = np.zeros(out_dim)
+    return [W1, b1, W2, b2]
+
+def softmax(z):
+    """Numerically stable softmax (subtract max per row)."""
+    z = z - z.max(axis=1, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=1, keepdims=True)
+
+def forward(X, params):
+    """Two-layer forward pass: Linear -> ReLU -> Linear -> Softmax."""
+    W1, b1, W2, b2 = params
+    z1 = X @ W1 + b1
+    h = np.maximum(0, z1)
+    logits = h @ W2 + b2
+    probs = softmax(logits)
+    return probs, (X, z1, h, probs)
+
+def loss_and_grads(X, y, params):
+    """Cross-entropy loss and analytic gradients (backpropagation)."""
+    W1, b1, W2, b2 = params
+    probs, (X, z1, h, probs) = forward(X, params)
+    n = X.shape[0]
+    y_onehot = np.eye(W2.shape[1])[y]
+
+    # Loss: -mean(log probability of the correct class)
+    loss = -np.mean(np.log(probs[np.arange(n), y] + 1e-12))
+
+    # Backward pass (see formulas in section 3.4)
+    dlogits = (probs - y_onehot) / n
+    dW2 = h.T @ dlogits
+    db2 = dlogits.sum(axis=0)
+    dh = dlogits @ W2.T
+    dz1 = dh * (z1 > 0)                    # ReLU derivative mask
+    dW1 = X.T @ dz1
+    db1 = dz1.sum(axis=0)
+    return loss, [dW1, db1, dW2, db2]
+
+params = init_params()
+sample_loss, sample_grads = loss_and_grads(X_train, y_train, params)
+print("Pérdida inicial:", round(float(sample_loss), 4))
+print("Formas de gradientes:", [g.shape for g in sample_grads])
+```
+
+**Observa:** la pérdida inicial ronda $\ln 2 \approx 0.693$ porque la red, con pesos aleatorios, predice aproximadamente 50/50 para ambas clases.
+
+### Paso 3 — Verificación de gradientes con diferencias finitas
+
+Antes de confiar en una implementación manual de backprop, se compara cada gradiente analítico con la aproximación numérica:
+
+$$g_{\text{num}} = \frac{\mathcal{L}(\theta + \varepsilon) - \mathcal{L}(\theta - \varepsilon)}{2\varepsilon}$$
+
+```python
+def grad_check(X, y, params, eps=1e-5):
+    """Compare analytic gradients against central finite differences."""
+    _, grads = loss_and_grads(X, y, params)
+    worst = 0.0
+    for p, g in zip(params, grads):
+        num = np.zeros_like(p)
+        it = np.nditer(p, flags=["multi_index"])
+        while not it.finished:
+            idx = it.multi_index
+            old = p[idx]
+            p[idx] = old + eps
+            lp, _ = loss_and_grads(X, y, params)
+            p[idx] = old - eps
+            lm, _ = loss_and_grads(X, y, params)
+            p[idx] = old
+            num[idx] = (lp - lm) / (2 * eps)
+            it.iternext()
+        rel = np.max(np.abs(num - g) / (np.abs(num) + np.abs(g) + 1e-8))
+        worst = max(worst, float(rel))
+    return worst
+
+# Use a small subset for speed; gradient check must stay well below 1e-5
+idx = np.random.default_rng(0).choice(len(X_train), 40, replace=False)
+rel_error = grad_check(X_train[idx], y_train[idx], init_params(seed=1))
+print("Error relativo máximo:", f"{rel_error:.2e}")
+assert rel_error < 1e-5, "Backpropagation does not match finite differences"
+```
+
+**Observa:** si el error relativo es mayor que $10^{-5}$ hay un bug en la derivación (por ejemplo, olvidar dividir por $N$, o usar la máscara de ReLU incorrecta). Esta prueba es la red de seguridad estándar de todo el deep learning clásico.
+
+### Paso 4 — Entrenamiento con mini-batch SGD y momentum
+
+```python
+def train_numpy(X_tr, y_tr, params, epochs=250, lr=0.1, batch_size=64,
+                momentum=0.0, seed=0):
+    """Mini-batch SGD, optionally with momentum. Returns params and history."""
+    rng = np.random.default_rng(seed)
+    velocity = [np.zeros_like(p) for p in params]
+    history = []
+    n = len(X_tr)
+    for epoch in range(epochs):
+        perm = rng.permutation(n)
+        Xs, ys = X_tr[perm], y_tr[perm]
+        for start in range(0, n, batch_size):
+            xb = Xs[start:start + batch_size]
+            yb = ys[start:start + batch_size]
+            _, grads = loss_and_grads(xb, yb, params)
+            for i, (p, g) in enumerate(zip(params, grads)):
+                velocity[i] = momentum * velocity[i] + g
+                params[i] = p - lr * velocity[i]
+        epoch_loss, _ = loss_and_grads(X_tr, y_tr, params)
+        history.append(float(epoch_loss))
+    return params, history
+
+def accuracy(X, y, params):
+    probs, _ = forward(X, params)
+    return float((probs.argmax(axis=1) == y).mean())
+
+params_sgd, hist_sgd = train_numpy(X_train, y_train, init_params(seed=0),
+                                   epochs=250, lr=0.1, momentum=0.0)
+params_mom, hist_mom = train_numpy(X_train, y_train, init_params(seed=0),
+                                   epochs=250, lr=0.1, momentum=0.9)
+
+print(f"SGD   -> train acc={accuracy(X_train, y_train, params_sgd):.3f}"
+      f" | test acc={accuracy(X_test, y_test, params_sgd):.3f}"
+      f" | loss final={hist_sgd[-1]:.4f}")
+print(f"Momentum -> train acc={accuracy(X_train, y_train, params_mom):.3f}"
+      f" | test acc={accuracy(X_test, y_test, params_mom):.3f}"
+      f" | loss final={hist_mom[-1]:.4f}")
+
+plt.figure(figsize=(7, 3.5))
+plt.plot(hist_sgd, label="SGD (lr=0.1)")
+plt.plot(hist_mom, label="SGD + momentum 0.9")
+plt.xlabel("Época"); plt.ylabel("Cross-entropy loss")
+plt.title("Curvas de pérdida"); plt.legend(); plt.show()
+```
+
+**Observa:** ambas variantes aprenden el problema con más de 95% de exactitud. Momentum converge más rápido y con menos oscilación porque acumula dirección. Prueba `lr=1.0` y observa la pérdida: debería volverse inestable o divergir.
+
+### Paso 5 — Frontera de decisión
+
+```python
+def plot_boundary(params, X, y, ax, title):
+    """Plot data and decision boundary of the 2D two-layer network."""
+    xx, yy = np.meshgrid(np.linspace(-3, 3, 200), np.linspace(-3, 3, 200))
+    grid = np.column_stack([xx.ravel(), yy.ravel()])
+    probs, _ = forward(grid, params)
+    zz = probs[:, 1].reshape(xx.shape)
+    ax.contourf(xx, yy, zz, levels=20, cmap="coolwarm", alpha=0.6)
+    ax.scatter(X[y == 0, 0], X[y == 0, 1], s=10, edgecolor="k", label="Clase 0")
+    ax.scatter(X[y == 1, 0], X[y == 1, 1], s=10, edgecolor="k", label="Clase 1")
+    ax.set_title(title); ax.set_aspect("equal")
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+plot_boundary(params_sgd, X_test, y_test, axes[0], "Frontera — SGD")
+plot_boundary(params_mom, X_test, y_test, axes[1], "Frontera — Momentum")
+axes[0].legend(loc="lower right"); plt.show()
+```
+
+**Observa:** la frontera aprendida es una curva cerrada que rodea la clase interna. Ninguna combinación lineal de $x_1, x_2$ podría producir esa forma: es el efecto de la capa oculta con ReLU.
+
+### Paso 6 — El mismo modelo en PyTorch
+
+```python
+import torch
+import torch.nn as nn
+
+torch.manual_seed(0)
+X_t = torch.tensor(X_train, dtype=torch.float32)
+y_t = torch.tensor(y_train, dtype=torch.long)
+
+model = nn.Sequential(
+    nn.Linear(2, 32),
+    nn.ReLU(),
+    nn.Linear(32, 2),
+)
+
+def train_torch(model, optimizer, X_t, y_t, epochs=250, batch_size=64):
+    criterion = nn.CrossEntropyLoss()
+    dataset = torch.utils.data.TensorDataset(X_t, y_t)
+    loader = torch.utils.data.DataLoader(dataset, batch_size=batch_size, shuffle=True)
+    losses = []
+    for _ in range(epochs):
+        for xb, yb in loader:
+            optimizer.zero_grad()                # 1) clear old gradients
+            logits = model(xb)                   # 2) forward
+            loss = criterion(logits, yb)         # 3) compute loss
+            loss.backward()                      # 4) backpropagate
+            optimizer.step()                     # 5) update weights
+        losses.append(criterion(model(X_t), y_t).item())
+    return losses
+
+opt_sgd = torch.optim.SGD(model.parameters(), lr=0.1)
+opt_mom = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9)
+opt_adam = torch.optim.Adam(model.parameters(), lr=0.02)
+
+model_sgd, model_mom, model_adam = (
+    nn.Sequential(nn.Linear(2, 32), nn.ReLU(), nn.Linear(32, 2)) for _ in range(3)
+)
+hist_t_sgd = train_torch(model_sgd, torch.optim.SGD(model_sgd.parameters(), lr=0.1), X_t, y_t)
+hist_t_mom = train_torch(model_mom, torch.optim.SGD(model_mom.parameters(), lr=0.1, momentum=0.9), X_t, y_t)
+hist_t_adam = train_torch(model_adam, torch.optim.Adam(model_adam.parameters(), lr=0.02), X_t, y_t)
+
+# Evaluate on the held-out test set
+X_test_t = torch.tensor(X_test, dtype=torch.float32)
+for name, m in [("SGD", model_sgd), ("Momentum", model_mom), ("Adam", model_adam)]:
+    with torch.no_grad():
+        acc = (m(X_test_t).argmax(dim=1).numpy() == y_test).mean()
+    print(f"PyTorch {name:8s} -> test acc={acc:.3f}")
+```
+
+**Observa:** PyTorch hace el mismo trabajo que tus funciones `forward` y `loss_and_grads`, pero sin escribir derivadas a mano. Compara las curvas de pérdida de NumPy y PyTorch: deben ser muy parecidas (las diferencias vienen de inicialización y orden de lotes). En la próxima sesión usarás `nn.Conv2d` sobre imágenes reales.
+
+### Paso 7 — Reflexión
+
+1. ¿Por qué el gradiente de la pérdida inicial es cercano a $1/N$ veces la diferencia entre predicción y etiqueta? ¿Qué pasaría si usaras MSE en lugar de entropía cruzada?
+2. ¿Qué evidencia numérica te da la verificación de gradientes para confiar en `train_numpy`?
+3. En PyTorch, ¿qué ocurre si olvidas `optimizer.zero_grad()`? ¿Por qué el entrenamiento empeora?
+
+---
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+**Consigna.** Implementa desde cero una red neuronal de dos capas (entrada → capa oculta con ReLU → salida softmax) en **NumPy puro**, sin usar PyTorch, TensorFlow, JAX, scikit-learn ni autograd.
+
+1. Genera un conjunto de datos **no linealmente separable** distinto al de la clase (por ejemplo, dos lunas entrelazadas o un XOR con ruido) y divídelo en entrenamiento (70%), validación (15%) y prueba (15%).
+2. Implementa forward, pérdida de entropía cruzada y **backpropagation analítico** para todos los parámetros.
+3. Verifica los gradientes con diferencias finitas usando una muestra pequeña; reporta el error relativo máximo (debe ser $< 10^{-5}$).
+4. Implementa tres optimizadores desde cero: **SGD**, **SGD con momentum** y **Adam** (con corrección de sesgo). Registra la pérdida de entrenamiento y validación en cada época.
+5. Entrena cada optimizador con al menos tres tasas de aprendizaje distintas y reporta una tabla con exactitud de validación y prueba, época de convergencia y estabilidad (pérdida final).
+6. Grafica la frontera de decisión del mejor modelo y explica con tus palabras por qué la red puede separar los datos.
+
+**Entregable:** cuaderno con el código, la verificación de gradientes, las tablas comparativas, las gráficas y una conclusión de media página que justifique qué optimizador y tasa de aprendizaje elegirías. Prohibido: usar librerías de autograd, frameworks de deep learning o generar el código con IA generativa.
+
+</div>
+
+---
+
+## Síntesis
+
+- Una **neurona** calcula una suma ponderada más un sesgo y aplica una **activación no lineal**; apilar neuronas en capas forma una **DNN** capaz de aprender fronteras complejas.
+- **Softmax + entropía cruzada** es la pareja estándar para clasificación; su gradiente respecto a los logits es $p - y$, simple y estable.
+- La **retropropagación** aplica la regla de la cadena desde la pérdida hacia atrás; la verificación con diferencias finitas es la prueba de que la derivación está bien.
+- El **descenso de gradiente por mini-lotes** y sus variantes (momentum, Adam) actualizan los pesos; la tasa de aprendizaje determina si el entrenamiento converge o diverge.
+- **PyTorch autograd** automatiza el cálculo de gradientes y reduce el ciclo de entrenamiento a `zero_grad → forward → backward → step`.
+
+Un MLP que recibe una imagen aplanada (por ejemplo $32\times32 = 1024$ entradas) ignora que los píxeles vecinos están relacionados y que el mismo patrón puede aparecer desplazado. La **Sesión 4** introduce la **convolución**, la operación que explota la estructura espacial de las imágenes y da origen a las redes convolucionales.
+
+---
+
+## Autoevaluación formativa
+
+1. ¿Por qué una red sin funciones de activación no puede resolver el problema de los círculos concéntricos? ¿Qué teorema formaliza esto?
+2. Escribe el gradiente de la pérdida respecto a los logits de la última capa y explica qué significa cada término.
+3. Observas que la pérdida de entrenamiento baja pero la de validación sube después de la época 20. ¿Qué diagnóstico haces y qué tres técnicas aplicarías?
+
+---
+
+## Referencias y lecturas sugeridas
+
+- Goodfellow, I., Bengio, Y., & Courville, A. (2016). *Deep Learning*. MIT Press. Capítulos 6 y 8.
+- Nielsen, M. A. (2015). *Neural Networks and Deep Learning*. Determination Press. <http://neuralnetworksanddeeplearning.com/>
+- 3Blue1Brown. *Neural Networks* series (video). <https://www.3blue1brown.com/topics/neural-networks>
+- Kingma, D. P., & Ba, J. (2015). Adam: A Method for Stochastic Optimization. *ICLR 2015*.
+- PyTorch Tutorials — Automatic Differentiation with `torch.autograd`: <https://pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html>
+
+```{=html}
+<div class="evaluacion-formativa">
+  <strong>Respuestas de autoevaluación:</strong>
+  <details>
+    <summary>Ver respuestas</summary>
+    1. Porque la composición de funciones lineales es otra función lineal: cualquier red sin activaciones equivale a una única transformación lineal, y una transformación lineal solo produce fronteras rectas (hiperplanos). Los círculos concéntricos no son linealmente separables. El teorema de Stone–Weierstrass / el teorema de aproximación universal de redes con activaciones no lineales garantiza que un MLP con suficientes neuronas puede aproximar esas fronteras.<br>
+    2. ∂L/∂z_i = p_i − y_i (promediado sobre el lote). p_i es la probabilidad predicha para la clase i y y_i es 1 si es la clase correcta. Si la red asigna probabilidad alta a la clase correcta, el gradiente es cercano a cero; si se equivoca con confianza, el gradiente empuja el logit de la clase correcta hacia arriba y el de la incorrecta hacia abajo.<br>
+    3. Es sobreajuste: el modelo memoriza los datos de entrenamiento y no generaliza. Aplicarías regularización: Data Augmentation (cuando hay imágenes), dropout y weight decay; además puedes añadir early stopping con el punto de mínima pérdida de validación y reducir la capacidad del modelo o conseguir más datos.
+  </details>
+</div>
+```

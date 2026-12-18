@@ -1,0 +1,507 @@
+---
+title: "Detección en Tiempo Real con YOLO"
+description: "Inferencia con Ultralytics YOLO: salida del modelo, umbrales de confianza e IoU, filtrado de clases, video en streaming y medición de FPS"
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+```{=html}
+<div class="sesion-meta">
+  <span class="badge modulo">Módulo 3</span>
+  <span class="badge sesion">Sesión 7 de 12</span>
+  <span class="badge tiempo">⏱️ Tiempo estimado: 4 horas</span>
+  <span class="badge dificultad difficulty-medium">⭐⭐ Nivel de dificultad</span>
+</div>
+```
+
+## Objetivos de aprendizaje
+
+Al finalizar esta sesión, el estudiante será capaz de:
+
+<div class="objetivo-aprendizaje">
+
+1. **Explicar** cómo un detector YOLO moderno produce cajas, clases y confianzas a partir de la imagen y por qué las coordenadas de salida están en píxeles de la imagen original.
+2. **Aplicar** inferencia con Ultralytics YOLO sobre imágenes y video configurando los umbrales de confianza e IoU, el filtrado por clase y el tamaño de entrada.
+3. **Analizar** el efecto de los umbrales sobre el número de detecciones y la calidad de las mismas, justificando el compromiso entre precisión y recall.
+4. **Medir** el desempeño de la inferencia (latencia, FPS, estabilidad entre frames) con un protocolo reproducible y **recomendar** un modelo de la familia YOLO según precisión y costo computacional.
+
+</div>
+
+## Prerrequisitos
+
+<div class="prerrequisito">
+
+- **Sesión 6**: detección de objetos, IoU, NMS por clase, precision, recall y mAP.
+- **Sesión 3 y 4**: inferencia de un modelo entrenado y lectura de tensores de PyTorch.
+- **Sesión 1**: manejo de imágenes con OpenCV (`imread`, `resize`, `cvtColor`) y lectura de video con `VideoCapture`.
+- **Entorno**: Colab o local con `ultralytics` instalado (ver [SETUP](https://dsaavedra88.github.io/computer_vision/setup.html)).
+
+</div>
+
+## Activación de conocimientos previos
+
+1. En la Sesión 6, un detector produjo veinte cajas candidatas para una sola imagen. ¿Qué papel cumplía el NMS y cuál era su umbral característico?
+2. Si una red recibe una imagen de $640 \times 640$ pero tu foto original mide $1920 \times 1080$, ¿cómo esperas que las coordenadas de salida se muestren correctamente sobre la imagen original?
+3. Un video tiene 300 fotogramas y quieres detectar objetos a 30 FPS. ¿Cuántos milisegundos tienes de presupuesto por fotograma? ¿Qué pasaría si la inferencia tarda 60 ms?
+
+---
+
+## Contenido teórico
+
+### 7.1 De YOLO original a la familia actual
+
+**YOLO** (*You Only Look Once*) es una familia de detectores de **una etapa**: una sola pasada de la red produce todas las cajas y clases de la imagen. Desde 2016 ha evolucionado en tres bloques:
+
+- **YOLOv1 (2016)** — trata la detección como regresión sobre una rejilla de $7 \times 7$; cada celda predice cajas y confianza. Revolucionó la velocidad (tiempo real en GPU), pero fallaba con objetos pequeños y cajas muy juntas.
+- **YOLOv2/v3 (2017–2018)** — introduce **anclas** (cajas de referencia de distintos tamaños), *batch normalization*, predicción multi-escala y la rama de clasificación independiente por clase.
+- **YOLOv4/v5 (2020)** — consolida un conjunto de técnicas de entrenamiento (CSPDarknet, PANet, *mosaic augmentation*) y una API muy popular.
+- **YOLOv8/YOLO11 (2023–2024, Ultralytics)** — detectores **anchor-free** con cabeza desacoplada, asignación de etiquetas alineada con la tarea (*Task-Aligned Assigner*), función de pérdida con *Distribution Focal Loss* y una interfaz unificada para detectar, segmentar, estimar pose, clasificar y hacer tracking. YOLO11 añade bloques como C3k2 y atención C2PSA para mejorar la eficiencia.
+
+YOLO11 es el nombre actual de la generación más reciente dentro de Ultralytics. Para este curso lo importante no es memorizar versiones sino entender el **formato de salida**, los **umbrales** y el **costo computacional**, que son los mismos conceptos en toda la familia.
+
+### 7.2 Cómo YOLO produce una predicción
+
+Aunque la arquitectura interna es compleja, la inferencia se puede entender como un proceso de cinco pasos:
+
+1. **Preprocesamiento (letterbox)**: la imagen se redimensiona manteniendo la relación de aspecto hasta caber en un cuadrado de `imgsz` (por defecto $640 \times 640$) y se rellena con franjas de color gris. Sin esto, estirar la imagen deformaría los objetos.
+2. **Backbone + cuello (neck)**: la red extrae características a varias escalas; el cuello fusiona información de alta resolución (objetos pequeños) con información semántica (objetos grandes).
+3. **Cabeza desacoplada**: en cada posición de la rejilla se predicen, por un lado, la **clase** (un puntaje sigmoide por clase) y, por otro, la **caja** como una distribución de distancias a los cuatro bordes (*Distribution Focal Loss*), sin anclas.
+4. **Decodificación y umbral**: se descartan las predicciones con confianza menor que `conf`, se aplica **NMS** con umbral `iou` y se conservan como máximo `max_det` cajas (300 por defecto).
+5. **Reescalado inverso**: las cajas se transforman de vuelta a los píxeles de la imagen **original**, deshaciendo el `letterbox`.
+
+Si $s = \min(\text{imgsz}/w_0, \text{imgsz}/h_0)$ es el factor de escala y $(p_x, p_y)$ el relleno añadido, la transformación inversa de una coordenada $x'$ en la imagen de entrada es:
+
+<div class="formula-box">
+
+$$x_{\text{original}} = \frac{x' - p_x}{s}, \qquad y_{\text{original}} = \frac{y' - p_y}{s}$$
+
+</div>
+
+Por eso, cuando inspeccionas `boxes.xyxy`, ves coordenadas coherentes con la imagen original y puedes dibujarlas directamente sobre ella.
+
+### 7.3 Anatomía de la salida en Ultralytics
+
+Cuando ejecutas `results = model.predict(source)` obtienes una lista de objetos `Results`, uno por imagen o fotograma. Los campos que usarás:
+
+| Campo | Tipo | Significado |
+|-------|------|-------------|
+| `results[0].boxes` | `Boxes` | Detecciones de la imagen (0 si no hay) |
+| `boxes.xyxy` | tensor $N \times 4$ | Esquinas $(x_1, y_1, x_2, y_2)$ en píxeles de la imagen original |
+| `boxes.xywh` | tensor $N \times 4$ | Centro y tamaño $(c_x, c_y, w, h)$ |
+| `boxes.xyxyn` / `boxes.xywhn` | tensor $N \times 4$ | Igual, pero normalizado en $[0, 1]$ |
+| `boxes.conf` | tensor $N$ | Confianza de cada detección |
+| `boxes.cls` | tensor $N$ | Índice de clase (entero, desde 0) |
+| `boxes.data` | tensor $N \times 6$ | Concatenación `[x1, y1, x2, y2, conf, cls]` |
+| `results[0].names` | `dict` | Mapa `índice → nombre` de la clase |
+| `results[0].speed` | `dict` | Milisegundos de `preprocess`, `inference` y `postprocess` |
+| `results[0].orig_img` | `ndarray` | Imagen original tal como entró al modelo |
+
+El modelo preentrenado `yolo11n.pt` fue entrenado con **COCO**: 80 clases comunes (índice 0 = `person`, 5 = `bus`, 15 = `cat`, 16 = `dog`, 2 = `car`, 39 = `bottle`, 67 = `cell phone`, etc.). Las clases están en `model.names`. Es habitual necesitar solo un subconjunto: para eso existe el argumento `classes=[...]`.
+
+### 7.4 Umbrales: confianza e IoU
+
+Dos hiperparámetros de inferencia deciden cuántas detecciones sobreviven y son la palanca principal de precisión/recall:
+
+- **`conf` (umbral de confianza)** — puntaje mínimo para aceptar una detección. Por defecto `0.25` en predicción. Subirlo descarta detecciones dudosas: **sube la precision** (menos falsos positivos) y **baja el recall** (se pierden objetos reales con score medio).
+- **`iou` (umbral de NMS)** — IoU máximo permitido entre dos cajas de la misma clase antes de suprimir la de menor confianza. Por defecto `0.7` en predicción. **Bajarlo** es más agresivo (elimina duplicados pero puede fusionar objetos reales solapados, como personas apiñadas); **subirlo** deja pasar duplicados.
+- **`agnostic_nms=True`** — aplica NMS entre todas las clases, no solo dentro de cada una. Útil cuando quieres una sola caja por objeto aunque el modelo dude entre clases.
+- **`max_det`** — número máximo de detecciones conservadas por imagen (300 por defecto). En escenas muy pobladas puede recortar objetos.
+
+**La confianza no es una probabilidad calibrada.** Un score de 0.5 no significa exactamente "50 % de probabilidad de acierto": depende del entrenamiento y del dominio. Por eso los umbrales se eligen mirando un conjunto de validación (lo harás en la Sesión 8) y no por intuición.
+
+Consejo práctico: cuando subes `conf` para reducir falsos positivos, revisa también el **recall**. Un sistema que no detecta nada tiene precision perfecta y utilidad nula.
+
+### 7.5 Video en tiempo real: streaming y presupuesto de latencia
+
+Un video es una secuencia de imágenes; el detector procesa cada fotograma **de forma independiente**. Eso simplifica el código, pero tiene dos consecuencias: los objetos pueden "parpadear" entre frames (detecciones intermitentes) y no existe identidad persistente (esa es la Sesión 10 de tracking).
+
+Ultralytics ofrece `stream=True`, que devuelve un **generador** de `Results` y evita cargar todo el video en memoria:
+
+```python
+for result in model.predict(source="video.mp4", stream=True, conf=0.35, verbose=False):
+    ...
+```
+
+El **presupuesto de latencia** de un sistema en tiempo real se calcula así:
+
+<div class="formula-box">
+
+$$f_{\text{objetivo}} = 30\ \text{FPS} \;\Rightarrow\; T_{\text{presupuesto}} = \frac{1000}{30} \approx 33.3\ \text{ms por fotograma}$$
+
+$$\text{FPS}_{\text{modelo}} = \frac{1000}{t_{\text{pre}} + t_{\text{inf}} + t_{\text{post}}}\ \ \text{(ms)}$$
+
+</div>
+
+Si el pipeline completo excede el presupuesto, hay tres caminos: un modelo más pequeño, reducir `imgsz`, o procesar menos fotogramas por segundo (*frame skipping*). Ojo: el **FPS del modelo** (lo que reporta `results.speed`) no incluye la lectura y escritura del video; el **FPS de extremo a extremo** se mide con reloj de pared alrededor del bucle completo.
+
+### 7.6 Familia de modelos y costo computacional
+
+Los modelos YOLO se distribuyen en cinco tamaños con la misma interfaz. Valores aproximados de la documentación de Ultralytics (COCO val, `imgsz=640`):
+
+| Modelo | Parámetros | mAP@0.5:0.95 (aprox.) | Uso típico |
+|--------|------------|----------------------|------------|
+| `yolo11n` | 2.6 M | 39.5 | Edge, móvil, CPU, máxima velocidad |
+| `yolo11s` | 9.4 M | 47.0 | Tiempo real en GPU de gama media |
+| `yolo11m` | 20.1 M | 51.5 | Equilibrio precisión/velocidad |
+| `yolo11l` | 25.3 M | 53.4 | Servidor con GPU |
+| `yolo11x` | 56.9 M | 54.7 | Máxima precisión, mayor costo |
+
+Las decisiones que más mueven el costo en inferencia:
+
+- **Tamaño de modelo** (`n` → `x`): más parámetros suelen dar más precisión y más latencia.
+- **`imgsz`**: pasar de 640 a 1280 cuadruplica aproximadamente el cómputo de la red y ayuda a objetos pequeños; bajarlo acelera.
+- **Dispositivo y precisión**: `device=0` usa GPU; `half=True` usa FP16 en GPU (suele casi duplicar la velocidad con pérdida mínima). En CPU `half` no aplica.
+- **Batch**: procesar varias imágenes juntas aumenta el *throughput* (imágenes/segundo) pero no reduce la latencia de una imagen individual.
+
+La elección final es otra vez un problema **Pareto** como el de la Sesión 5: ningún modelo es mejor en todo, y se elige con mediciones sobre el hardware real.
+
+### 7.7 Aplicaciones y limitaciones
+
+**Aplicaciones típicas**: conteo de personas y aforo, monitoreo de tráfico, seguridad industrial (detección de EPP), control de calidad en manufactura, fauna con cámaras trampa, análisis deportivo, preprocesamiento para OCR documental y accesibilidad.
+
+**Limitaciones que verás en la práctica**:
+
+- **Dominio**: COCO tiene 80 clases cotidianas; no detecta "tornillo defectuoso" ni "soldadura abierta". Para eso se entrena con un dataset propio (Sesión 8).
+- **Objetos pequeños y multitudes**: la rejilla de salida y el `letterbox` pierden detalle; las aglomeraciones producen cajas fusionadas o faltantes.
+- **Oclusión y movimiento**: personas parcialmente tapadas o con desenfoque de movimiento bajan la confianza.
+- **Clases confundidas**: objetos parecidos (p. ej. `bus` vs `truck`, `cup` vs `bottle`) generan falsos positivos.
+- **Sesgo y ética**: el rendimiento puede variar entre condiciones de iluminación, géneros, tonos de piel o contextos; en vigilancia hay que evaluar privacidad, consentimiento y sesgos antes de desplegar.
+
+### 7.8 Protocolo para medir desempeño de inferencia
+
+Un benchmark honesto tiene reglas. Sin ellas, dos personas obtienen cifras incomparables:
+
+1. **Warm-up**: ejecuta 3–5 inferencias de calentamiento y descártalas (la primera incluye inicialización de kernels y carga de pesos).
+2. **Fija las condiciones**: modelo, `imgsz`, `conf`, `iou`, `batch=1`, dispositivo (CPU/GPU), precisión (FP32/FP16) y versiones.
+3. **Mide el modelo y el pipeline por separado**: `results.speed` da preprocesamiento, inferencia y postprocesamiento; el reloj de pared da el FPS de extremo a extremo (lectura de video, dibujo, escritura).
+4. **Reporta variabilidad**: media, mediana y percentil 95 de la latencia; no solo el mejor caso.
+5. **Usa datos representativos**: un video real del dominio, no una sola foto fácil.
+6. **Declara el hardware**: "20 FPS" sin CPU/GPU no significa nada.
+
+---
+
+## Práctica guiada (Laboratorio)
+
+Ejecuta el laboratorio en Google Colab con GPU opcional (en CPU también funciona y verás la diferencia de latencia). Necesitas internet para descargar los pesos de `yolo11n.pt` y la imagen de ejemplo.
+
+### Paso 1 — Instalación y verificación
+
+```python
+# En Colab: instala Ultralytics (en local: pip install ultralytics)
+# !pip install -q ultralytics
+
+import cv2
+import numpy as np
+import pandas as pd
+from collections import Counter
+from ultralytics import YOLO
+
+print("OpenCV:", cv2.__version__)
+print("Ultralytics:", __import__("ultralytics").__version__)
+```
+
+### Paso 2 — Descargar y visualizar la imagen de ejemplo
+
+```python
+import urllib.request
+from IPython.display import Image, display
+
+url = "https://ultralytics.com/images/bus.jpg"
+urllib.request.urlretrieve(url, "bus.jpg")
+
+img = cv2.imread("bus.jpg")          # OpenCV carga en BGR
+print("Forma (alto, ancho, canales):", img.shape)
+
+def show_bgr(img_bgr):
+    """Muestra una imagen BGR en notebook sin depender de matplotlib."""
+    ok, buf = cv2.imencode(".jpg", img_bgr)
+    display(Image(data=buf.tobytes()))
+
+show_bgr(img)
+```
+
+### Paso 3 — Cargar el modelo e inspeccionar sus clases
+
+```python
+# Se descarga yolo11n.pt (~5 MB) la primera vez; luego se reutiliza
+model = YOLO("yolo11n.pt")
+
+print("Número de clases:", len(model.names))
+print("Primeras clases:", {i: model.names[i] for i in range(0, 6)})
+print("Clases de interés:", {i: model.names[i] for i in (0, 5, 15, 16, 67)})
+
+model.info()   # resumen de capas, parámetros y operaciones
+```
+
+### Paso 4 — Primera inferencia y lectura de la salida
+
+```python
+results = model.predict(source=img, conf=0.25, iou=0.7, verbose=False)
+r = results[0]
+boxes = r.boxes
+
+print("Detecciones:", len(boxes))
+print("xyxy (primeras 3):\n", boxes.xyxy[:3])
+print("confianza (primeras 3):", boxes.conf[:3])
+print("índice de clase (primeras 3):", boxes.cls[:3])
+
+# Conteo por clase
+labels = boxes.cls.cpu().numpy().astype(int)
+counts = Counter(r.names[int(c)] for c in labels)
+print("Conteo por clase:", dict(counts))
+
+# Visualización integrada de Ultralytics: devuelve un ndarray BGR
+annotated = r.plot()
+show_bgr(annotated)
+```
+
+**Observa:** el bus está acompañado por personas. Verifica en el conteo cuántas `person` hay y si el bus aparece como `bus`.
+
+### Paso 5 — Dibujo manual de las detecciones
+
+En el desafío no podrás usar `r.plot()`, así que construye tu propia función de dibujo:
+
+```python
+PALETTE = [(0, 120, 255), (0, 200, 0), (255, 80, 0), (180, 0, 255), (0, 255, 255)]
+
+def draw_detections(img_bgr, boxes, names, palette=PALETTE):
+    """Dibuja cajas, nombre de clase y confianza sobre una copia de la imagen."""
+    out = img_bgr.copy()
+    xyxy = boxes.xyxy.cpu().numpy().astype(int)
+    confs = boxes.conf.cpu().numpy()
+    classes = boxes.cls.cpu().numpy().astype(int)
+    for (x1, y1, x2, y2), conf, cls_id in zip(xyxy, confs, classes):
+        color = palette[cls_id % len(palette)]
+        cv2.rectangle(out, (x1, y1), (x2, y2), color, 2)
+        label = f"{names[cls_id]} {conf:.2f}"
+        (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+        y_text = max(y1, th + 6)
+        cv2.rectangle(out, (x1, y_text - th - 6), (x1 + tw + 4, y_text), color, -1)
+        cv2.putText(out, label, (x1 + 2, y_text - 3), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5, (255, 255, 255), 1, cv2.LINE_AA)
+    return out
+
+manual = draw_detections(img, boxes, r.names)
+show_bgr(manual)
+```
+
+### Paso 6 — Barrido de umbrales de confianza e IoU
+
+```python
+rows = []
+for conf in [0.10, 0.25, 0.50, 0.75]:
+    for iou in [0.30, 0.50, 0.70]:
+        rr = model.predict(source=img, conf=conf, iou=iou, verbose=False)[0]
+        cls_ids = rr.boxes.cls.cpu().numpy().astype(int)
+        cnt = Counter(rr.names[int(c)] for c in cls_ids)
+        rows.append({
+            "conf": conf,
+            "iou": iou,
+            "n_total": len(rr.boxes),
+            "person": cnt.get("person", 0),
+            "bus": cnt.get("bus", 0),
+        })
+
+sweep = pd.DataFrame(rows)
+print(sweep.to_string(index=False))
+```
+
+**Observa:** con `conf` bajo aparecen detecciones de personas y falsos positivos; al subir `conf` se pierden objetos reales. Con `iou` más bajo, si el modelo proponía cajas duplicadas, el total baja. Anota qué combinación conserva todas las personas sin ruido.
+
+### Paso 7 — Filtrado por clase y NMS entre clases
+
+```python
+# Solo personas (0) y buses (5)
+r_filtered = model.predict(source=img, conf=0.25, iou=0.7, classes=[0, 5], verbose=False)[0]
+ids = r_filtered.boxes.cls.cpu().numpy().astype(int)
+print("Filtrado [0, 5]:", dict(Counter(r_filtered.names[int(c)] for c in ids)))
+
+# NMS agnóstico: una sola caja aunque el modelo dude entre clases
+r_agnostic = model.predict(source=img, conf=0.25, iou=0.5, agnostic_nms=True, verbose=False)[0]
+print("agnostic_nms=True ->", len(r_agnostic.boxes), "detecciones")
+
+# Figuras con clases que no nos interesan suprimidas
+show_bgr(draw_detections(img, r_filtered.boxes, r_filtered.names))
+```
+
+### Paso 8 — Video sintético y procesamiento en streaming
+
+Para no depender de descargar un video externo, construye un video de 80 fotogramas a partir de la imagen, con un movimiento de paneo que además expone cajas cortadas en los bordes:
+
+```python
+H, W = img.shape[:2]
+scale = 1.5
+big = cv2.resize(img, (int(W * scale), int(H * scale)), interpolation=cv2.INTER_LINEAR)
+BH, BW = big.shape[:2]
+
+out_w, out_h, fps_out, n_frames = W, H, 20, 80
+writer = cv2.VideoWriter("demo.mp4", cv2.VideoWriter_fourcc(*"mp4v"),
+                         fps_out, (out_w, out_h))
+
+for i in range(n_frames):
+    t = i / (n_frames - 1)                  # 0 -> 1
+    x0 = int(t * (BW - out_w))              # paneo horizontal
+    y0 = int(0.5 * (BH - out_h))            # centro vertical
+    frame = big[y0:y0 + out_h, x0:x0 + out_w].copy()
+    writer.write(frame)
+
+writer.release()
+print("demo.mp4 creado:", n_frames, "fotogramas a", fps_out, "FPS")
+```
+
+Ahora procesa el video cuadro a cuadro, dibuja con tu propia función, calcula estadísticas y mide FPS de extremo a extremo:
+
+```python
+import time
+
+cap = cv2.VideoCapture("demo.mp4")
+fps_in = cap.get(cv2.CAP_PROP_FPS)
+frame_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+frame_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+writer = cv2.VideoWriter("demo_annotated.mp4", cv2.VideoWriter_fourcc(*"mp4v"),
+                         fps_in, (frame_w, frame_h))
+
+# Calentamiento: descarta las primeras inferencias
+for _ in range(3):
+    model.predict(source=img, conf=0.35, verbose=False)
+
+records = []
+t_start = time.perf_counter()
+n_frames_processed = 0
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    res = model.predict(source=frame, conf=0.35, iou=0.7, verbose=False)[0]
+    annotated = draw_detections(frame, res.boxes, res.names)
+    writer.write(annotated)
+
+    confs = res.boxes.conf.cpu().numpy()
+    records.append({
+        "n": len(res.boxes),
+        "n_person": int((res.boxes.cls.cpu().numpy() == 0).sum()),
+        "mean_conf": float(confs.mean()) if len(confs) else 0.0,
+        "preprocess_ms": res.speed["preprocess"],
+        "inference_ms": res.speed["inference"],
+        "postprocess_ms": res.speed["postprocess"],
+    })
+    n_frames_processed += 1
+
+elapsed = time.perf_counter() - t_start
+cap.release()
+writer.release()
+
+df = pd.DataFrame(records)
+df["model_fps"] = 1000.0 / (df["preprocess_ms"] + df["inference_ms"] + df["postprocess_ms"])
+
+print(f"Fotogramas procesados: {n_frames_processed}")
+print(f"Tiempo de pared: {elapsed:.2f} s -> {n_frames_processed / elapsed:.1f} FPS de extremo a extremo")
+print(df[["n", "n_person", "mean_conf", "inference_ms", "model_fps"]].describe().round(2))
+print("Primeros fotogramas:\n", df[["n", "n_person", "mean_conf"]].head(8).to_string(index=False))
+```
+
+**Observa:** compara el FPS de extremo a extremo con el FPS del modelo. La diferencia es el costo de decodificación, dibujo y escritura del video. Además, `n` varía entre fotogramas: el paneo corta objetos en los bordes y eso hace fluctuar las detecciones.
+
+Alternativa con el generador de Ultralytics (sin escribir el video a mano):
+
+```python
+# stream=True devuelve un generador: cada elemento es un Results
+n_person_frames = []
+for res in model.predict(source="demo.mp4", stream=True, conf=0.35, verbose=False):
+    cls_ids = res.boxes.cls.cpu().numpy().astype(int)
+    n_person_frames.append(int((cls_ids == 0).sum()))
+
+print("Personas por fotograma (primeros 10):", n_person_frames[:10])
+print("Promedio:", round(float(np.mean(n_person_frames)), 2))
+```
+
+### Paso 9 — Cámara web (opcional, ejecución local)
+
+En Colab `source=0` no corresponde a una cámara; en tu máquina local sí. Este fragmento abre la cámara, dibuja las detecciones y cierra con la tecla `q`:
+
+```python
+# Ejecutar en tu computadora con cámara y ventana gráfica disponible
+for res in model.predict(source=0, stream=True, show=True,
+                         conf=0.40, iou=0.7, verbose=False):
+    if cv2.waitKey(1) & 0xFF == ord("q"):
+        break
+
+cv2.destroyAllWindows()
+```
+
+En Colab puedes usar el fragmento de cámara del navegador (JavaScript) o subir un video grabado a la sesión y ajustar `source`.
+
+### Paso 10 — Reflexión
+
+1. Con `conf=0.10` aparece un falso positivo; con `conf=0.75` desaparece una persona real. ¿Qué umbral elegirías para un sistema de conteo de aforo y por qué?
+2. ¿Por qué el FPS de extremo a extremo es menor que `model_fps`? ¿Qué partes del bucle se pueden optimizar sin cambiar el modelo?
+3. Al reducir `imgsz` de 640 a 320, ¿qué esperas que ocurra con latencia, detecciones de personas lejanas y confianza?
+4. En el video sintético, algunas personas aparecen cortadas por el borde. ¿Cómo podrías filtrar detecciones truncadas usando solo las coordenadas de la caja y el tamaño de la imagen?
+
+---
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+**Consigna.** Construye un **auditor de inferencia YOLO** reproducible sobre un video (puedes usar el video sintético del lab o grabar/descargar uno propio de al menos 100 fotogramas o 6 segundos). **Prohibido** usar `Results.plot()`, `Results.save()`, `model.predict(..., save=True)`, `Results.pandas()` ni librerías de tracking para resolver el análisis; el dibujo y las métricas salen de tu código con OpenCV y NumPy.
+
+1. Implementa `run_inference(model, image_bgr, conf, iou, allowed_classes=None, min_area_frac=0.0)` que devuelva una lista de diccionarios con `xyxy`, `class_name`, `conf`, `area_frac` (área de la caja / área de la imagen) y `truncated` (la caja toca alguno de los cuatro bordes con margen de 2 px). Debe filtrar por clase y por área mínima.
+2. Procesa el video completo con tu función y tu dibujo manual (colores por clase, etiqueta legible, contador por fotograma) y guarda: (a) el video anotado; (b) un CSV por fotograma con `frame`, `n_person`, `n_bus` (u otras clases presentes), `mean_conf`, `inference_ms`, `pipeline_ms`.
+3. **Sensibilidad a umbrales**: evalúa al menos 4 valores de `conf` ($0.10, 0.25, 0.50, 0.75$) y 3 de `iou` ($0.30, 0.50, 0.70$). Reporta una tabla con detecciones totales, conteo por clase y **estabilidad** (desviación estándar del conteo entre fotogramas). Explica con evidencia qué pares de umbrales producen duplicados, pérdidas de recall o conteos inestables.
+4. **Auditoría manual de errores**: selecciona al menos 5 fotogramas (p. ej. cada 15) y anota a mano las detecciones correctas, los falsos positivos y los objetos omitidos (criterio explícito: misma clase y $\mathrm{IoU} \geq 0.5$). Calcula precision y recall aproximados del modelo a `conf=0.25` y `conf=0.50`. Presenta dos recortes de error (un falso positivo y un falso negativo) con una hipótesis de causa (objeto pequeño, oclusión, borde, confusión de clase, dominio) y una propuesta de mitigación.
+5. **Comparación de modelos**: mide `yolo11n` y `yolo11s` sobre los mismos 30 fotogramas en el mismo dispositivo (con 3–5 inferencias de calentamiento descartadas y `imgsz=640`, `batch=1`). Reporta número de parámetros (`sum(p.numel() for p in model.model.parameters())`), latencia media y p95 de inferencia, FPS del modelo, FPS de extremo a extremo (solo inferencia sobre frames precargados) y número medio de detecciones. Construye una tabla y recomienda un modelo para un caso de borde (*edge*) con justificación tipo Pareto.
+
+**Entregable:** cuaderno con el código completo, el video anotado, el CSV, la tabla de sensibilidad, la tabla de auditoría manual con los recortes de error, el benchmark de los dos modelos y una conclusión de máximo 8 líneas. **Prohibido:** usar el guardado o el dibujo integrado de Ultralytics, reportar FPS sin declarar hardware, `imgsz`, dispositivo y protocolo de calentamiento, o presentar la auditoría manual sin criterios explícitos. Si usas un asistente de IA para revisar, decláralo y demuestra que puedes reproducir a mano el filtrado y la métrica de un fotograma.
+
+</div>
+
+---
+
+## Síntesis
+
+- **YOLO** es un detector de una etapa; en Ultralytics la inferencia pasa por `letterbox` a `imgsz`, predicción anchor-free multi-escala, umbral de confianza, NMS y reescalado inverso a la imagen original.
+- La salida se inspecciona con `results[0].boxes`: `xyxy`/`xywh` (y versiones normalizadas), `conf`, `cls`, `names` y `speed`; el conteo por clase se obtiene de `cls` mapeado con `names`.
+- **`conf`** controla cuántas detecciones dudosas se aceptan (más confianza sube precision y baja recall); **`iou`** controla la agresividad del NMS; `classes` filtra etiquetas y `agnostic_nms` suprime entre clases.
+- En video se procesa fotograma a fotograma (con `stream=True` para no cargar todo en memoria): el FPS del modelo ($1000 / (t_{\text{pre}} + t_{\text{inf}} + t_{\text{post}})$) no es el FPS de extremo a extremo, que incluye lectura, dibujo y escritura.
+- La familia `yolo11n/s/m/l/x` escala en parámetros y mAP; con `imgsz`, dispositivo y `half` se ajusta el costo. Un benchmark honesto fija condiciones, hace warm-up y reporta media/p95 y hardware.
+
+Ya sabes **usar** un detector preentrenado. La **Sesión 8** te enseña a **entrenar** uno propio con YOLO sobre un dataset personalizado: recolección y ética de datos, etiquetado, formato YOLO, `data.yaml`, entrenamiento, mAP, matriz de confusión y análisis de errores.
+
+---
+
+## Autoevaluación formativa
+
+1. ¿Qué diferencia hay entre el umbral `conf` y el umbral `iou` en Ultralytics, y qué efecto tiene cada uno sobre precision y recall?
+2. Un pipeline reporta `preprocess` = 2 ms, `inference` = 45 ms, `postprocess` = 3 ms. ¿Cuál es el FPS máximo teórico del modelo? Si el objetivo es 30 FPS, ¿qué harías?
+3. ¿Por qué `boxes.xyxy` está en píxeles de la imagen original si la red procesa una entrada de $640 \times 640$?
+4. Menciona dos diferencias prácticas entre procesar un video en el lab y desplegar un sistema real de vigilancia con cámara en vivo.
+
+---
+
+## Referencias y lecturas sugeridas
+
+- Redmon, J., Divvala, S., Girshick, R., & Farhadi, A. (2016). You Only Look Once: Unified, Real-Time Object Detection. *CVPR 2016*.
+- Redmon, J., & Farhadi, A. (2018). YOLOv3: An Incremental Improvement. *arXiv:1804.02767*.
+- Bochkovskiy, A., Wang, C.-Y., & Liao, H.-Y. M. (2020). YOLOv4: Optimal Speed and Accuracy of Object Detection. *arXiv:2004.10934*.
+- Khanam, R., & Hussain, M. (2024). YOLOv11: An Overview of the Key Architectural Enhancements. *arXiv:2410.17725*.
+- Lin, T.-Y., et al. (2014). Microsoft COCO: Common Objects in Context. *ECCV 2014* (las 80 clases del modelo preentrenado).
+- Ultralytics (2025). *YOLO Documentation — Predict Mode, YOLO11 Models*: <https://docs.ultralytics.com/modes/predict/>
+- Ultralytics (2025). *YOLO11 Model Card*: <https://docs.ultralytics.com/models/yolo11/>
+
+```{=html}
+<div class="evaluacion-formativa">
+  <strong>Respuestas de autoevaluación:</strong>
+  <details>
+    <summary>Ver respuestas</summary>
+    1. <code>conf</code> es el puntaje mínimo de confianza para conservar una detección; <code>iou</code> es el umbral de IoU con el que el NMS suprime cajas solapadas de la misma clase (salvo <code>agnostic_nms</code>). Subir <code>conf</code> suele subir la precision y bajar el recall; bajar <code>iou</code> hace el NMS más agresivo (elimina duplicados pero puede suprimir objetos reales solapados) y subirlo deja pasar más duplicados.<br>
+    2. El FPS máximo teórico del modelo es 1000 / (2 + 45 + 3) = 20 FPS. No alcanza los 30 FPS: habría que usar un modelo más pequeño (p. ej. de <code>yolo11s</code> a <code>yolo11n</code>), reducir <code>imgsz</code> (640 → 320/416), habilitar GPU con FP16 (<code>half=True</code>) o procesar menos fotogramas por segundo (frame skipping).<br>
+    3. Porque el preprocesamiento <code>letterbox</code> aplica una escala uniforme y un relleno; tras predecir en la entrada de 640×640, Ultralytics deshace esa transformación con la escala inversa y el offset del relleno, de modo que <code>xyxy</code> queda en el sistema de coordenadas de la imagen original (mientras que <code>xyxyn</code> está normalizado).<br>
+    4. Cualquier par razonable: (a) en producción el video es continuo y llega a cierta tasa, por lo que hay que respetar latencias por fotograma y descartar frames si el modelo no da abasto; (b) el hardware y la disponibilidad de GPU cambian por completo el modelo viable; (c) los objetos pueden quedar cortados u ocluidos con mayor frecuencia y las condiciones de iluminación varían; (d) hay que gestionar privacidad, consentimiento, sesgos y alertas falsas; (e) la lectura de cámara añade latencia y caídas de frames que el lab no tiene.
+  </details>
+</div>
+```

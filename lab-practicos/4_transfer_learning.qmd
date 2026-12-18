@@ -1,0 +1,327 @@
+---
+title: "Lab 4 — Transfer Learning y Fine-Tuning con torchvision"
+description: "Laboratorio de transferencia de aprendizaje: congelar capas, reemplazar el clasificador, fine-tuning selectivo y comparación de arquitecturas por precisión vs costo."
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+**Sesión relacionada**: [Sesión 5 — Arquitecturas CNN, Transfer Learning y Fine-Tuning](../modulos/modulo2/sesion5.qmd)  
+**Sesiones de apoyo**: [Sesión 4 — Diseño y Entrenamiento de CNN](../modulos/modulo2/sesion4.qmd)
+
+**Herramientas**: Python, PyTorch, torchvision, NumPy, Matplotlib  
+**Tiempo estimado**: 3–4 horas  
+**Entorno**: Google Colab con GPU (recomendado); en CPU el laboratorio es viable pero lento (~10× más)
+
+## Objetivos del laboratorio
+
+Al finalizar este laboratorio, serás capaz de:
+
+1. Cargar pesos preentrenados de ImageNet y adaptar una arquitectura a un problema con pocas clases.
+2. Congelar el backbone y entrenar solo el clasificador, verificando el número de parámetros entrenables.
+3. Aplicar fine-tuning selectivo descongelando la última etapa con learning rate diferencial.
+4. Comparar arquitecturas (ResNet18 vs MobileNetV3-Small) en precisión, tamaño y latencia.
+5. Recomendar una arquitectura con evidencia cuantitativa y criterio de costo.
+
+## Prerrequisitos
+
+- Sesiones 4 y 5 leídas.
+- PyTorch + torchvision instalados (descarga ~45 MB de pesos en el primer paso).
+
+```bash
+pip install torch torchvision numpy matplotlib scikit-learn
+```
+
+```python
+import torch, torchvision
+print("torch:", torch.__version__)
+print("torchvision:", torchvision.__version__)
+device = "cuda" if torch.cuda.is_available() else "cpu"
+print("device:", device)
+```
+
+## Paso 1 — Dataset: subconjunto de FashionMNIST
+
+Usamos tres clases visualmente distintas para que el transfer learning tenga señal clara: `0 = tshirt`, `1 = trouser`, `7 = sneaker`.
+
+```python
+import numpy as np
+import torch.nn as nn
+import matplotlib.pyplot as plt
+from torch.utils.data import DataLoader, Subset
+from torchvision import datasets, transforms
+
+CLASSES = ["tshirt", "trouser", "sneaker"]
+KEEP = {0: 0, 1: 1, 7: 2}
+
+MEAN = [0.485, 0.456, 0.406]   # media ImageNet
+STD  = [0.229, 0.224, 0.225]   # desviación ImageNet
+
+train_tf = transforms.Compose([
+    transforms.Resize(64),
+    transforms.Grayscale(num_output_channels=3),  # los pesos esperan 3 canales
+    transforms.RandomHorizontalFlip(),
+    transforms.ToTensor(),
+    transforms.Normalize(MEAN, STD),
+])
+
+eval_tf = transforms.Compose([
+    transforms.Resize(64),
+    transforms.Grayscale(num_output_channels=3),
+    transforms.ToTensor(),
+    transforms.Normalize(MEAN, STD),
+])
+
+def load_subset(train, transform, n_per_class):
+    raw = datasets.FashionMNIST(root="./data", train=train,
+                                download=True, transform=transform)
+    idx = []
+    for original, new in KEEP.items():
+        found = [i for i, y in enumerate(raw.targets.tolist()) if y == original]
+        idx.extend(found[:n_per_class])
+    return Subset(raw, idx)
+
+train_ds = load_subset(True,  train_tf, 250)
+val_ds   = load_subset(True,  eval_tf, 40)
+test_ds  = load_subset(False, eval_tf, 80)
+
+train_dl = DataLoader(train_ds, batch_size=32, shuffle=True)
+val_dl   = DataLoader(val_ds,   batch_size=32)
+test_dl  = DataLoader(test_ds,  batch_size=32)
+print("train/val/test:", len(train_ds), len(val_ds), len(test_ds))
+```
+
+**Verificación**: `train/val/test: 750 120 240`. El conjunto de validación sale del split de entrenamiento de FashionMNIST (nunca del test) para no filtrar información.
+
+## Paso 2 — Congelar el backbone y reemplazar el clasificador
+
+```python
+from torchvision import models
+
+def make_model(arch="resnet18", num_classes=3, freeze=True):
+    """Carga pesos ImageNet y reemplaza la cabeza para num_classes."""
+    weights = "IMAGENET1K_V1"
+    model = getattr(models, arch)(weights=weights)
+
+    if freeze:
+        for p in model.parameters():
+            p.requires_grad = False
+
+    # Cada arquitectura expone su clasificador con otro nombre
+    if arch.startswith("resnet"):
+        in_features = model.fc.in_features
+        model.fc = nn.Linear(in_features, num_classes)
+    elif arch.startswith("mobilenet"):
+        in_features = model.classifier[-1].in_features
+        model.classifier[-1] = nn.Linear(in_features, num_classes)
+    else:
+        raise ValueError(f"arquitectura no soportada: {arch}")
+
+    return model
+
+model = make_model("resnet18", num_classes=3, freeze=True).to(device)
+
+def trainable_params(model):
+    total = sum(p.numel() for p in model.parameters())
+    train = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    return total, train
+
+total, train = trainable_params(model)
+print(f"parámetros totales: {total:,}")
+print(f"entrenables:        {train:,} ({100*train/total:.2f}%)")
+```
+
+**Verificación**: en ResNet18 el total ronda los **11.2M** y los entrenables son **1,539** (`3 × 512 + 3`). Si obtienes ~11M entrenables, el congelamiento no se aplicó.
+
+**Pregunta guiada**: ¿por qué congelar el backbone es una forma de regularización cuando el dataset es pequeño? Piensa en cuántos grados de libertad tiene el modelo para memorizar 750 imágenes.
+
+## Paso 3 — Entrenar solo el clasificador
+
+```python
+import copy, time
+import torch.nn.functional as F
+
+def accuracy(model, dl):
+    model.eval(); correct = total = 0
+    with torch.no_grad():
+        for x, y in dl:
+            x, y = x.to(device), y.to(device)
+            pred = model(x).argmax(dim=1)
+            correct += (pred == y).sum().item(); total += y.numel()
+    return correct / total
+
+def fit(model, train_dl, val_dl, epochs=5, lr=1e-3, wd=0.0, device="cpu"):
+    opt = torch.optim.Adam(
+        [p for p in model.parameters() if p.requires_grad],
+        lr=lr, weight_decay=wd)
+    best_acc, best_state = 0.0, None
+    history = {"train_loss": [], "val_acc": []}
+    for epoch in range(1, epochs + 1):
+        model.train(); running = 0.0
+        for x, y in train_dl:
+            x, y = x.to(device), y.to(device)
+            opt.zero_grad()
+            loss = F.cross_entropy(model(x), y)
+            loss.backward(); opt.step()
+            running += loss.item() * x.size(0)
+        va = accuracy(model, val_dl)
+        history["train_loss"].append(running / len(train_dl.dataset))
+        history["val_acc"].append(va)
+        if va > best_acc:
+            best_acc, best_state = va, copy.deepcopy(model.state_dict())
+        print(f"época {epoch:02d} | loss {running/len(train_dl.dataset):.4f} | val_acc {va:.3f}")
+    model.load_state_dict(best_state)
+    return model, history
+
+torch.manual_seed(0)
+model, h_frozen = fit(model, train_dl, val_dl, epochs=5, lr=1e-3, device=device)
+print("test_acc (frozen):", round(accuracy(model, test_dl), 4))
+```
+
+**Verificación**: con 750 imágenes y un backbone congelado, la validación debería superar **0.90** en 5 épocas. Cada época tarda segundos incluso en CPU porque solo se actualizan 1,539 parámetros.
+
+## Paso 4 — Fine-tuning selectivo con learning rate diferencial
+
+Descongelar **todo** el backbone con el mismo learning rate del clasificador destruye los pesos preentrenados (catastrophic forgetting). La práctica estándar es descongelar la última etapa con un learning rate 100× menor.
+
+```python
+def unfreeze_last_stage(model, arch="resnet18"):
+    """Descongela la última etapa del backbone."""
+    if arch.startswith("resnet"):
+        for p in model.layer4.parameters():
+            p.requires_grad = True
+    elif arch.startswith("mobilenet"):
+        for p in model.features[-2:].parameters():
+            p.requires_grad = True
+    return model
+
+def fit_differential(model, train_dl, val_dl, epochs=5,
+                     lr_backbone=1e-5, lr_head=1e-3, device="cpu"):
+    head_params = list(model.fc.parameters()) if hasattr(model, "fc") \
+        else list(model.classifier[-1].parameters())
+    head_ids = {id(p) for p in head_params}
+    backbone_params = [p for p in model.parameters()
+                       if p.requires_grad and id(p) not in head_ids]
+
+    opt = torch.optim.Adam([
+        {"params": backbone_params, "lr": lr_backbone},
+        {"params": head_params,     "lr": lr_head},
+    ])
+    best_acc, best_state = 0.0, None
+    history = {"train_loss": [], "val_acc": []}
+    for epoch in range(1, epochs + 1):
+        model.train(); running = 0.0
+        for x, y in train_dl:
+            x, y = x.to(device), y.to(device)
+            opt.zero_grad()
+            loss = F.cross_entropy(model(x), y)
+            loss.backward(); opt.step()
+            running += loss.item() * x.size(0)
+        va = accuracy(model, val_dl)
+        history["train_loss"].append(running / len(train_dl.dataset))
+        history["val_acc"].append(va)
+        if va > best_acc:
+            best_acc, best_state = va, copy.deepcopy(model.state_dict())
+        print(f"[ft] época {epoch:02d} | loss {running/len(train_dl.dataset):.4f} | val_acc {va:.3f}")
+    model.load_state_dict(best_state)
+    return model, history
+
+model = unfreeze_last_stage(model, "resnet18")
+total, train = trainable_params(model)
+print(f"entrenables tras descongelar layer4: {train:,} ({100*train/total:.2f}%)")
+
+model, h_ft = fit_differential(model, train_dl, val_dl,
+                               epochs=5, device=device)
+print("test_acc (fine-tuning):", round(accuracy(model, test_dl), 4))
+```
+
+**Verificación**: tras descongelar `layer4` los parámetros entrenables suben a **~8.4M** (de 11.2M totales). El test accuracy debe ser **≥** el del modelo congelado; si baja, el `lr_backbone` es demasiado alto.
+
+**Pregunta guiada**: compara `h_frozen["val_acc"]` y `h_ft["val_acc"]`. ¿El fine-tuning aportó algo con 750 imágenes? ¿Qué cambiaría con 7,500?
+
+## Paso 5 — Benchmark: precisión vs costo
+
+El objetivo no es solo la mejor accuracy, sino la mejor accuracy **por unidad de costo**. Medimos tamaño en disco, latencia de inferencia y accuracy de test.
+
+```python
+import time
+
+def benchmark(arch, train_dl, val_dl, test_dl, epochs=5,
+              device="cpu", warmup=5, n_lat=20):
+    torch.manual_seed(0)
+    model = make_model(arch, num_classes=3, freeze=True).to(device)
+    model, _ = fit(model, train_dl, val_dl, epochs=epochs, device=device)
+
+    # Tamaño en disco (MB) de los pesos
+    n_params = sum(p.numel() for p in model.parameters())
+    size_mb = n_params * 4 / (1024 ** 2)   # float32 = 4 bytes
+
+    # Latencia con batch=1 (escenario de producción en tiempo real)
+    model.eval()
+    x = torch.randn(1, 3, 64, 64, device=device)
+    with torch.no_grad():
+        for _ in range(warmup):
+            _ = model(x)
+        if device == "cuda":
+            torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        for _ in range(n_lat):
+            _ = model(x)
+        if device == "cuda":
+            torch.cuda.synchronize()
+        latency_ms = (time.perf_counter() - t0) / n_lat * 1000
+
+    return {
+        "arch": arch,
+        "params": n_params,
+        "size_MB": round(size_mb, 2),
+        "latency_ms": round(latency_ms, 2),
+        "test_acc": round(accuracy(model, test_dl), 4),
+    }
+
+results = [benchmark(arch, train_dl, val_dl, test_dl, epochs=5, device=device)
+           for arch in ["resnet18", "mobilenet_v3_small"]]
+
+for r in results:
+    print(f"{r['arch']:<22} params={r['params']:>10,} "
+          f"size={r['size_MB']:>6} MB lat={r['latency_ms']:>7} ms "
+          f"acc={r['test_acc']:.4f}")
+```
+
+**Verificación**: `mobilenet_v3_small` debe tener **~2.5M** parámetros y latencia menor que `resnet18` (~11.2M). La accuracy puede ser similar; ese es exactamente el punto: **no siempre el modelo más grande es la decisión correcta**.
+
+**Pregunta guiada**: si tu aplicación corre en un teléfono con 30 ms de presupuesto por frame, ¿qué arquitectura eliges? ¿Qué dato de la tabla justifica la decisión?
+
+## Entregables y rúbrica
+
+Entrega `lab4_transfer_<tunombre>.ipynb` con:
+
+1. **Tabla de congelamiento**: parámetros totales, entrenables y porcentaje para ResNet18 congelado y tras descongelar `layer4`.
+2. **Curvas comparativas**: `val_acc` por época para modelo congelado vs fine-tuning diferencial, con interpretación.
+3. **Benchmark**: tabla con `arch | params | size_MB | latency_ms | test_acc` para al menos dos arquitecturas.
+4. **Recomendación**: un párrafo que elija una arquitectura para un escenario concreto (móvil, servidor, tiempo real) y la justifique con los números de la tabla.
+5. **Reflexión**: ¿cuándo el fine-tuning completo (todo el backbone) supera al selectivo? Relaciónalo con el tamaño del dataset.
+
+| Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
+|---|---|---|---|---|
+| Congelamiento correcto | 30% | Verifica parámetros entrenables y explica por qué | Congela pero no verifica | Entrena todo sin justificar |
+| Fine-tuning diferencial | 25% | LRs separados, evidencia de que no degrada | Implementa pero sin comparar | No implementa |
+| Benchmark | 25% | Latencia medida con warm-up, tabla completa y conclusiones | Mide parcialmente | Copia resultados sin medir |
+| Recomendación | 20% | Elige con criterio de costo y escenario | Recomienda sin justificar | Sin recomendación |
+
+::: {.callout-important}
+## Honestidad técnica
+Si `mobilenet_v3_small` obtiene peor accuracy que `resnet18`, repórtalo. La conclusión honesta puede ser "el modelo pequeño no compensa en este dataset"; lo que no es aceptable es omitir el resultado que contradice tu recomendación.
+:::
+
+## Recursos adicionales
+
+- [PyTorch: Transfer Learning tutorial](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html)
+- [torchvision: Models and pre-trained weights](https://pytorch.org/vision/stable/models.html)
+- [torchvision: ResNet](https://pytorch.org/vision/stable/models/resnet.html)
+- [torchvision: MobileNetV3](https://pytorch.org/vision/stable/models/mobilenetv3.html)
+- [PyTorch: `torch.optim` — parameter groups](https://pytorch.org/docs/stable/optim.html#per-parameter-options)
+
+
+

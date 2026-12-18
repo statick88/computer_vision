@@ -1,0 +1,562 @@
+---
+title: "Diseño y Entrenamiento de CNN"
+description: "Convolución, kernels, feature maps, pooling, datasets por lotes, entrenamiento, evaluación y regularización de redes convolucionales"
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+```{=html}
+<div class="sesion-meta">
+  <span class="badge modulo">Módulo 2</span>
+  <span class="badge sesion">Sesión 4 de 12</span>
+  <span class="badge tiempo">⏱️ Tiempo estimado: 5 horas</span>
+  <span class="badge dificultad difficulty-medium">⭐⭐ Nivel de dificultad</span>
+</div>
+```
+
+## Objetivos de aprendizaje
+
+Al finalizar esta sesión, el estudiante será capaz de:
+
+<div class="objetivo-aprendizaje">
+
+1. **Explicar** la operación de convolución 2D y el papel de los kernels, el padding, el stride y el pooling, **calculando** la dimensión y el número de parámetros de cada capa.
+2. **Implementar** una red convolucional en PyTorch para clasificar imágenes, usando `Dataset` y `DataLoader` con lotes, transformaciones y separación entrenamiento/validación/prueba.
+3. **Ejecutar** el ciclo de entrenamiento y evaluación y **calcular** exactitud, precisión, recall y matriz de confusión sobre datos no vistos.
+4. **Analizar** curvas de pérdida y matrices de confusión para **diagnosticar** subajuste, sobreajuste y clases confundidas.
+5. **Evaluar** el efecto de Data Augmentation, dropout, weight decay y early stopping mediante experimentos controlados con una sola variable a la vez.
+
+</div>
+
+## Prerrequisitos
+
+<div class="prerrequisito">
+
+- **Sesión 3**: neuronas artificiales, retropropagación, función de pérdida de entropía cruzada, optimizadores y entrenamiento con PyTorch autograd.
+- **Sesión 1**: filtrado espacial con kernels y representación de imágenes como arreglos.
+- **Matemáticas**: producto matricial y dimensiones de tensores.
+- **Python**: clases, arreglos de NumPy y gráficas con Matplotlib.
+- Entorno configurado según [Configuración del Entorno](../../SETUP.qmd).
+
+</div>
+
+## Activación de conocimientos previos
+
+1. En la Sesión 1 usabas `cv2.filter2D` con kernels para detectar bordes. ¿Qué característica del kernel determina qué patrón de la imagen se activa?
+2. Si un perceptrón multicapa recibe una imagen de $32 \times 32$ aplanada (1024 entradas), ¿cuántos parámetros tiene una primera capa oculta de 128 neuronas? ¿Ese diseño aprovecha que los píxeles vecinos están relacionados?
+3. ¿Debería un gato desplazado 3 píxeles seguir clasificándose como gato? ¿Qué implicación tiene esa idea para diseñar la primera capa de una red?
+
+---
+
+## Contenido teórico
+
+### 4.1 De MLP a convolución: el sesgo inductivo
+
+Una imagen tiene estructura espacial. Si se aplana un arreglo de $32 \times 32$ en un vector de 1024 entradas, el MLP pierde dos hechos fundamentales:
+
+- **Localidad**: los píxeles vecinos forman patrones (bordes, esquinas, texturas); un píxel aislado dice poco.
+- **Invarianza a traslación**: el mismo patrón es útil en cualquier posición de la imagen; la red no debería aprender por separado "borde en la esquina superior" y "borde en el centro".
+
+La **convolución** codifica esas dos suposiciones en la arquitectura (un **sesgo inductivo**): una pequeña ventana de pesos (el **kernel**) se desliza sobre toda la imagen, **compartiendo los mismos pesos** en cada posición. Si el kernel es un detector de bordes horizontales, detecta bordes horizontales en cualquier lugar, con muy pocos parámetros.
+
+Comparación de parámetros para una entrada de $32 \times 32$ y 128 unidades:
+
+| Capa | Parámetros (con sesgo) | Ventaja |
+|------|------------------------|---------|
+| Densa $1024 \to 128$ | $1024 \cdot 128 + 128 = 131\,200$ | Sin restricciones; ignora la vecindad |
+| Conv. $1 \to 128$ kernel $3 \times 3$ | $1 \cdot 128 \cdot 9 + 128 = 1\,280$ | Comparte pesos; conserva la forma espacial |
+
+### 4.2 La operación de convolución
+
+Un kernel $K$ de tamaño $k \times k$ recorre la imagen $I$ desplazándose de a **stride** $S$ pasos por fila y columna. En cada posición se calcula una suma de productos (elemento a elemento) y se obtiene un valor en el **mapa de características** (*feature map*) de salida:
+
+<div class="formula-box">
+
+$$(I * K)(i, j) = \sum_{u=0}^{k-1} \sum_{v=0}^{k-1} I(iS + u,\; jS + v)\, K(u, v) + b$$
+
+</div>
+
+Con $C_{\text{in}}$ canales de entrada y $C_{\text{out}}$ kernels distintos, la capa produce $C_{\text{out}}$ mapas de características y tiene:
+
+$$N_{\text{params}} = (k \cdot k \cdot C_{\text{in}} + 1) \cdot C_{\text{out}}$$
+
+**Nota técnica:** los frameworks de deep learning llaman "convolución" a esta suma de productos, pero en procesamiento de señales eso es una **correlación cruzada** (el kernel no se invierte). Para kernels aprendidos da igual, porque el aprendizaje se encarga de la orientación del filtro.
+
+**Padding.** Sin padding, cada convolución reduce la imagen por los bordes: los píxeles del borde participan en menos sumas que los del centro. Se agrega un marco de ceros alrededor (**zero padding**) de grosor $P$ para controlar el tamaño de salida. Con $P = \lfloor k/2 \rfloor$ (por ejemplo $P=1$ para $k=3$, $P=2$ para $k=5$) la salida conserva el tamaño de la entrada cuando $S=1$; se llama *same padding*.
+
+**Stride.** Es el paso del kernel. $S=1$ recorre cada posición; $S=2$ submuestrea, reduciendo a la mitad las dimensiones (una alternativa aprendida al pooling).
+
+**Dimensión de salida.** Para una entrada de $W \times H$:
+
+<div class="formula-box">
+
+$$W_{\text{out}} = \left\lfloor \frac{W + 2P - k}{S} \right\rfloor + 1, \qquad H_{\text{out}} = \left\lfloor \frac{H + 2P - k}{S} \right\rfloor + 1$$
+
+</div>
+
+**Ejemplo.** Entrada $32 \times 32$, kernel $3 \times 3$, padding $1$, stride $1$: $\lfloor (32 + 2 - 3)/1 \rfloor + 1 = 32$. Entrada $16 \times 16$, kernel $5 \times 5$, padding $0$, stride $2$: $\lfloor (16 - 5)/2 \rfloor + 1 = 6$.
+
+**ReLU después de cada convolución.** La convolución es lineal; se aplica una no linealidad (normalmente ReLU) para que apilar capas no colapse en una sola operación lineal. La secuencia estándar de un bloque convolucional es **Conv → ReLU → Pool**.
+
+**Campo receptivo.** Cada neurona de una capa ve una región de la imagen original (*receptive field*). Apilando varias convoluciones $3 \times 3$, el campo receptivo crece ($5 \times 5$ con dos capas, $7 \times 7$ con tres): las capas profundas combinan bordes en formas, y formas en objetos.
+
+### 4.3 Pooling
+
+El **max pooling** divide el mapa en ventanas disjuntas y toma el máximo de cada una; el **average pooling** toma el promedio. Por defecto se usa ventana $2 \times 2$ con stride 2, que reduce cada dimensión a la mitad y comparten la misma fórmula de dimensión que la convolución (sin parámetros aprendidos).
+
+Para qué sirve:
+
+- **Reduce la resolución** y por tanto el costo computacional de las capas siguientes.
+- **Da tolerancia a pequeños desplazamientos**: si una activación se mueve un píxel dentro de la ventana $2 \times 2$, el máximo no cambia.
+- **Aumenta el campo receptivo** de las capas posteriores.
+
+El **global average pooling** promedia cada mapa completo hasta un vector del tamaño del número de canales y reemplaza grandes capas densas al final de arquitecturas modernas (ResNet, MobileNet).
+
+### 4.4 Arquitectura de una CNN de clasificación
+
+Una CNN clásica encadena bloques de convolución y pooling que **extraen características** cada vez más abstractas, y termina en un clasificador denso (**cabeza**) que produce los logits de cada clase:
+
+```text
+Entrada (1, 32, 32)
+  → Conv2d(1, 16, k=3, p=1) → ReLU → MaxPool(2)     → (16, 16, 16)
+  → Conv2d(16, 32, k=3, p=1) → ReLU → MaxPool(2)    → (32, 8, 8)
+  → Flatten                                          → 2048
+  → Dropout → Linear(2048, 64) → ReLU → Linear(64, 3) → logits
+```
+
+Las primeras capas detectan bordes y gradientes; las intermedias, texturas y partes; las profundas, objetos completos. El `Flatten` convierte el tensor de características en un vector para la(s) capa(s) densa(s) final(es).
+
+### 4.5 Datasets, batches y DataLoader
+
+Entrenar con todo el conjunto en cada actualización es costoso; entrenar con una muestra es ruidoso. En la práctica se itera en **mini-lotes** (*mini-batches*) de 32–256 muestras.
+
+En PyTorch, el **`Dataset`** define cómo acceder a una muestra (`__len__` y `__getitem__`) y el **`DataLoader`** se encarga de:
+
+- Agrupar muestras en lotes (`batch_size`).
+- Mezclar el orden en cada época (`shuffle=True`, solo en entrenamiento).
+- Cargar en paralelo (`num_workers`) y pasar los lotes a CPU/GPU.
+
+La **normalización** (restar la media y dividir por la desviación estándar del conjunto de entrenamiento) estabiliza el entrenamiento. Para tensores en $[0,1]$ es habitual `Normalize(mean, std)` por canal.
+
+**Partición de los datos.** Tres subconjuntos disjuntos:
+
+| Subconjunto | Uso | Porcentaje típico |
+|-------------|-----|-------------------|
+| **Entrenamiento** | Actualiza los pesos | 70–80 % |
+| **Validación** | Ajusta hiperparámetros, early stopping, selección de modelo | 10–15 % |
+| **Prueba** | Estimación final imparcial (se toca una sola vez) | 10–15 % |
+
+**Data Augmentation.** Se aplican transformaciones aleatorias ([`torchvision.transforms`](https://pytorch.org/vision/stable/transforms.html)) que preservan la etiqueta —rotaciones pequeñas, traslaciones, espejos, cambios de brillo, recortes— para que la red vea variantes que no están en el conjunto y aprenda invariancias en lugar de memorizar píxeles. Solo se aplica al entrenamiento.
+
+### 4.6 Entrenamiento y evaluación
+
+El ciclo por época es el mismo de la Sesión 3, ahora con imágenes:
+
+```text
+para cada época:
+  por cada lote de entrenamiento:
+      zero_grad → forward → loss → backward → step
+  evaluar sobre validación (sin gradientes)
+```
+
+Dos detalles críticos:
+
+- **`model.train()`** y **`model.eval()`**: dropout y batch normalization se comportan distinto en entrenamiento y evaluación. Hay que cambiar el modo antes de cada pasada.
+- **`torch.no_grad()`** en evaluación: no se construye el grafo de gradientes, se ahorra memoria y tiempo.
+
+**Métricas.** Con la matriz de confusión —filas = etiqueta real, columnas = predicción— se calculan por clase:
+
+<div class="formula-box">
+
+$$\text{Precision} = \frac{TP}{TP + FP}, \qquad \text{Recall} = \frac{TP}{TP + FN}, \qquad F_1 = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}$$
+
+</div>
+
+La **exactitud** (accuracy) es la fracción de aciertos, pero engaña cuando las clases están desbalanceadas: si el 95 % de las imágenes son de una clase, predecir siempre esa clase da 95 % de exactitud. La matriz de confusión y las métricas por clase revelan qué está pasando.
+
+### 4.7 Sobreajuste, subajuste y regularización
+
+El objetivo no es minimizar la pérdida de entrenamiento, sino el error sobre datos nuevos (**generalización**). Las curvas de pérdida y exactitud de entrenamiento y validación son el instrumento de diagnóstico:
+
+| Síntoma | Diagnóstico | Causas probable | Qué probar |
+|---------|-------------|-----------------|------------|
+| Pérdida de entrenamiento alta y de validación alta | **Subajuste** | Modelo demasiado pequeño, época insuficiente, tasa de aprendizaje inadecuada | Arquitectura más capaz, entrenar más, revisar $\eta$ |
+| Pérdida de entrenamiento baja y de validación mucho más alta (y subiendo) | **Sobreajuste** | El modelo memoriza el entrenamiento | Regularización, más datos o augmentación |
+| Ambas bajas y cercanas | Buen ajuste | — | Evaluar en prueba; vigilar clases confundidas |
+
+Técnicas de regularización:
+
+- **Data Augmentation**: aumenta la diversidad efectiva del entrenamiento; suele ser la más efectiva en visión.
+- **Dropout**: durante el entrenamiento apaga neuronas con probabilidad $p$ (y las escala por $1/(1-p)$); impide que la red dependa de unidades aisladas. En evaluación se desactiva.
+- **Weight decay (regularización L2)**: añade $\frac{\lambda}{2}\|\theta\|^2$ a la pérdida, penalizando pesos grandes; en PyTorch se pasa como `weight_decay` al optimizador.
+- **Batch Normalization**: normaliza las activaciones de cada mini-lote ($\hat{x} = (x - \mu_B)/\sqrt{\sigma_B^2 + \varepsilon}$ y luego escala y desplaza con parámetros aprendidos $\gamma, \beta$); acelera y estabiliza el entrenamiento y aporta un ligero efecto regularizador.
+- **Early stopping**: detener el entrenamiento cuando la métrica de validación deja de mejorar y quedarse con el mejor punto (el modelo que mejor generaliza, no el último).
+- **Más datos, modelo más simple o menor capacidad**: cuando la brecha train/val es grande, reducir capacidad o congelar capas ayuda.
+
+Regla de trabajo: **cambiar una variable a la vez** y medir sobre validación; la comparación de técnicas se hace con el mismo split, el mismo número de épocas y las mismas semillas para que la evidencia sea atribuible al cambio.
+
+---
+
+## Práctica guiada (Laboratorio)
+
+Entrenarás una CNN para clasificar **tres formas sintéticas** (círculo, cuadrado, triángulo) dibujadas con OpenCV, con posición, tamaño, rotación y ruido aleatorios. Al ser datos generados por ti, el laboratorio es autocontenido: no requiere descargas y en Colab o tu equipo corre en pocos minutos. La misma arquitectura se usará en el Laboratorio 3 con FashionMNIST.
+
+### Paso 1 — Generar el conjunto de datos sintético
+
+```python
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+IMG_SIZE = 32
+
+def draw_shape(shape_id, rng):
+    """Draw one noisy shape on a 32x32 uint8 image: 0=circle, 1=square, 2=triangle."""
+    img = np.zeros((IMG_SIZE, IMG_SIZE), dtype=np.uint8)
+    cx, cy = int(rng.integers(10, 23)), int(rng.integers(10, 23))
+    r = int(rng.integers(5, 10))
+    angle = float(rng.uniform(0, 360))
+
+    if shape_id == 0:
+        cv2.circle(img, (cx, cy), r, 255, -1)
+    elif shape_id == 1:
+        box = cv2.boxPoints(((float(cx), float(cy)), (2 * r, 2 * r), angle))
+        cv2.fillPoly(img, [box.astype(np.int32)], 255)
+    else:
+        # Take three corners of an unrotated square, then rotate the triangle
+        corners = cv2.boxPoints(((float(cx), float(cy)), (2 * r, 2 * r), 0.0))
+        tri = np.array([corners[0], corners[1], corners[3]], dtype=np.float32)
+        M = cv2.getRotationMatrix2D((float(cx), float(cy)), angle, 1.0)
+        tri = (tri @ M[:, :2].T + M[:, 2]).astype(np.int32)
+        cv2.fillPoly(img, [tri], 255)
+
+    noise = rng.normal(0, 18, img.shape)
+    return np.clip(img.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+
+def make_dataset(n_per_class=300, seed=42):
+    """Return images (N,1,32,32) in [0,1], labels (N,), and a random permutation."""
+    rng = np.random.default_rng(seed)
+    images, labels = [], []
+    for label in range(3):
+        for _ in range(n_per_class):
+            images.append(draw_shape(label, rng))
+            labels.append(label)
+    X = np.stack(images)[:, None, :, :].astype(np.float32) / 255.0
+    y = np.array(labels, dtype=np.int64)
+    perm = rng.permutation(len(y))
+    return X[perm], y[perm]
+
+X, y = make_dataset()
+n_train = int(0.70 * len(X))
+n_val = int(0.85 * len(X))
+X_train, y_train = X[:n_train], y[:n_train]
+X_val, y_val = X[n_train:n_val], y[n_train:n_val]
+X_test, y_test = X[n_val:], y[n_val:]
+print("Train:", X_train.shape, "| Val:", X_val.shape, "| Test:", X_test.shape)
+
+# Visual sanity check: 6 samples per class
+fig, axes = plt.subplots(3, 6, figsize=(9, 4.5))
+for row in range(3):
+    idx = np.where(y_train == row)[0][:6]
+    for ax, i in zip(axes[row], idx):
+        ax.imshow(X_train[i, 0], cmap="gray"); ax.axis("off")
+        ax.set_title(f"clase {row}", fontsize=8)
+plt.tight_layout(); plt.show()
+```
+
+**Observa:** las tres clases tienen el mismo tamaño y proporción, pero ruido, traslación, escala y rotación aleatorios. Un clasificador por reglas (como en la Sesión 2) sufriría con la rotación del cuadrado y la escala; una CNN debe aprender la forma.
+
+### Paso 2 — Dataset, transformaciones y DataLoader
+
+```python
+import torch
+from torch.utils.data import Dataset, DataLoader
+import torchvision.transforms as T
+
+class ShapesDataset(Dataset):
+    """Wrap numpy arrays as a PyTorch Dataset of (image, label) pairs."""
+
+    def __init__(self, images, labels, transform=None):
+        self.images = torch.from_numpy(images)      # float32, shape (N,1,32,32)
+        self.labels = torch.from_numpy(labels)
+        self.transform = transform
+
+    def __len__(self):
+        return len(self.labels)
+
+    def __getitem__(self, idx):
+        img = self.images[idx]
+        if self.transform is not None:
+            img = self.transform(img)
+        return img, self.labels[idx]
+
+# Augmentations: label-preserving random transforms (training only)
+train_tf = T.Compose([
+    T.RandomAffine(degrees=25, translate=(0.10, 0.10), scale=(0.85, 1.15)),
+    T.RandomHorizontalFlip(),
+    T.RandomErasing(p=0.2, scale=(0.02, 0.08)),
+])
+
+BATCH = 64
+train_loader = DataLoader(ShapesDataset(X_train, y_train, train_tf),
+                          batch_size=BATCH, shuffle=True)
+val_loader = DataLoader(ShapesDataset(X_val, y_val), batch_size=128)
+test_loader = DataLoader(ShapesDataset(X_test, y_test), batch_size=128)
+
+xb, yb = next(iter(train_loader))
+print("Un lote tiene forma:", xb.shape, "| etiquetas:", yb.shape)
+```
+
+**Observa:** el DataLoader entrega `(64, 1, 32, 32)` y reordena en cada época. Las transformaciones no se aplican a validación ni a prueba: la evaluación debe medir la distribución real.
+
+### Paso 3 — Definir la CNN y contar sus parámetros
+
+```python
+import torch.nn as nn
+
+class ShapeCNN(nn.Module):
+    """Small convolutional network for 32x32 grayscale images."""
+
+    def __init__(self, num_classes=3, dropout=0.3):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(1, 16, kernel_size=3, padding=1),   # 32x32 -> 32x32
+            nn.ReLU(),
+            nn.MaxPool2d(2),                              # 32x32 -> 16x16
+            nn.Conv2d(16, 32, kernel_size=3, padding=1),  # 16x16 -> 16x16
+            nn.ReLU(),
+            nn.MaxPool2d(2),                              # 16x16 -> 8x8
+        )
+        self.classifier = nn.Sequential(
+            nn.Flatten(),                                 # 32 * 8 * 8 = 2048
+            nn.Dropout(dropout),
+            nn.Linear(32 * 8 * 8, 64),
+            nn.ReLU(),
+            nn.Linear(64, num_classes),                   # logits
+        )
+
+    def forward(self, x):
+        return self.classifier(self.features(x))
+
+model = ShapeCNN()
+n_params = sum(p.numel() for p in model.parameters())
+print(f"Parámetros totales: {n_params:,}")              # 136,131
+print("Salida de features:", model.features(torch.randn(4, 1, 32, 32)).shape)  # (4, 32, 8, 8)
+```
+
+**Observa y verifica:** convolution 1 tiene $1 \cdot 16 \cdot 9 + 16 = 160$ parámetros; convolution 2, $16 \cdot 32 \cdot 9 + 32 = 4\,640$; la capa lineal oculta, $2048 \cdot 64 + 64 = 131\,136$; la salida, $64 \cdot 3 + 3 = 195$. Total: $136\,131$. La mayor parte de los parámetros está en la capa densa final, no en las convoluciones.
+
+### Paso 4 — Ciclo de entrenamiento y evaluación
+
+```python
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+def train_one_epoch(model, loader, criterion, optimizer, device):
+    """One pass over the training set. Returns (mean loss, accuracy)."""
+    model.train()
+    running_loss, correct, total = 0.0, 0, 0
+    for xb, yb in loader:
+        xb, yb = xb.to(device), yb.to(device)
+        optimizer.zero_grad()
+        logits = model(xb)
+        loss = criterion(logits, yb)
+        loss.backward()
+        optimizer.step()
+        running_loss += loss.item() * len(xb)
+        correct += (logits.argmax(dim=1) == yb).sum().item()
+        total += len(xb)
+    return running_loss / total, correct / total
+
+@torch.no_grad()
+def evaluate(model, loader, criterion, device):
+    """Evaluate without gradients. Returns loss, accuracy, predictions, labels."""
+    model.eval()
+    running_loss, correct, total = 0.0, 0, 0
+    preds_all, labels_all = [], []
+    for xb, yb in loader:
+        xb, yb = xb.to(device), yb.to(device)
+        logits = model(xb)
+        running_loss += criterion(logits, yb).item() * len(xb)
+        preds = logits.argmax(dim=1)
+        correct += (preds == yb).sum().item()
+        total += len(xb)
+        preds_all.append(preds.cpu()); labels_all.append(yb.cpu())
+    return (running_loss / total, correct / total,
+            torch.cat(preds_all).numpy(), torch.cat(labels_all).numpy())
+
+def fit(model, train_loader, val_loader, epochs=15, lr=1e-3,
+        weight_decay=0.0, device=device):
+    """Train with early stopping: keep the checkpoint with the best val accuracy."""
+    criterion = nn.CrossEntropyLoss()
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
+    history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
+    best_state, best_acc = None, 0.0
+    for epoch in range(1, epochs + 1):
+        tr_loss, tr_acc = train_one_epoch(model, train_loader, criterion, optimizer, device)
+        va_loss, va_acc, _, _ = evaluate(model, val_loader, criterion, device)
+        for key, val in [("train_loss", tr_loss), ("val_loss", va_loss),
+                         ("train_acc", tr_acc), ("val_acc", va_acc)]:
+            history[key].append(val)
+        if va_acc > best_acc:
+            best_acc = va_acc
+            best_state = {k: v.clone() for k, v in model.state_dict().items()}
+        print(f"Epoch {epoch:02d} | train loss={tr_loss:.4f} acc={tr_acc:.3f} "
+              f"| val loss={va_loss:.4f} acc={va_acc:.3f}")
+    model.load_state_dict(best_state)   # restore the best validation checkpoint
+    return history
+```
+
+**Observa:** `model.train()` activa dropout; `model.eval()` lo desactiva. Guiar el early stopping con la exactitud de validación y restaurar el mejor `state_dict` evita entregar el modelo sobreajustado de la última época.
+
+### Paso 5 — Curvas de aprendizaje y matriz de confusión
+
+```python
+def plot_history(history, title="Curvas de entrenamiento"):
+    epochs = range(1, len(history["train_loss"]) + 1)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
+    axes[0].plot(epochs, history["train_loss"], label="train")
+    axes[0].plot(epochs, history["val_loss"], label="val")
+    axes[0].set_title("Pérdida"); axes[0].set_xlabel("Época"); axes[0].legend()
+    axes[1].plot(epochs, history["train_acc"], label="train")
+    axes[1].plot(epochs, history["val_acc"], label="val")
+    axes[1].set_title("Exactitud"); axes[1].set_xlabel("Época"); axes[1].legend()
+    plt.suptitle(title); plt.tight_layout(); plt.show()
+
+def confusion_matrix(y_true, y_pred, num_classes=3):
+    """Row = true class, column = predicted class."""
+    cm = np.zeros((num_classes, num_classes), dtype=int)
+    for t, p in zip(y_true, y_pred):
+        cm[t, p] += 1
+    return cm
+
+def print_metrics(cm, names=("circle", "square", "triangle")):
+    for i, name in enumerate(names):
+        tp = cm[i, i]
+        fp = cm[:, i].sum() - tp
+        fn = cm[i, :].sum() - tp
+        prec = tp / (tp + fp + 1e-9)
+        rec = tp / (tp + fn + 1e-9)
+        f1 = 2 * prec * rec / (prec + rec + 1e-9)
+        print(f"{name:9s} | precision={prec:.3f} recall={rec:.3f} f1={f1:.3f}")
+
+torch.manual_seed(0)
+model = ShapeCNN().to(device)
+history = fit(model, train_loader, val_loader, epochs=15, lr=1e-3, device=device)
+plot_history(history)
+
+_, test_acc, y_pred, y_true = evaluate(model, test_loader, nn.CrossEntropyLoss(), device)
+cm = confusion_matrix(y_true, y_pred)
+print("\nExactitud en prueba:", round(test_acc, 3))
+print("Matriz de confusión (filas=real, columnas=predicción):\n", cm)
+print_metrics(cm)
+```
+
+**Observa e interpreta:** la exactitud de prueba debería superar 0.90. Si el círculo se confunde con el triángulo en algunos casos, inspecciona esas imágenes: probablemente son muestras pequeñas o muy ruidosas donde la forma se pierde. Esa lectura de errores —y no solo la exactitud— es lo que orienta la próxima mejora.
+
+### Paso 6 — Experimento de regularización
+
+Compara cuatro configuraciones con la misma semilla y el mismo número de épocas. Cada experimento cambia **una** variable respecto al baseline, salvo la combinación final.
+
+```python
+import pandas as pd
+
+experiments = {
+    "Baseline (sin regularización)": dict(aug=False, dropout=0.0, weight_decay=0.0),
+    "Data Augmentation":             dict(aug=True,  dropout=0.0, weight_decay=0.0),
+    "Dropout + Weight Decay":        dict(aug=False, dropout=0.4, weight_decay=1e-3),
+    "Combinado":                     dict(aug=True,  dropout=0.4, weight_decay=1e-3),
+}
+
+rows = []
+for name, cfg in experiments.items():
+    torch.manual_seed(0)
+    tf = train_tf if cfg["aug"] else None
+    tr_loader = DataLoader(ShapesDataset(X_train, y_train, tf),
+                           batch_size=BATCH, shuffle=True)
+    net = ShapeCNN(dropout=cfg["dropout"]).to(device)
+    hist = fit(net, tr_loader, val_loader, epochs=15,
+               weight_decay=cfg["weight_decay"], device=device)
+    _, test_acc, _, _ = evaluate(net, test_loader, nn.CrossEntropyLoss(), device)
+    rows.append({
+        "Configuración": name,
+        "Train acc final": round(hist["train_acc"][-1], 3),
+        "Val acc (mejor)": round(max(hist["val_acc"]), 3),
+        "Test acc": round(test_acc, 3),
+        "Brecha train-val": round(hist["train_acc"][-1] - hist["val_acc"][-1], 3),
+    })
+
+pd.DataFrame(rows).set_index("Configuración")
+```
+
+**Observa:** con solo 630 imágenes de entrenamiento y 136 mil parámetros, el baseline puede alcanzar 100 % en entrenamiento y una brecha clara frente a validación. La augmentación suele reducir esa brecha. Ten en cuenta la varianza: con conjuntos pequeños, diferencias de 1–2 puntos porcentuales pueden ser ruido; repite con varias semillas antes de concluir.
+
+### Paso 7 — Reflexión
+
+1. ¿Cuántos parámetros tendría un MLP con una capa oculta de 128 neuronas sobre la imagen aplanada ($1024 \to 128 \to 3$) frente a la CNN de 136 mil? ¿Dónde está concentrada la reducción de parámetros y qué propiedad de la imagen la hace posible?
+2. ¿Por qué la evaluación de validación debe hacerse con `model.eval()` y `torch.no_grad()`? ¿Qué cambiaría en los resultados si se olvidara `eval()`?
+3. Supón que el entrenamiento alcanza 0.99 de exactitud y la validación 0.75. ¿Qué técnicas aplicarías en qué orden y qué evidencia recogerías para saber cuál funcionó? ¿Y si ambos fueran 0.60?
+
+---
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+**Consigna.** Partiendo del clasificador de formas de la práctica guiada, **mejora la exactitud de validación en al menos 5 puntos porcentuales** respecto al baseline, sin usar modelos preentrenados ni bibliotecas de AutoML.
+
+1. Escribe al menos **cuatro hipótesis** de mejora (por ejemplo: una capa convolucional adicional, kernel $5 \times 5$, `BatchNorm2d`, un scheduler de tasa de aprendizaje, una política distinta de augmentation, mayor número de filtros). Cada hipótesis debe predecir el efecto esperado y la razón técnica.
+2. Diseña **un experimento controlado por hipótesis**: misma partición, misma semilla, mismo número de épocas, cambiando solo la variable estudiada. Registra en una tabla la exactitud de entrenamiento, validación y prueba.
+3. Reporta la **matriz de confusión** del mejor modelo y analiza al menos **dos casos de fallo concretos** (muestra la imagen, la etiqueta real y la predicción) explicando por qué la red se equivoca.
+4. Incluye un análisis de varianza: repite el baseline y el mejor modelo con al menos tres semillas y reporta media y desviación estándar de la exactitud de validación.
+5. Escribe una conclusión de media página justificando qué cambio aportó más y cuál descartarías.
+
+**Entregable:** cuaderno con el código, las hipótesis, la tabla de experimentos, las matrices de confusión, las gráficas comparativas, el análisis de errores y la conclusión. Prohibido: usar pesos preentrenados, generar el código con IA generativa o copiar una arquitectura de un tutorial sin justificar técnicamente cada cambio.
+
+</div>
+
+---
+
+## Síntesis
+
+- La **convolución** explota localidad e invarianza a traslación compartiendo un kernel pequeño sobre toda la imagen; el **padding** controla los bordes y el **stride** el submuestreo, con dimensiones dadas por $\lfloor (W + 2P - k)/S \rfloor + 1$.
+- El **pooling** reduce resolución y da tolerancia a pequeños desplazamientos; apilar bloques Conv → ReLU → Pool amplía el campo receptivo hasta representar objetos.
+- `Dataset` y `DataLoader` organizan el entrenamiento en **mini-lotes**; **train/validación/prueba** separan ajuste, selección y estimación final.
+- Las **curvas de pérdida** y la **matriz de confusión** diagnostican subajuste, sobreajuste y clases confundidas mejor que una única cifra de exactitud.
+- **Data Augmentation**, **dropout**, **weight decay**, **Batch Normalization** y **early stopping** combaten el sobreajuste; se evalúan con experimentos de una variable a la vez.
+
+Una CNN entrenada desde cero con pocos datos aprende lo que hay en esos datos. En la mayoría de proyectos reales no se parte de cero: se toma una red entrenada en millones de imágenes y se adapta a la tarea. La **Sesión 5** trata **arquitecturas CNN**, **Transfer Learning** y **Fine-Tuning**, y cómo elegir entre precisión y costo computacional.
+
+---
+
+## Autoevaluación formativa
+
+1. Una capa convolucional recibe una entrada de $28 \times 28 \times 3$, usa kernel $5 \times 5$, padding $2$, stride $2$ y 8 filtros. ¿Cuál es la dimensión de salida y cuántos parámetros tiene la capa?
+2. ¿Por qué el max pooling aporta cierta tolerancia a pequeños desplazamientos del objeto? Explica con un ejemplo de una ventana $2 \times 2$.
+3. Observas que la pérdida de validación comienza a subir mientras la de entrenamiento sigue bajando. ¿Qué está ocurriendo, cómo lo llamarías y qué tres acciones concretas tomarías?
+
+---
+
+## Referencias y lecturas sugeridas
+
+- Goodfellow, I., Bengio, Y., & Courville, A. (2016). *Deep Learning*. MIT Press. Capítulo 9: *Convolutional Networks*.
+- LeCun, Y., Bottou, L., Bengio, Y., & Haffner, P. (1998). Gradient-based learning applied to document recognition. *Proceedings of the IEEE*, 86(11), 2278–2324.
+- Krizhevsky, A., Sutskever, I., & Hinton, G. E. (2012). ImageNet classification with deep convolutional neural networks. *NeurIPS 2012*.
+- Srivastava, N., et al. (2014). Dropout: A Simple Way to Prevent Neural Networks from Overfitting. *JMLR*, 15, 1929–1958.
+- Ioffe, S., & Szegedy, C. (2015). Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift. *ICML 2015*.
+- CS231n — *Convolutional Neural Networks*: <https://cs231n.github.io/convolutional-networks/>
+- PyTorch Tutorials — *Datasets & DataLoaders*: <https://pytorch.org/tutorials/beginner/basics/data_tutorial.html>
+- PyTorch Tutorials — *Training a Classifier*: <https://pytorch.org/tutorials/beginner/blitz/cifar10_tutorial.html>
+
+```{=html}
+<div class="evaluacion-formativa">
+  <strong>Respuestas de autoevaluación:</strong>
+  <details>
+    <summary>Ver respuestas</summary>
+    1. Dimensión: ⌊(28 + 2·2 − 5)/2⌋ + 1 = ⌊27/2⌋ + 1 = 13 + 1 = 14, es decir, 14 × 14 × 8 (hay 8 mapas porque hay 8 filtros). Parámetros: (5·5·3 + 1)·8 = (75 + 1)·8 = 608.<br>
+    2. El max pooling calcula el máximo dentro de cada ventana 2×2. Si una activación fuerte (por ejemplo un borde) se desplaza un píxel dentro de la misma ventana, el máximo sigue siendo el mismo valor; solo si cruza el límite de la ventana cambia. Así la respuesta se vuelve localmente invariante a traslaciones pequeñas, además de reducir la resolución a la mitad.<br>
+    3. Es sobreajuste: el modelo memoriza el entrenamiento y pierde capacidad de generalizar; la pérdida de validación ascendente es la señal clásica. Acciones: (a) aplicar regularización (Data Augmentation, dropout, weight decay), (b) usar early stopping quedándote con el checkpoint de mejor exactitud de validación, (c) reducir la capacidad del modelo o conseguir más datos de entrenamiento. También puedes revisar que las transformaciones de augmentation no se estén aplicando a validación.
+  </details>
+</div>
+```

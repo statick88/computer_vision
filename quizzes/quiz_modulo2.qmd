@@ -1,0 +1,179 @@
+---
+title: "Quiz Módulo 2: Deep Learning y CNNs"
+subtitle: "Sesiones 3-4 — Arquitecturas CNN, Transfer Learning, Data Augmentation, Métricas"
+author: "Computer Vision - De Píxeles a IA Multimodal"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+---
+
+# Quiz Módulo 2: Deep Learning y CNNs
+
+**Instrucciones**: Selecciona la respuesta correcta. Cada pregunta tiene una única respuesta válida. Tiempo estimado: 20 minutos.
+
+---
+
+## Pregunta 1 — Capa Convolucional (Bloom: Entender)
+
+Una capa `Conv2d(in_channels=3, out_channels=64, kernel_size=3, stride=1, padding=1)` recibe entrada `(B, 3, 224, 224)`. ¿Cuál es la forma de salida?
+
+A) `(B, 64, 222, 222)`  
+B) `(B, 64, 224, 224)`  
+C) `(B, 3, 224, 224)`  
+D) `(B, 64, 112, 112)`  
+
+---
+
+## Pregunta 2 — Pooling y Reducción Espacial (Bloom: Aplicar)
+
+¿Qué operación **reduce** la resolución espacial a la mitad (H/2, W/2) manteniendo canales?
+
+A) `MaxPool2d(kernel_size=2, stride=2)`  
+B) `AvgPool2d(kernel_size=3, stride=1, padding=1)`  
+C) `Conv2d(stride=1, padding=1)`  
+D) `BatchNorm2d`  
+
+---
+
+## Pregunta 3 — Receptive Field (Bloom: Analizar)
+
+Tres capas convolucionales 3×3 apiladas (stride=1, padding=1) **sin pooling** entre ellas. ¿Cuál es el **receptive field** efectivo de una neurona en la salida de la 3ª capa?
+
+A) 3×3  
+B) 5×5  
+C) 7×7  
+D) 9×9  
+
+---
+
+## Pregunta 4 — Residual Connections (ResNet) (Bloom: Entender)
+
+En un **Residual Block** básico (ResNet-18/34), la conexión de salto (skip connection) suma la entrada `x` a la salida `F(x)` del bloque. ¿Por qué es crucial esta suma **element-wise** (no concatenación)?
+
+A) Permite gradientes fluir directamente (identity mapping) mitigando **vanishing gradient**  
+B) Reduce parámetros a la mitad vs concatenación  
+C) Fuerza a la red a aprender solo **residuos** (F(x) ≈ 0 si no hay features nuevas)  
+D) A y C son correctas  
+
+---
+
+## Pregunta 5 — Transfer Learning: Congelar vs Fine-tune (Bloom: Evaluar)
+
+Tienes un dataset **pequeño** (1,000 imágenes, 5 clases) y usas ResNet-50 preentrenado en ImageNet. ¿Cuál estrategia es **más recomendable**?
+
+A) Congelar **todo** el backbone, entrenar solo la cabeza clasificadora (FC)  
+B) Congelar primeras 3 etapas (conv1..layer3), fine-tunar layer4 + head  
+C) Fine-tunear **todas** las capas con learning rate bajo (1e-4)  
+D) Reentrenar desde cero (random init)  
+
+---
+
+## Pregunta 6 — Data Augmentation (Bloom: Aplicar)
+
+¿Cuál de las siguientes augmentations **NO** preserva la etiqueta de clase en clasificación de objetos (ej. "gato")?
+
+A) `RandomHorizontalFlip`  
+B) `ColorJitter` (brillo, contraste, saturación)  
+C) `RandomRotation(90°)`  
+D) `RandomErasing` (cutout)  
+
+---
+
+## Pregunta 7 — Métricas: IoU y mAP (Bloom: Analizar)
+
+En detección de objetos, **IoU (Intersection over Union)** entre caja predicha y ground truth = 0.6. Según criterio COCO/Pascal VOC estándar:
+
+A) Cuenta como **True Positive** (IoU ≥ 0.5)  
+B) Cuenta como **False Positive** (IoU < 0.5)  
+C) Cuenta como **True Positive** solo si IoU ≥ 0.75  
+D) No se puede determinar sin saber el área  
+
+---
+
+## Pregunta 8 — Batch Normalization (Bloom: Entender)
+
+Durante **inferencia** (eval mode), `BatchNorm2d` usa:
+
+A) Media y varianza del **batch actual**  
+B) Media y varianza **acumuladas (running stats)** del entrenamiento  
+C) Media=0, Varianza=1 (identity)  
+D) Media y varianza de la capa anterior  
+
+---
+
+## Pregunta 9 — Learning Rate Scheduling (Bloom: Aplicar)
+
+Usas `CosineAnnealingLR` con `T_max=10` epochs y `lr_inicial=1e-3`. ¿Cuál es el learning rate en epoch 5 (mitad del ciclo)?
+
+A) 1e-3  
+B) 5e-4  
+C) ~0 (mínimo del coseno)  
+D) 1e-4  
+
+---
+
+## Pregunta 10 — Arquitectura Eficiente (MobileNetV2) (Bloom: Evaluar)
+
+El bloque **Inverted Residual** de MobileNetV2 usa: Expansión (1×1) → Depthwise (3×3) → Proyección (1×1 lineal). La proyección **lineal** (sin ReLU) al final sirve para:
+
+A) Aumentar no-linealidad  
+B) Evitar pérdida de información en el espacio de baja dimensión (bottleneck)  
+C) Reducir parámetros vs ReLU  
+D) Permitir residual connection solo cuando stride=1  
+
+---
+
+## Pregunta 11 — Loss Functions (Bloom: Analizar)
+
+Para clasificación **multi-label** (una imagen puede tener múltiples etiquetas simultáneas), ¿qué loss es **apropiada**?
+
+A) `CrossEntropyLoss`  
+B) `BCEWithLogitsLoss` (Binary Cross Entropy por clase)  
+C) `MSELoss`  
+D) `FocalLoss` (solo para single-label)  
+
+---
+
+## Pregunta 12 — Pipeline Completo (Bloom: Crear)
+
+Diseñas un sistema de **clasificación de defectos en fabricación** (6 clases, dataset 5,000 imgs, desbalanceado 1:10). El pipeline **óptimo** incluye:
+
+A) ResNet-50 preentrenado → congelar todo → `CrossEntropyLoss` con `weight` por clase → `CosineAnnealingLR`  
+B) EfficientNet-B0 preentrenado → fine-tune últimas 2 etapas → `FocalLoss` (gamma=2) + `weight` → `ReduceLROnPlateau` + `EarlyStopping` → `StratifiedKFold` CV  
+C) CNN custom desde cero → `CrossEntropyLoss` → `StepLR` → oversampling simple  
+D) ViT-Base preentrenado → fine-tune todo → `CrossEntropyLoss` → `CosineAnnealingLR` sin class weights  
+
+---
+
+## Clave de Respuestas
+
+| Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
+|----------|-----------|-----------------|-------------|
+| 1 | B | Sesión 3 | Entender |
+| 2 | A | Sesión 3 | Aplicar |
+| 3 | C | Sesión 3 | Analizar |
+| 4 | D | Sesión 3 | Entender |
+| 5 | A | Sesión 4 | Evaluar |
+| 6 | C | Sesión 4 | Aplicar |
+| 7 | A | Sesión 4 | Analizar |
+| 8 | B | Sesión 3 | Entender |
+| 9 | B | Sesión 4 | Aplicar |
+| 10 | B | Sesión 3 | Evaluar |
+| 11 | B | Sesión 4 | Analizar |
+| 12 | B | Sesión 4 | Crear |
+
+---
+
+## Autoevaluación
+
+- **11-12 correctas**: ✅ Dominio sólido — listo para Módulo 3
+- **9-10 correctas**: ⚠️ Repasar: Transfer learning strategy, FocalLoss, métricas detección
+- **<9 correctas**: 🔴 Revisar Lab 2 y sesiones 3-4 antes de continuar
+
+---
+
+::: {.callout-tip}
+**Para profundizar**: Revisa `lab-practicos/2_cnn_transfer_learning.qmd` ejercicios de fine-tuning, augmentations y evaluación con mAP.
+:::

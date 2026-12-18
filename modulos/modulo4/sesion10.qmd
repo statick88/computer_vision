@@ -1,0 +1,449 @@
+---
+title: "Object Tracking y Video Analytics"
+description: "Seguimiento de objetos entre fotogramas: tracking-by-detection, filtro de Kalman, asociación húngara con IoU, SORT, DeepSORT y ByteTrack, conteo por líneas y zonas, trayectorias y métricas MOT"
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+```{=html}
+<div class="sesion-meta">
+  <span class="badge modulo">Módulo 4</span>
+  <span class="badge sesion">Sesión 10 de 12</span>
+  <span class="badge tiempo">⏱️ Tiempo estimado: 4 horas</span>
+  <span class="badge dificultad difficulty-medium">⭐⭐ Nivel de dificultad</span>
+</div>
+```
+
+## Objetivos de aprendizaje
+
+Al finalizar esta sesión, el estudiante será capaz de:
+
+<div class="objetivo-aprendizaje">
+
+1. **Explicar** el enfoque *tracking-by-detection* y **diferenciar** sus etapas: detección, predicción de movimiento, asociación de datos y gestión de estados del *track*.
+2. **Implementar** un asociador por IoU con el algoritmo húngaro y un rastreador de centroides con predicción de velocidad, **gestionando** nacimiento, confirmación y pérdida de trayectorias.
+3. **Analizar** las diferencias entre SORT, DeepSORT y ByteTrack en términos de qué usan (IoU, apariencia, detecciones de baja confianza) y en qué escenarios falla cada uno.
+4. **Calcular e interpretar** métricas de seguimiento (MOTA, IDF1, ID switches) y **explicar** por qué un detector con buen mAP puede producir un seguimiento pobre.
+5. **Diseñar** analítica de video básica (conteo por líneas, permanencia en zonas, trayectorias) y **evaluar** sus limitaciones por oclusión, cámara en movimiento y privacidad.
+
+</div>
+
+## Prerrequisitos
+
+<div class="prerrequisito">
+
+- **Sesión 6**: IoU, matriz de confusión, precisión, recall y mAP.
+- **Sesión 7**: inferencia con YOLO sobre imagen, video y cámara; umbrales de confianza y NMS.
+- **Sesión 9**: nociones de máscaras y segmentación (opcional para tracking con máscaras).
+- **Programación**: NumPy, `scipy.optimize.linear_sum_assignment`, OpenCV para leer/escribir video.
+
+</div>
+
+## Activación de conocimientos previos
+
+1. Tienes detecciones en el fotograma $t$ y en el $t+1$. ¿Qué señales usarías para decidir que una caja del fotograma actual es "el mismo objeto" que una del anterior?
+2. Un peatón queda oculto tras una columna durante 10 fotogramas. ¿Qué debería hacer un rastreador con su identidad cuando vuelve a aparecer?
+3. En un video a 30 FPS, ¿cuánto tiempo tiene el sistema para procesar cada fotograma si quieres conteo en tiempo real? ¿Qué cambia si procesas 1 de cada 3 fotogramas?
+
+---
+
+## Contenido teórico
+
+### 10.1 De detección a seguimiento
+
+Un detector responde *dónde está un objeto* en una imagen aislada. El **seguimiento** (*tracking*) responde *quién es quién a lo largo del tiempo*: asigna una identidad persistente ($\text{id}=7$) a cada objeto a través de los fotogramas.
+
+El paradigma dominante es **tracking-by-detection**:
+
+1. Un detector (p. ej. YOLO, o un modelo especializado) genera cajas con clase y confianza en cada fotograma.
+2. Un **asociador** empareja las detecciones nuevas con las trayectorias existentes.
+3. Un **filtro de movimiento** predice dónde debería estar cada trayectoria en el siguiente fotograma.
+4. Un **gestor de trayectorias** crea, confirma, marca como perdidas y elimina *tracks*.
+
+Los problemas centrales son las **oclusiones** (parciales o totales), los **cruces** entre objetos parecidos, la **aparición/desaparición** en los bordes, los cambios de apariencia (iluminación, escala, pose) y la **cámara en movimiento**. Cuando el asociador confunde dos identidades se produce un **ID switch**.
+
+### 10.2 Estado y ciclo de vida de un track
+
+Un *track* sencillo guarda: `id`, última caja (`bbox`), centro y velocidad estimada, número de detecciones acumuladas (`hits`), número de fotogramas sin ser detectado (`time_since_update`), y opcionalmente un *embedding* de apariencia.
+
+El ciclo de vida típico es:
+
+| Estado | Significado | Transición |
+|--------|-------------|------------|
+| `tentative` | Recién creado, aún no confirmado | Se confirma tras $N$ asociaciones consecutivas (p. ej. 3) |
+| `confirmed` | Identidad estable, se reporta y se dibuja | Pasa a `lost` si supera `max_age` sin detección |
+| `lost` | No detectado en este fotograma, pero se predice su posición | Vuelve a `confirmed` si se re-asocia; o se elimina al agotar `max_age` |
+
+Este ciclo evita reportar falsos positivos fugaces y permite sobrevivir oclusiones cortas.
+
+### 10.3 Predicción de movimiento: filtro de Kalman
+
+El **filtro de Kalman** estima el estado (posición, tamaño y velocidad) de cada objeto combinando dos fuentes inciertas: la predicción del modelo de movimiento y la medición del detector. En su forma lineal:
+
+<div class="formula-box">
+
+**Predicción** (avanzar un fotograma):
+$$\hat{x}_t = F\,x_{t-1}, \qquad \hat{P}_t = F\,P_{t-1}\,F^{\top} + Q$$
+
+**Actualización** (corregir con la detección $z_t$):
+$$K_t = \hat{P}_t H^{\top}\bigl(H\hat{P}_t H^{\top} + R\bigr)^{-1}, \qquad x_t = \hat{x}_t + K_t\bigl(z_t - H\hat{x}_t\bigr)$$
+
+</div>
+
+- $F$ modela la dinámica (p. ej. velocidad constante: posición$_{t} =$ posición$_{t-1} +$ velocidad).
+- $Q$ es el ruido del proceso (cuánto confiamos en el modelo) y $R$ el ruido de la medición (cuánto confiamos en el detector).
+- $K_t$ (ganancia de Kalman) pondera automáticamente predicción vs medición según sus incertidumbres.
+
+En SORT se usa el estado $(c_x, c_y, s, r, \dot c_x, \dot c_y, \dot s)$: centro, área $s$, relación de aspecto $r$ y sus velocidades, con una caja de velocidad constante.
+
+### 10.4 Asociación de datos: coste por IoU y algoritmo húngaro
+
+Asociar detecciones a trayectorias es un **problema de asignación**: cada trayectoria debe recibir a lo sumo una detección y viceversa, minimizando el coste total. Con $M$ trayectorias y $N$ detecciones se construye la matriz de coste $C \in \mathbb{R}^{M \times N}$:
+
+<div class="formula-box">
+
+$$C_{ij} = 1 - \mathrm{IoU}\bigl(\hat{B}_i,\, D_j\bigr)$$
+
+o, si se compara centroides, $C_{ij} = \lVert \hat{c}_i - c_j \rVert_2$. El **algoritmo húngaro** (o su variante *Jonker-Volgenant*, implementada en `scipy.optimize.linear_sum_assignment`) resuelve la asignación óptima en tiempo polinomial $O(n^3)$.
+
+</div>
+
+Reglas prácticas:
+
+- **Compuerta de gating**: si $C_{ij}$ supera un umbral (p. ej. IoU < 0.3), no se permite el emparejamiento aunque el húngaro lo sugiera; esa detección crea un *track* nuevo y esa trayectoria queda sin medición.
+- **Costes combinados**: se puede usar una suma ponderada de IoU + distancia coseno entre *embeddings* de apariencia.
+- El húngaro resuelve un óptimo global; un emparejamiento voraz (*greedy*) por filas es más rápido pero puede elegir mal cuando hay cruces.
+
+### 10.5 Algoritmos clásicos y modernos
+
+| Algoritmo | Predicción | Coste de asociación | Idea clave | Fortaleza / debilidad |
+|-----------|-----------|---------------------|------------|------------------------|
+| **SORT** (2016) | Kalman, velocidad constante | IoU (húngaro) | Muy simple y rápido | Falla en oclusiones largas; ID switches en cruces |
+| **DeepSORT** (2017) | Kalman | IoU + distancia coseno de *embedding* (CNN re-ID) | La apariencia desambigua cruces y reapariciones | Requiere red de re-ID; más coste |
+| **ByteTrack** (2022) | Kalman | IoU en dos etapas | Asocia primero cajas de alta confianza y luego las de baja confianza | Recupera objetos parcialmente ocluidos; casi gratis extra |
+| **OC-SORT / BoT-SORT** | Kalman + observación | IoU + apariencia + compensación de cámara | Corrigen deriva del Kalman y movimiento de cámara | Mejor en cámaras móviles |
+
+**ByteTrack** merece atención: suele descartarse las cajas de confianza baja (entre 0.1 y 0.5) por considerarlas ruido. ByteTrack observa que muchas de esas cajas son objetos reales parcialmente ocluidos y las usa en una segunda ronda para re-asociar trayectorias perdidas. El beneficio en MOT17/20 es notable con coste casi nulo.
+
+En **Ultralytics**, el seguimiento se activa con `model.track(source=..., persist=True, tracker="bytetrack.yaml")` (o `"botsort.yaml"`). El paquete empaqueta los archivos YAML de configuración; el algoritmo trabaja sobre las cajas del detector YOLO. Existen librerías dedicadas como `supervision` (Roboflow) y `Norfair` que implementan ByteTrack y SORT independientemente del detector.
+
+### 10.6 Métricas de seguimiento (MOT)
+
+En un video, el verdadero positivo ya no es solo "caja correcta" sino "caja correcta **con la identidad correcta**". Las métricas estándar de *Multiple Object Tracking* son:
+
+<div class="formula-box">
+
+$$\mathrm{MOTA} = 1 - \frac{\sum_t \bigl(\mathrm{FN}_t + \mathrm{FP}_t + \mathrm{IDSW}_t\bigr)}{\sum_t \mathrm{GT}_t}$$
+
+$$\mathrm{IDF1} = \frac{2\,\mathrm{IDTP}}{2\,\mathrm{IDTP} + \mathrm{IDFP} + \mathrm{IDFN}}, \qquad \mathrm{HOTA} = \sqrt{\mathrm{DetA}\cdot \mathrm{AssA}}$$
+
+</div>
+
+- **MOTA** (*Multiple Object Tracking Accuracy*) resume en un número falsos negativos, falsos positivos e **ID switches** normalizados por el total de objetos verdaderos. Puede ser negativa si hay muchos errores.
+- **IDF1** mide cuánto dura la identidad correcta: es más sensible que MOTA a los intercambios de identidad, porque un ID switch no se "arregla" con una detección posterior correcta.
+- **HOTA** descompone el rendimiento en precisión de detección ($\mathrm{DetA}$) y precisión de asociación ($\mathrm{AssA}$), evitando que una detección excelente esconda una asociación mala.
+- Un **ID switch** se cuenta cuando, tras un emparejamiento con IoU $\ge$ umbral, la identidad asignada cambia respecto a la anterior para el mismo objeto verdadero.
+
+Interpretación práctica: un detector con mAP 0.8 puede dar un MOTA mediocre si falla en fotogramas consecutivos (FN) o si el asociador intercambia ids en cada cruce. **Detectar** y **seguir** son problemas distintos.
+
+### 10.7 Analítica de video: conteo, zonas y trayectorias
+
+Con trayectorias estables se construyen analíticas de negocio:
+
+**Cruce de líneas.** Una línea se define por dos puntos $P_1=(x_1,y_1)$ y $P_2=(x_2,y_2)$. Para un punto $P=(x,y)$ el signo del producto cruzado
+
+<div class="formula-box">
+
+$$s(P) = (x_2 - x_1)(y - y_1) - (y_2 - y_1)(x - x_1)$$
+
+indica de qué lado de la recta está $P$. Si $s(c_{t-1})$ y $s(c_t)$ tienen signos opuestos, el centroide cruzó la línea en el fotograma $t$. El sentido (entrada/salida) lo da el signo del cambio, y contar una vez por track evita dobles conteos.
+
+</div>
+
+**Zonas y permanencia.** `cv2.pointPolygonTest(contorno, punto, False)` devuelve positivo si el centroide está dentro de un polígono, negativo fuera y cero en el borde. Registrando el fotograma de entrada/salida de cada id en la zona se obtiene el **tiempo de permanencia** (dwell time), útil en retail, aforo y logística. Con la homografía del plano del suelo se pueden convertir píxeles a metros para estimar velocidades o áreas.
+
+**Trayectorias y mapas de calor.** Acumular las posiciones de todos los ids produce trayectorias; su histograma 2D suavizado es un **mapa de calor** de flujos (por dónde caminan las personas, qué pasillo se usa más). El flujo óptico (Sesión 2) y el tracking se complementan: el flujo da movimiento denso sin identidades; el tracking da identidades con detecciones.
+
+### 10.8 Consideraciones prácticas, éticas y de privacidad
+
+- **Latencia y FPS**: el presupuesto por fotograma es $1000/\mathrm{FPS}$ ms. A 30 FPS son 33 ms para detector + asociador + dibujo. Procesar 1 de cada $k$ fotogramas multiplica el tiempo disponible, pero aumenta el desplazamiento entre asociaciones y exige predecir mejor.
+- **Resolución vs alcance**: bajar la resolución acelera el detector pero pierde objetos lejanos pequeños.
+- **Cámara en movimiento**: el Kalman de velocidad constante se rompe si la escena completa se desplaza; se compensa con flujo óptico/estimación de movimiento global (BoT-SORT) o se usa un modelo de cámara fija.
+- **Privacidad y regulación**: contar personas sin identificar es distinto de reconocer rostros; el RGPD/leyes locales exigen base legal, minimización de datos, información al público y evaluación de impacto. Preferir conteo anónimo (sin re-ID biométrico) y anonimizar rostros/placas en el almacenamiento.
+- **Sesgo y errores**: oclusiones sistemáticas (multitudes, ropa similar), falsos positivos en reflejos o maniquíes; siempre evaluar con métricas MOT y revisar visualmente los ID switches.
+
+---
+
+## Práctica guiada (Laboratorio)
+
+Implementarás desde cero un **rastreador de centroides con predicción de velocidad**, lo aplicarás a detecciones simuladas con oclusión y ruido, contarás cruces de una línea y calcularás MOTA e ID switches. No se usan librerías de tracking: solo NumPy, SciPy y OpenCV para dibujar.
+
+### Paso 1 — Escenario sintético con oclusión
+
+```python
+import numpy as np
+import cv2
+from scipy.optimize import linear_sum_assignment
+
+def make_scenario(n_frames=60, seed=0):
+    """Tres objetos se mueven en horizontal; el objeto 1 se ocluye 8 frames."""
+    rng = np.random.default_rng(seed)
+    W, H = 320, 180
+    objs = [
+        {"gt_id": 1, "y": 50,  "x0": 20,  "vx": 4.0, "w": 24, "h": 30},
+        {"gt_id": 2, "y": 100, "x0": 40,  "vx": 3.5, "w": 24, "h": 30},
+        {"gt_id": 3, "y": 140, "x0": 300, "vx": -4.2, "w": 24, "h": 30},
+    ]
+    frames = []
+    for t in range(n_frames):
+        dets, gts = [], []
+        for o in objs:
+            x = o["x0"] + o["vx"] * t
+            if x < -30 or x > W + 30:
+                frames.append((dets, gts)); continue
+            box = np.array([x, o["y"], x + o["w"], o["y"] + o["h"]], dtype=np.float32)
+            gts.append({"gt_id": o["gt_id"], "box": box})
+            occluded = (o["gt_id"] == 1 and 20 <= t < 28)
+            if not occluded:
+                noise = rng.normal(0, 1.5, size=4)
+                dets.append({"box": box + noise, "gt_id": o["gt_id"]})
+        frames.append((dets, gts))
+    return frames, (60, 20, 260, 20)  # línea vertical x=60, y de 20 a 160
+
+frames, line = make_scenario()
+print("Fotogramas:", len(frames), "| Detecciones t=0:", len(frames[0][0]), "| Línea:", line)
+```
+
+Cada fotograma contiene detecciones con ruido gaussiano ($\sigma=1.5$ px) y etiqueta verdadera `gt_id`. El objeto 1 desaparece entre los fotogramas 20 y 27: tu rastreador deberá sobrevivir esa oclusión.
+
+### Paso 2 — Asociación por IoU con el algoritmo húngaro
+
+```python
+def iou(a, b):
+    x1, y1 = max(a[0], b[0]), max(a[1], b[1])
+    x2, y2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    area_a = (a[2] - a[0]) * (a[3] - a[1])
+    area_b = (b[2] - b[0]) * (b[3] - b[1])
+    return inter / (area_a + area_b - inter + 1e-6)
+
+def associate(track_boxes, det_boxes, iou_thresh=0.3):
+    """Devuelve pares (idx_track, idx_det) con IoU >= umbral, óptimos (húngaro)."""
+    if len(track_boxes) == 0 or len(det_boxes) == 0:
+        return []
+    cost = np.zeros((len(track_boxes), len(det_boxes)))
+    for i, tb in enumerate(track_boxes):
+        for j, db in enumerate(det_boxes):
+            cost[i, j] = 1.0 - iou(tb, db)
+    rows, cols = linear_sum_assignment(cost)
+    return [(i, j) for i, j in zip(rows, cols) if 1.0 - cost[i, j] >= iou_thresh]
+```
+
+**Fíjate** en que la compuerta `iou_thresh` se aplica *después* de resolver la asignación óptima con todos los pares. Prueba a cambiar el umbral a 0.1 y 0.8 para ver cuántos pares sobreviven.
+
+### Paso 3 — Rastreador de centroides con velocidad
+
+```python
+class Track:
+    def __init__(self, tid, box):
+        self.id = tid
+        self.box = box.astype(np.float32).copy()
+        self.vel = np.zeros(2, dtype=np.float32)
+        self.hits = 1
+        self.misses = 0
+
+    def center(self):
+        return np.array([(self.box[0] + self.box[2]) / 2,
+                         (self.box[1] + self.box[3]) / 2])
+
+    def predict(self):
+        c = self.center() + self.vel
+        w, h = self.box[2] - self.box[0], self.box[3] - self.box[1]
+        self.box = np.array([c[0] - w / 2, c[1] - h / 2, c[0] + w / 2, c[1] + h / 2], dtype=np.float32)
+
+    def update(self, box):
+        old_c = self.center()
+        self.box = box.astype(np.float32).copy()
+        self.vel = 0.7 * self.vel + 0.3 * (self.center() - old_c)  # suavizado exponencial
+        self.hits += 1
+        self.misses = 0
+
+class CentroidTracker:
+    def __init__(self, iou_thresh=0.3, max_age=15):
+        self.tracks, self.next_id = [], 1
+        self.iou_thresh, self.max_age = iou_thresh, max_age
+
+    def step(self, detections):
+        for t in self.tracks:
+            t.predict()
+        pairs = associate([t.box for t in self.tracks],
+                          [d["box"] for d in detections], self.iou_thresh)
+        matched_t = {i for i, _ in pairs}
+        matched_d = {j for _, j in pairs}
+        for i, j in pairs:
+            self.tracks[i].update(detections[j]["box"])
+        for j, d in enumerate(detections):
+            if j not in matched_d:
+                self.tracks.append(Track(self.next_id, d["box"]))
+                self.next_id += 1
+        for i, t in enumerate(self.tracks):
+            if i not in matched_t:
+                t.misses += 1
+        self.tracks = [t for t in self.tracks if t.misses <= self.max_age]
+        return [(t.id, t.box.copy()) for t in self.tracks if t.misses == 0]
+```
+
+**Observa:** `predict` desplaza la caja según la velocidad estimada antes de asociar; `update` corrige el centro y suaviza la velocidad; los tracks sin detección envejecen (`misses`) hasta `max_age` y dejan de reportarse mientras están perdidos, pero siguen vivos para re-asociarse.
+
+### Paso 4 — Conteo de cruces de línea
+
+```python
+def side_of_line(p, line):
+    x1, y1, x2, y2 = line
+    return (x2 - x1) * (p[1] - y1) - (y2 - y1) * (p[0] - x1)
+
+tracker = CentroidTracker(iou_thresh=0.3, max_age=15)
+last_side, counted, crossings = {}, set(), []
+
+for t, (dets, gts) in enumerate(frames):
+    active = tracker.step(dets)
+    for tid, box in active:
+        c = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+        s = side_of_line(c, line)
+        if tid in last_side and tid not in counted and np.sign(s) != np.sign(last_side[tid]):
+            counted.add(tid)
+            crossings.append((tid, t))
+        last_side[tid] = s
+
+print("Cruces (id, fotograma):", crossings)
+print("Total cruzados:", len(counted))
+```
+
+Se cuenta como **cruce** cuando el signo de `side_of_line` cambia para el mismo id, y solo una vez por id (`counted`). Los tres objetos cruzan la línea vertical $x=60$: el 1 y el 2 van hacia la derecha y el 3 hacia la izquierda.
+
+### Paso 5 — Evaluación: MOTA e ID switches
+
+```python
+def evaluate_tracker(frames, line, tracker_factory=CentroidTracker):
+    tracker = tracker_factory()
+    fn = fp = idsw = gt_total = 0
+    last_match = {}  # gt_id -> last track id matched
+    for dets, gts in frames:
+        active = {tid: box for tid, box in tracker.step(dets)}
+        gt_total += len(gts)
+        pairs = associate([g["box"] for g in gts], list(active.values()), iou_thresh=0.5)
+        matched_gt = {i for i, _ in pairs}
+        ids = list(active.keys())
+        for i, j in pairs:
+            gid = gts[i]["gt_id"]
+            if gid in last_match and last_match[gid] != ids[j]:
+                idsw += 1
+            last_match[gid] = ids[j]
+        fn += len(gts) - len(matched_gt)
+        fp += len(active) - len(pairs)
+    mota = 1 - (fn + fp + idsw) / gt_total
+    return {"MOTA": round(mota, 3), "FN": fn, "FP": fp, "IDSW": idsw, "GT": gt_total}
+
+print(evaluate_tracker(frames, line))
+```
+
+Compara el resultado con `max_age=0` (sin memoria: cada oclusión crea un id nuevo) y con `max_age=15`. Verás cómo la memoria reduce FN e IDSW durante la oclusión del objeto 1. Prueba también `iou_thresh=0.9` para forzar asociaciones fallidas y observa la reacción en cadena.
+
+### Paso 6 — Seguimiento real con Ultralytics (Colab)
+
+Con un video real el detector reemplaza a `make_scenario`. En Colab:
+
+```python
+# !pip install ultralytics
+from ultralytics import YOLO
+
+model = YOLO("yolo11n.pt")
+results = model.track(source="https://ultralytics.com/assets/decelera_landscape_min.mkv",
+                      tracker="bytetrack.yaml", persist=True, stream=True,
+                      classes=[0], verbose=False)  # clase 0 = persona
+for r in results:
+    if r.boxes.id is not None:
+        ids = r.boxes.id.int().cpu().tolist()
+        boxes = r.boxes.xyxy.cpu().numpy()
+        for tid, box in zip(ids, boxes):
+            print(f"frame={r.path} id={tid} box={box.round(1).tolist()}")
+```
+
+`persist=True` mantiene el estado del rastreador entre invocaciones y `stream=True` itera fotograma a fotograma sin cargar todo el video en memoria. Con `tracker="bytetrack.yaml"` se usa el asociador de dos etapas; `"botsort.yaml"` añade apariencia y compensación de cámara.
+
+### Paso 7 — Reflexión
+
+1. ¿Por qué el objeto 1 con `max_age=0` genera un id nuevo tras la oclusión, y cómo `max_age=15` lo evita? ¿Qué riesgo introduce un `max_age` demasiado grande?
+2. Si dos objetos idénticos se cruzan y el rastreador solo usa IoU, ¿en qué fotograma se produce el ID switch? ¿Cómo ayudaría un *embedding* de apariencia (DeepSORT)?
+3. ¿En qué situaciones un conteo por línea falla aunque el seguimiento sea correcto? Piensa en un objeto que se detiene justo sobre la línea y oscila.
+4. ¿Por qué un detector con mAP alto puede producir un MOTA bajo? Da un ejemplo concreto con FN e IDSW.
+
+---
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+**Consigna**: implementa, **sin librerías de tracking** (`supervision`, `Norfair`, `sort`, `deep_sort`, `model.track`), un sistema de conteo que procese un video y entregue:
+
+1. Un **rastreador de centroides** (`CentroidTracker`) con predicción de velocidad e IoU usando `scipy.optimize.linear_sum_assignment`, con parámetros `iou_thresh`, `max_age` y confirmación opcional (`min_hits`).
+2. Una **línea de conteo** definida por dos puntos. Debe contar cuántos *tracks confirmados* cruzan en cada sentido (por el signo del producto cruzado) y evitar doble conteo.
+3. Evaluación cuantitativa sobre un escenario con **al menos una oclusión** y **un cruce entre dos objetos**. Usa detecciones de un detector (p. ej. YOLO sobre un video propio o público, o un escenario sintético ampliado) y **anota a mano** las cajas verdaderas en al menos 60 fotogramas. Reporta:
+   - MOTA, FN, FP e ID switches (protocolo de la práctica guiada, IoU 0.5);
+   - conteo total por sentido comparado con el conteo real;
+   - tabla con al menos **3 configuraciones** de `(iou_thresh, max_age)`.
+4. Un **informe breve** (máximo 1 página): ¿dónde se pierde la identidad?, ¿cómo lo resolvería una señal de apariencia (DeepSORT) o de dos etapas (ByteTrack)?, ¿qué pasa con `max_age` alto e `iou_thresh` bajo?
+
+**Restricciones**: el rastreador, el asociador y el conteo deben ser código propio. No puedes usar `model.track`, `supervision`, `Norfair` ni la implementación de SORT de `sort.py`. Sí puedes usar el detector YOLO para obtener las cajas, y `scipy.optimize` solo para la asignación húngara. La anotación verdadera debe ser manual o creada por ti; si usas un video ajeno, cítalo.
+
+**Entregables**: notebook o script `.py` reproducible, video anotado con `id` y trayectoria, tabla de métricas por configuración, informe breve.
+
+</div>
+
+---
+
+## Síntesis
+
+- El **tracking-by-detection** separa detección (qué hay y dónde) de asociación (quién es quién en el tiempo).
+- El **filtro de Kalman** predice; el **algoritmo húngaro** con coste por IoU (y compuerta) asigna; el **ciclo de vida** del track gestiona nacimiento, oclusión y eliminación.
+- **SORT** usa IoU; **DeepSORT** añade apariencia; **ByteTrack** re-asocia detecciones de baja confianza; **BoT-SORT/OC-SORT** compensan cámara móvil.
+- Las métricas MOT (**MOTA**, **IDF1**, **HOTA**) miden tanto la detección como la identidad: un mAP alto no garantiza un MOTA alto.
+- Con trayectorias estables se construyen analíticas: **cruce de líneas**, **permanencia en zonas**, **trayectorias y mapas de calor**, siempre con criterios de privacidad y de coste computacional.
+
+En la siguiente sesión (S11) cruzaremos a una familia arquitectónica distinta: los **Vision Transformers**, donde la atención reemplaza a la convolución como mecanismo de mezcla espacial, y compararemos sus sesgos inductivos con los de las CNN que ya dominas.
+
+---
+
+## Autoevaluación formativa
+
+1. ¿Cuál es la diferencia entre un ID switch y un falso negativo en métricas MOT? ¿Qué métrica castiga más el primero?
+2. Explica por qué ByteTrack mejora el seguimiento sin entrenar una red de re-identificación.
+3. Un objeto se detiene exactamente sobre la línea de conteo y oscila ±2 px varios fotogramas. ¿Cómo evitarías contar múltiples cruces falsos?
+
+---
+
+## Referencias y lecturas sugeridas
+
+- Bewley, A. et al. (2016). *Simple Online and Realtime Tracking (SORT)*. arXiv:1602.00763.
+- Wojke, N., Bewley, A., & Paulus, D. (2017). *Simple Online and Realtime Tracking with a Deep Association Metric (DeepSORT)*. arXiv:1703.07402.
+- Zhang, Y. et al. (2022). *ByteTrack: Multi-Object Tracking by Associating Every Detection Box*. ECCV.
+- Aharon, N. et al. (2022). *BoT-SORT: Robust Associations Multi-Pedestrian Tracking*. arXiv:2206.14651.
+- Luiten, J. et al. (2020). *HOTA: A Higher Order Metric for Evaluating Multi-Object Tracking*. IJCV.
+- Ultralytics Docs — *Tracking* (ByteTrack, BoT-SORT, `model.track`). <https://docs.ultralytics.com/modes/track/>
+- OpenCV — `pointPolygonTest`, `VideoCapture`, `VideoWriter`. <https://docs.opencv.org/4.x/>
+
+```{=html}
+<div class="evaluacion-formativa">
+<details>
+<summary>Ver respuestas</summary>
+
+1. Un **falso negativo** es un objeto verdadero sin detección/asociación en un fotograma (MOTA lo penaliza en FN). Un **ID switch** es que el mismo objeto verdadero cambia de id tras un emparejamiento correcto; MOTA lo suma en el numerador (IDSW), pero **IDF1** es más sensible porque mide la consistencia global de la identidad y penaliza cada ruptura durante toda su duración. HOTA además separa la precisión de asociación (AssA) de la de detección (DetA).
+2. ByteTrack no descarta las cajas de **baja confianza** (p. ej. 0.1–0.5); las usa en una segunda ronda de asociación con trayectorias no confirmadas. Muchas de esas cajas corresponden a objetos reales parcialmente ocluidos, por lo que recuperarlas re-asocia correctamente el track sin necesidad de un descriptor de apariencia.
+3. Aplicar **histéresis / banda de histéresis**: exigir que el centroide se desplace más de un margen (p. ej. 5–10 px) hacia el lado opuesto antes de registrar el cruce, o contar solo transiciones sostenidas durante al menos 2–3 fotogramas; alternativamente, contar una sola vez por id (como en el laboratorio) y usar una zona de exclusión alrededor de la línea.
+
+</details>
+</div>
+```
+

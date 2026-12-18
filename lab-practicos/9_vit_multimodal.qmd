@@ -1,0 +1,975 @@
+---
+title: "Lab 9: Vision Transformers y IA Multimodal (CLIP, BLIP)"
+subtitle: "Arquitectura ViT, Attention Visualization, Zero-Shot Classification y Image-Text Retrieval"
+author: "Computer Vision - De Píxeles a IA Multimodal"
+date: "Sesiones 11-12"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    code-tools: true
+---
+
+# Laboratorio 9: Vision Transformers y IA Multimodal
+
+## Información General
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Módulo** | 5: Vision Transformers e IA Multimodal |
+| **Sesiones** | 11-12 |
+| **Duración estimada** | 4 horas (2 sesiones × 2h) |
+| **Nivel Bloom objetivo** | Analizar, Evaluar, Crear |
+| **Prerrequisitos** | Labs 1-8 completados, PyTorch/TensorFlow intermedio, Transformers (HuggingFace) |
+
+---
+
+## Objetivos de Aprendizaje (Alineados a Sesiones 11-12)
+
+Al finalizar este laboratorio, serás capaz de:
+
+1. **Analizar** la arquitectura Vision Transformer (ViT): patch embeddings, positional encoding, multi-head self-attention, MLP blocks
+2. **Implementar** forward pass de ViT desde cero (patchify, embeddings, transformer encoder)
+3. **Visualizar** mapas de atención (attention maps) para interpretar qué regiones mira el modelo
+4. **Aplicar** modelos preentrenados (ViT-B/16, ViT-L/14, DeiT, Swin) para clasificación zero-shot y fine-tuning
+5. **Construir** pipeline multimodal CLIP: image-text retrieval, zero-shot classification, similitud semántica
+6. **Evaluar** métricas de retrieval (Recall@K, mAP) y comparar arquitecturas ViT vs CNN
+7. **Crear** demo interactiva Gradio/Streamlit: image search by text, visual question answering básico con BLIP
+
+---
+
+## Preparación del Entorno
+
+```bash
+# Crear entorno (recomendado: conda/mamba)
+conda create -n cv-vit python=3.10 -y
+conda activate cv-vit
+
+# Dependencias core
+pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+pip install transformers accelerate timm einops
+pip install opencv-python pillow matplotlib seaborn
+pip install gradio streamlit plotly
+pip install scikit-learn pandas numpy tqdm
+
+# Para attention visualization
+pip install captum vit-pytorch
+```
+
+> **Nota**: Si usas GPU, verifica `torch.cuda.is_available()`. Para CPU, los modelos ViT grandes pueden ser lentos; usa `ViT-Tiny` o `ViT-Small` para experimentación rápida.
+
+---
+
+## Parte 1: Deconstruyendo Vision Transformer (ViT) — Sesión 11
+
+### 1.1 Patch Embedding: De Imagen a Secuencia
+
+El primer paso en ViT es dividir la imagen en parches no superpuestos y proyectarlos a embeddings.
+
+```python
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from einops import rearrange, repeat
+from einops.layers.torch import Rearrange
+import matplotlib.pyplot as plt
+import numpy as np
+
+class PatchEmbedding(nn.Module):
+    """
+    Convierte imagen (B, C, H, W) en secuencia de parches (B, N, D)
+    N = (H // patch_size) * (W // patch_size)  -- número de parches
+    D = embed_dim                                -- dimensión de embedding
+    """
+    def __init__(self, img_size=224, patch_size=16, in_channels=3, embed_dim=768):
+        super().__init__()
+        self.img_size = img_size
+        self.patch_size = patch_size
+        self.n_patches = (img_size // patch_size) ** 2
+        
+        # Proyección lineal via conv2d (kernel=patch_size, stride=patch_size)
+        self.proj = nn.Conv2d(in_channels, embed_dim, 
+                              kernel_size=patch_size, stride=patch_size)
+        
+    def forward(self, x):
+        # x: (B, C, H, W)
+        x = self.proj(x)              # (B, D, H//p, W//p)
+        x = x.flatten(2)              # (B, D, N)
+        x = x.transpose(1, 2)         # (B, N, D)
+        return x
+
+# Test rápido
+patch_embed = PatchEmbedding(img_size=224, patch_size=16, embed_dim=768)
+dummy_img = torch.randn(2, 3, 224, 224)
+patches = patch_embed(dummy_img)
+print(f"Input: {dummy_img.shape} -> Patches: {patches.shape}")
+# Expected: (2, 196, 768)  -- 196 = 14x14 parches
+```
+
+::: {.callout-tip}
+**Ejercicio 1.1**: Modifica `PatchEmbedding` para soportar imágenes de tamaño variable (no fijo 224). Pista: usa `nn.Unfold` o calcula `n_patches` dinámicamente en `forward`.
+:::
+
+### 1.2 Positional Embeddings y Class Token
+
+ViT necesita información posicional (no hay convolución) y un token `[CLS]` para clasificación.
+
+```python
+class ViTEmbeddings(nn.Module):
+    def __init__(self, img_size=224, patch_size=16, in_channels=3, 
+                 embed_dim=768, dropout=0.1):
+        super().__init__()
+        self.patch_embed = PatchEmbedding(img_size, patch_size, in_channels, embed_dim)
+        n_patches = self.patch_embed.n_patches
+        
+        # Class token (learnable)
+        self.cls_token = nn.Parameter(torch.randn(1, 1, embed_dim))
+        
+        # Positional embeddings (learnable) para [CLS] + patches
+        self.pos_embed = nn.Parameter(torch.randn(1, n_patches + 1, embed_dim))
+        
+        self.dropout = nn.Dropout(dropout)
+        
+    def forward(self, x):
+        B = x.shape[0]
+        
+        # Patch embeddings
+        x = self.patch_embed(x)           # (B, N, D)
+        
+        # Expand class token to batch
+        cls_tokens = self.cls_token.expand(B, -1, -1)  # (B, 1, D)
+        
+        # Prepend class token
+        x = torch.cat([cls_tokens, x], dim=1)  # (B, N+1, D)
+        
+        # Add positional embeddings
+        x = x + self.pos_embed
+        
+        return self.dropout(x)
+
+# Test
+vit_embed = ViTEmbeddings(embed_dim=768)
+out = vit_embed(dummy_img)
+print(f"Con CLS + PosEmbed: {out.shape}")  # (2, 197, 768)
+```
+
+### 1.3 Multi-Head Self-Attention (MHSA)
+
+El corazón del Transformer: atención escalada producto-punto.
+
+```python
+class MultiHeadSelfAttention(nn.Module):
+    def __init__(self, embed_dim=768, num_heads=12, dropout=0.1):
+        super().__init__()
+        assert embed_dim % num_heads == 0
+        self.embed_dim = embed_dim
+        self.num_heads = num_heads
+        self.head_dim = embed_dim // num_heads
+        self.scale = self.head_dim ** -0.5
+        
+        # Q, K, V projections combinadas
+        self.qkv = nn.Linear(embed_dim, embed_dim * 3, bias=False)
+        self.attn_drop = nn.Dropout(dropout)
+        self.proj = nn.Linear(embed_dim, embed_dim)
+        self.proj_drop = nn.Dropout(dropout)
+        
+    def forward(self, x, return_attention=False):
+        B, N, C = x.shape
+        
+        # Q, K, V: (B, N, 3*C) -> split -> (B, N, num_heads, head_dim)
+        qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, self.head_dim)
+        qkv = qkv.permute(2, 0, 3, 1, 4)  # (3, B, num_heads, N, head_dim)
+        q, k, v = qkv[0], qkv[1], qkv[2]  # cada uno: (B, num_heads, N, head_dim)
+        
+        # Scaled dot-product attention
+        attn = (q @ k.transpose(-2, -1)) * self.scale  # (B, num_heads, N, N)
+        attn = attn.softmax(dim=-1)
+        attn = self.attn_drop(attn)
+        
+        # Weighted sum
+        x = (attn @ v).transpose(1, 2).reshape(B, N, C)  # (B, N, C)
+        x = self.proj(x)
+        x = self.proj_drop(x)
+        
+        if return_attention:
+            return x, attn
+        return x
+```
+
+::: {.callout-note}
+**Visualización de Atención**: El tensor `attn` tiene forma `(B, num_heads, N, N)`. Para visualizar:
+- `attn[0, head, 0, 1:]` = atención del token `[CLS]` hacia cada parche (útil para heatmaps)
+- Promediar sobre heads: `attn.mean(dim=1)` da mapa de atención agregado
+:::
+
+### 1.4 Transformer Encoder Block (Pre-LN)
+
+Arquitectura Pre-LN (LayerNorm antes de atención/MLP) — más estable para entrenamiento.
+
+```python
+class MLP(nn.Module):
+    def __init__(self, embed_dim=768, mlp_ratio=4.0, dropout=0.1):
+        super().__init__()
+        hidden_dim = int(embed_dim * mlp_ratio)
+        self.fc1 = nn.Linear(embed_dim, hidden_dim)
+        self.act = nn.GELU()
+        self.fc2 = nn.Linear(hidden_dim, embed_dim)
+        self.drop = nn.Dropout(dropout)
+        
+    def forward(self, x):
+        x = self.fc1(x)
+        x = self.act(x)
+        x = self.drop(x)
+        x = self.fc2(x)
+        x = self.drop(x)
+        return x
+
+class TransformerEncoderBlock(nn.Module):
+    def __init__(self, embed_dim=768, num_heads=12, mlp_ratio=4.0, dropout=0.1):
+        super().__init__()
+        self.norm1 = nn.LayerNorm(embed_dim)
+        self.attn = MultiHeadSelfAttention(embed_dim, num_heads, dropout)
+        self.norm2 = nn.LayerNorm(embed_dim)
+        self.mlp = MLP(embed_dim, mlp_ratio, dropout)
+        
+    def forward(self, x, return_attention=False):
+        # Pre-LN: Norm -> Attn -> Residual
+        if return_attention:
+            attn_out, attn_weights = self.attn(self.norm1(x), return_attention=True)
+            x = x + attn_out
+            # Norm -> MLP -> Residual
+            x = x + self.mlp(self.norm2(x))
+            return x, attn_weights
+        else:
+            x = x + self.attn(self.norm1(x))
+            x = x + self.mlp(self.norm2(x))
+            return x
+```
+
+### 1.5 ViT Completo (Clasificación)
+
+```python
+class VisionTransformer(nn.Module):
+    def __init__(self, img_size=224, patch_size=16, in_channels=3,
+                 num_classes=1000, embed_dim=768, depth=12, num_heads=12,
+                 mlp_ratio=4.0, dropout=0.1):
+        super().__init__()
+        self.num_classes = num_classes
+        self.embed_dim = embed_dim
+        
+        # Embeddings
+        self.embeddings = ViTEmbeddings(img_size, patch_size, in_channels, embed_dim, dropout)
+        
+        # Transformer Encoder
+        self.blocks = nn.ModuleList([
+            TransformerEncoderBlock(embed_dim, num_heads, mlp_ratio, dropout)
+            for _ in range(depth)
+        ])
+        
+        # Classification head
+        self.norm = nn.LayerNorm(embed_dim)
+        self.head = nn.Linear(embed_dim, num_classes) if num_classes > 0 else nn.Identity()
+        
+        # Inicialización
+        self.apply(self._init_weights)
+        
+    def _init_weights(self, m):
+        if isinstance(m, nn.Linear):
+            nn.init.trunc_normal_(m.weight, std=0.02)
+            if m.bias is not None:
+                nn.init.zeros_(m.bias)
+        elif isinstance(m, nn.LayerNorm):
+            nn.init.zeros_(m.bias)
+            nn.init.ones_(m.weight)
+        elif isinstance(m, nn.Conv2d):
+            nn.init.kaiming_normal_(m.weight, mode='fan_out')
+            
+    def forward(self, x, return_attention=False):
+        x = self.embeddings(x)
+        
+        attentions = []
+        for block in self.blocks:
+            if return_attention:
+                x, attn = block(x, return_attention=True)
+                attentions.append(attn)
+            else:
+                x = block(x)
+                
+        x = self.norm(x)
+        
+        # Token [CLS] para clasificación
+        cls_token = x[:, 0]
+        logits = self.head(cls_token)
+        
+        if return_attention:
+            return logits, attentions
+        return logits
+
+# Test ViT-Tiny (para CPU rápido)
+vit_tiny = VisionTransformer(
+    img_size=224, patch_size=16, embed_dim=192, depth=12, num_heads=3, num_classes=10
+)
+print(f"Parámetros: {sum(p.numel() for p in vit_tiny.parameters())/1e6:.2f}M")
+logits = vit_tiny(dummy_img)
+print(f"Logits: {logits.shape}")  # (2, 10)
+```
+
+---
+
+## Parte 2: Attention Visualization & Interpretabilidad — Sesión 11
+
+### 2.1 Extraer Mapas de Atención del Token `[CLS]`
+
+```python
+def get_attention_maps(model, x, layer_idx=-1, head_idx=None):
+    """
+    Extrae mapas de atención del token CLS hacia parches.
+    Args:
+        model: VisionTransformer con return_attention=True
+        x: input tensor (B, C, H, W)
+        layer_idx: qué capa (-1 = última)
+        head_idx: qué head (None = promedio sobre heads)
+    Returns:
+        attention_map: (B, H, W) - mapa de atención redimensionado a resolución imagen
+    """
+    model.eval()
+    with torch.no_grad():
+        logits, attentions = model(x, return_attention=True)
+    
+    # attentions: lista de (B, num_heads, N, N) por capa
+    attn = attentions[layer_idx]  # (B, num_heads, N, N)
+    
+    # Atención del token CLS (índice 0) hacia parches (1:)
+    cls_attn = attn[:, :, 0, 1:]  # (B, num_heads, N_patches)
+    
+    if head_idx is not None:
+        cls_attn = cls_attn[:, head_idx:head_idx+1]  # (B, 1, N_patches)
+    else:
+        cls_attn = cls_attn.mean(dim=1, keepdim=True)  # promedio sobre heads
+    
+    # Reshape a grid espacial
+    B, _, N = cls_attn.shape
+    grid_size = int(N ** 0.5)  # ej. 14 para 196 parches
+    cls_attn = cls_attn.reshape(B, 1, grid_size, grid_size)
+    
+    # Upsample a resolución original
+    cls_attn = F.interpolate(cls_attn, size=x.shape[-2:], mode='bilinear', align_corners=False)
+    
+    return cls_attn.squeeze(1), logits  # (B, H, W), logits
+
+# Uso
+attn_map, logits = get_attention_maps(vit_tiny, dummy_img)
+print(f"Attention map shape: {attn_map.shape}")  # (2, 224, 224)
+```
+
+### 2.2 Visualización: Overlay Atención sobre Imagen Original
+
+```python
+import cv2
+import matplotlib.pyplot as plt
+
+def visualize_attention(img_tensor, attn_map, title="Attention Map", alpha=0.5):
+    """
+    img_tensor: (C, H, W) o (B, C, H, W) - imagen normalizada [0,1] o [-1,1]
+    attn_map: (H, W) o (B, H, W) - mapa de atención [0,1]
+    """
+    # Manejar batch
+    if img_tensor.dim() == 4:
+        img_tensor = img_tensor[0]
+        attn_map = attn_map[0]
+    
+    # Denormalizar imagen (asumiendo ImageNet stats)
+    mean = torch.tensor([0.485, 0.456, 0.406]).view(3,1,1)
+    std = torch.tensor([0.229, 0.224, 0.225]).view(3,1,1)
+    img = img_tensor * std + mean
+    img = img.clamp(0, 1).permute(1, 2, 0).cpu().numpy()
+    
+    # Normalizar attention map a [0,1]
+    attn = attn_map.cpu().numpy()
+    attn = (attn - attn.min()) / (attn.max() - attn.min() + 1e-8)
+    
+    # Colormap
+    heatmap = cv2.applyColorMap((attn * 255).astype(np.uint8), cv2.COLORMAP_JET)
+    heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB) / 255.0
+    
+    # Overlay
+    overlay = (1 - alpha) * img + alpha * heatmap
+    overlay = np.clip(overlay, 0, 1)
+    
+    fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+    axes[0].imshow(img)
+    axes[0].set_title("Original")
+    axes[0].axis('off')
+    
+    axes[1].imshow(attn, cmap='jet')
+    axes[1].set_title("Attention Map")
+    axes[1].axis('off')
+    
+    axes[2].imshow(overlay)
+    axes[2].set_title(f"Overlay ({title})")
+    axes[2].axis('off')
+    
+    plt.tight_layout()
+    plt.show()
+
+# Test con imagen real
+from torchvision import transforms
+from PIL import Image
+import requests
+
+# Descargar imagen de prueba
+url = "https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/beignets-task-guide.png"
+img = Image.open(requests.get(url, stream=True).raw).convert("RGB")
+
+transform = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+])
+img_tensor = transform(img).unsqueeze(0)
+
+attn_map, _ = get_attention_maps(vit_tiny, img_tensor)
+visualize_attention(img_tensor, attn_map, "ViT-Tiny Attention")
+```
+
+### 2.3 Attention Rollout (Acumular Atención a Través de Capas)
+
+```python
+def attention_rollout(attentions, start_layer=0):
+    """
+    Computa attention rollout: multiplica matrices de atención a través de capas.
+    Basado en "Attention Rollout" (Abnar & Zuidema, 2020).
+    Args:
+        attentions: lista de (B, num_heads, N, N) por capa
+        start_layer: desde qué capa empezar
+    Returns:
+        rollout: (B, N, N) - atención acumulada
+    """
+    # Promediar heads: (B, N, N) por capa
+    attn_matrices = [attn.mean(dim=1) for attn in attentions[start_layer:]]
+    
+    # Añadir residual connection (identity) y renormalizar
+    eye = torch.eye(attn_matrices[0].size(-1), device=attn_matrices[0].device)
+    attn_matrices = [(a + eye) / 2 for a in attn_matrices]
+    
+    # Multiplicar matrices (rollout)
+    rollout = attn_matrices[0]
+    for a in attn_matrices[1:]:
+        rollout = rollout @ a
+    
+    return rollout
+
+# Uso
+logits, attentions = vit_tiny(img_tensor, return_attention=True)
+rollout = attention_rollout(attentions)
+
+# Extraer atención CLS->patches del rollout final
+cls_rollout = rollout[:, 0, 1:]  # (B, N_patches)
+grid_size = int(cls_rollout.size(-1) ** 0.5)
+cls_rollout = cls_rollout.reshape(1, 1, grid_size, grid_size)
+cls_rollout = F.interpolate(cls_rollout, size=(224, 224), mode='bilinear')
+
+visualize_attention(img_tensor, cls_rollout, "Attention Rollout")
+```
+
+---
+
+## Parte 3: Modelos Preentrenados y Fine-tuning — Sesión 11
+
+### 3.1 Usar `timm` y HuggingFace Transformers
+
+```python
+import timm
+from transformers import ViTModel, ViTImageProcessor, ViTForImageClassification
+
+# --- timm (recomendado para fine-tuning) ---
+model_timm = timm.create_model('vit_base_patch16_224', pretrained=True, num_classes=10)
+print(f"timm ViT-B/16 params: {sum(p.numel() for p in model_timm.parameters())/1e6:.1f}M")
+
+# Congelar backbone, solo entrenar head
+for param in model_timm.parameters():
+    param.requires_grad = False
+for param in model_timm.head.parameters():
+    param.requires_grad = True
+
+# --- HuggingFace Transformers ---
+model_hf = ViTForImageClassification.from_pretrained(
+    'google/vit-base-patch16-224', 
+    num_labels=10,
+    ignore_mismatched_sizes=True
+)
+processor = ViTImageProcessor.from_pretrained('google/vit-base-patch16-224')
+
+# Fine-tuning head only
+for param in model_hf.vit.parameters():
+    param.requires_grad = False
+for param in model_hf.classifier.parameters():
+    param.requires_grad = True
+```
+
+### 3.2 Pipeline de Fine-tuning Completo (Ejemplo CIFAR-10)
+
+```python
+from torch.utils.data import DataLoader
+from torchvision.datasets import CIFAR10
+from torchvision import transforms
+from tqdm.auto import tqdm
+
+# Data
+train_transform = transforms.Compose([
+    transforms.RandomResizedCrop(224, scale=(0.8, 1.0)),
+    transforms.RandomHorizontalFlip(),
+    transforms.RandAugment(),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+])
+
+val_transform = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+])
+
+train_ds = CIFAR10(root='./data', train=True, download=True, transform=train_transform)
+val_ds = CIFAR10(root='./data', train=False, download=True, transform=val_transform)
+
+train_loader = DataLoader(train_ds, batch_size=32, shuffle=True, num_workers=4)
+val_loader = DataLoader(val_ds, batch_size=32, shuffle=False, num_workers=4)
+
+# Modelo (timm ViT-Small para velocidad)
+model = timm.create_model('vit_small_patch16_224', pretrained=True, num_classes=10)
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+model = model.to(device)
+
+# Optimizer & Scheduler
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.05)
+scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=10)
+criterion = nn.CrossEntropyLoss()
+
+# Training loop
+def train_epoch(model, loader, optimizer, criterion, device):
+    model.train()
+    total_loss, correct, total = 0, 0, 0
+    for images, labels in tqdm(loader, desc="Train"):
+        images, labels = images.to(device), labels.to(device)
+        
+        optimizer.zero_grad()
+        logits = model(images)
+        loss = criterion(logits, labels)
+        loss.backward()
+        optimizer.step()
+        
+        total_loss += loss.item() * images.size(0)
+        correct += (logits.argmax(1) == labels).sum().item()
+        total += images.size(0)
+    return total_loss / total, correct / total
+
+@torch.no_grad()
+def evaluate(model, loader, criterion, device):
+    model.eval()
+    total_loss, correct, total = 0, 0, 0
+    for images, labels in tqdm(loader, desc="Val"):
+        images, labels = images.to(device), labels.to(device)
+        logits = model(images)
+        loss = criterion(logits, labels)
+        total_loss += loss.item() * images.size(0)
+        correct += (logits.argmax(1) == labels).sum().item()
+        total += images.size(0)
+    return total_loss / total, correct / total
+
+# Ejecutar (1-2 epochs para demo)
+for epoch in range(2):
+    train_loss, train_acc = train_epoch(model, train_loader, optimizer, criterion, device)
+    val_loss, val_acc = evaluate(model, val_loader, criterion, device)
+    scheduler.step()
+    print(f"Epoch {epoch+1}: Train Loss={train_loss:.4f} Acc={train_acc:.4f} | Val Loss={val_loss:.4f} Acc={val_acc:.4f}")
+```
+
+---
+
+## Parte 4: CLIP — Contrastive Language-Image Pre-training — Sesión 12
+
+### 4.1 Arquitectura CLIP
+
+CLIP entrena un encoder de imagen (ViT/ResNet) y un encoder de texto (Transformer) conjuntamente con **contraste loss**: maximizar similitud coseno de pares (imagen, texto) correctos vs incorrectos en un batch.
+
+```python
+from transformers import CLIPModel, CLIPProcessor, CLIPTokenizer
+import torch.nn.functional as F
+
+# Cargar CLIP preentrenado
+clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
+clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+clip_tokenizer = CLIPTokenizer.from_pretrained("openai/clip-vit-base-patch32")
+
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+clip_model = clip_model.to(device).eval()
+
+# --- Zero-Shot Classification ---
+def clip_zero_shot_classify(images, class_names, templates=None):
+    """
+    images: lista de PIL Images o tensor (B, C, H, W)
+    class_names: lista de strings
+    templates: lista de templates de prompt (ej. "a photo of a {}")
+    """
+    if templates is None:
+        templates = ["a photo of a {}", "an image of a {}", "a picture of a {}"]
+    
+    # Preparar textos: todas las combinaciones template + class
+    texts = [template.format(c) for c in class_names for template in templates]
+    
+    # Procesar
+    inputs = clip_processor(
+        text=texts, 
+        images=images, 
+        return_tensors="pt", 
+        padding=True
+    ).to(device)
+    
+    with torch.no_grad():
+        outputs = clip_model(**inputs)
+        logits_per_image = outputs.logits_per_image  # (B, N_texts)
+        probs = logits_per_image.softmax(dim=-1)
+    
+    # Promediar sobre templates por clase
+    n_classes = len(class_names)
+    n_templates = len(templates)
+    probs = probs.view(-1, n_classes, n_templates).mean(dim=-1)  # (B, n_classes)
+    
+    return probs, logits_per_image
+
+# Test
+class_names = ["dog", "cat", "car", "bird", "person"]
+probs, _ = clip_zero_shot_classify([img], class_names)
+print("Zero-shot probs:", probs[0].cpu().numpy())
+print("Predicted:", class_names[probs[0].argmax().item()])
+```
+
+### 4.2 Image-Text Retrieval (Búsqueda por Texto)
+
+```python
+def clip_image_text_retrieval(images, queries, top_k=5):
+    """
+    images: lista de PIL Images
+    queries: lista de strings (consultas de texto)
+    Returns: índices de top-k imágenes para cada query
+    """
+    # Procesar imágenes
+    image_inputs = clip_processor(images=images, return_tensors="pt", padding=True).to(device)
+    text_inputs = clip_processor(text=queries, return_tensors="pt", padding=True).to(device)
+    
+    with torch.no_grad():
+        image_features = clip_model.get_image_features(**image_inputs)
+        text_features = clip_model.get_text_features(**text_inputs)
+        
+        # Normalizar
+        image_features = F.normalize(image_features, dim=-1)
+        text_features = F.normalize(text_features, dim=-1)
+        
+        # Similitud coseno
+        similarity = text_features @ image_features.T  # (n_queries, n_images)
+        
+    # Top-k
+    top_k = min(top_k, len(images))
+    values, indices = similarity.topk(top_k, dim=-1)
+    
+    return indices.cpu().numpy(), values.cpu().numpy()
+
+# Demo: buscar imágenes con texto
+# Asumiendo que tienes una lista de imágenes `image_list`
+# indices, scores = clip_image_text_retrieval(image_list, ["a red car", "a dog playing"])
+```
+
+### 4.3 Métricas de Retrieval: Recall@K, mAP
+
+```python
+from sklearn.metrics import average_precision_score
+
+def compute_retrieval_metrics(similarity_matrix, gt_relevant):
+    """
+    similarity_matrix: (n_queries, n_images) - similitud coseno
+    gt_relevant: lista de sets/lists con índices de imágenes relevantes por query
+    Returns: dict con Recall@1, @5, @10, mAP
+    """
+    n_queries = similarity_matrix.shape[0]
+    metrics = {"R@1": 0, "R@5": 0, "R@10": 0, "mAP": 0}
+    
+    for q in range(n_queries):
+        # Ranking de imágenes por similitud descendente
+        ranked = np.argsort(similarity_matrix[q])[::-1]
+        relevant = set(gt_relevant[q])
+        
+        if not relevant:
+            continue
+            
+        # Recall@K
+        for k in [1, 5, 10]:
+            top_k = set(ranked[:k])
+            metrics[f"R@{k}"] += len(top_k & relevant) / len(relevant)
+        
+        # AP para esta query
+        y_true = np.array([1 if i in relevant else 0 for i in ranked])
+        y_score = similarity_matrix[q][ranked]
+        metrics["mAP"] += average_precision_score(y_true, y_score)
+    
+    # Promediar
+    for k in metrics:
+        metrics[k] /= n_queries
+    
+    return metrics
+```
+
+---
+
+## Parte 5: BLIP — Bootstrapping Language-Image Pre-training (VQA/Captioning) — Sesión 12
+
+### 5.1 BLIP para Visual Question Answering
+
+```python
+from transformers import BlipProcessor, BlipForQuestionAnswering
+
+# Cargar BLIP VQA
+blip_processor = BlipProcessor.from_pretrained("Salesforce/blip-vqa-base")
+blip_model = BlipForQuestionAnswering.from_pretrained("Salesforce/blip-vqa-base").to(device).eval()
+
+def blip_vqa(image, question):
+    inputs = blip_processor(image, question, return_tensors="pt").to(device)
+    with torch.no_grad():
+        out = blip_model.generate(**inputs, max_length=50)
+    answer = blip_processor.decode(out[0], skip_special_tokens=True)
+    return answer
+
+# Test
+question = "What color is the car?"
+answer = blip_vqa(img, question)
+print(f"Q: {question}\nA: {answer}")
+```
+
+### 5.2 BLIP para Image Captioning
+
+```python
+from transformers import BlipForConditionalGeneration
+
+blip_caption_model = BlipForConditionalGeneration.from_pretrained(
+    "Salesforce/blip-image-captioning-base"
+).to(device).eval()
+
+def blip_caption(image, max_length=50):
+    inputs = blip_processor(image, return_tensors="pt").to(device)
+    with torch.no_grad():
+        out = blip_caption_model.generate(**inputs, max_length=max_length)
+    caption = blip_processor.decode(out[0], skip_special_tokens=True)
+    return caption
+
+caption = blip_caption(img)
+print(f"Caption: {caption}")
+```
+
+---
+
+## Parte 6: Demo Interactiva (Gradio) — Entregable Final
+
+### 6.1 App Completa: Image Search + VQA + Captioning
+
+```python
+import gradio as gr
+import torch
+from PIL import Image
+import numpy as np
+
+# Cargar modelos globalmente (una sola vez)
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").to(device).eval()
+clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+
+blip_vqa_model = BlipForQuestionAnswering.from_pretrained("Salesforce/blip-vqa-base").to(device).eval()
+blip_caption_model = BlipForConditionalGeneration.from_pretrained("Salesforce/blip-image-captioning-base").to(device).eval()
+blip_processor = BlipProcessor.from_pretrained("Salesforce/blip-vqa-base")
+
+# Base de datos de imágenes (en memoria para demo)
+image_database = []  # lista de (PIL Image, features, path)
+
+def add_images_to_db(files):
+    global image_database
+    if not files:
+        return "No files uploaded"
+    
+    images = [Image.open(f).convert("RGB") for f in files]
+    inputs = clip_processor(images=images, return_tensors="pt", padding=True).to(device)
+    
+    with torch.no_grad():
+        features = clip_model.get_image_features(**inputs)
+        features = F.normalize(features, dim=-1)
+    
+    for img, feat, f in zip(images, features, files):
+        image_database.append({"image": img, "features": feat.cpu(), "path": f})
+    
+    return f"Added {len(files)} images. Database size: {len(image_database)}"
+
+def search_by_text(query, top_k=5):
+    if not image_database:
+        return "Database empty. Add images first.", None
+    
+    text_inputs = clip_processor(text=[query], return_tensors="pt", padding=True).to(device)
+    with torch.no_grad():
+        text_feat = clip_model.get_text_features(**text_inputs)
+        text_feat = F.normalize(text_feat, dim=-1)
+    
+    # Similitud con todas las imágenes
+    all_feats = torch.stack([item["features"] for item in image_database]).to(device)
+    sims = (text_feat @ all_feats.T).squeeze(0).cpu().numpy()
+    
+    top_idx = np.argsort(sims)[::-1][:top_k]
+    results = []
+    for idx in top_idx:
+        item = image_database[idx]
+        results.append({
+            "image": item["image"],
+            "score": float(sims[idx]),
+            "path": item["path"]
+        })
+    
+    # Crear galería para Gradio
+    gallery = [(r["image"], f"Score: {r['score']:.3f}") for r in results]
+    return f"Top {len(results)} results for '{query}'", gallery
+
+def vqa(image, question):
+    if image is None:
+        return "Please upload an image"
+    inputs = blip_processor(image, question, return_tensors="pt").to(device)
+    with torch.no_grad():
+        out = blip_vqa_model.generate(**inputs, max_length=50)
+    return blip_processor.decode(out[0], skip_special_tokens=True)
+
+def caption(image):
+    if image is None:
+        return "Please upload an image"
+    inputs = blip_processor(image, return_tensors="pt").to(device)
+    with torch.no_grad():
+        out = blip_caption_model.generate(**inputs, max_length=50)
+    return blip_processor.decode(out[0], skip_special_tokens=True)
+
+# Gradio Interface
+with gr.Blocks(title="ViT + CLIP + BLIP Demo", theme=gr.themes.Soft()) as demo:
+    gr.Markdown("# 🔍 Vision Transformers & Multimodal AI Demo")
+    gr.Markdown("**Lab 9** - Image Search (CLIP) | Visual QA (BLIP) | Captioning (BLIP)")
+    
+    with gr.Tab("📚 Build Image Database"):
+        file_upload = gr.File(file_count="multiple", label="Upload Images")
+        add_btn = gr.Button("Add to Database", variant="primary")
+        db_status = gr.Textbox(label="Status")
+        add_btn.click(add_images_to_db, file_upload, db_status)
+    
+    with gr.Tab("🔍 Image Search (CLIP)"):
+        search_query = gr.Textbox(label="Search Query", placeholder="e.g., a red car, a dog playing...")
+        search_btn = gr.Button("Search", variant="primary")
+        search_status = gr.Textbox(label="Status")
+        gallery = gr.Gallery(label="Results", columns=3, height="auto")
+        search_btn.click(search_by_text, [search_query], [search_status, gallery])
+    
+    with gr.Tab("❓ Visual QA (BLIP)"):
+        with gr.Row():
+            vqa_image = gr.Image(type="pil", label="Upload Image")
+            vqa_question = gr.Textbox(label="Question", placeholder="What color is the car?")
+        vqa_btn = gr.Button("Answer", variant="primary")
+        vqa_answer = gr.Textbox(label="Answer")
+        vqa_btn.click(vqa, [vqa_image, vqa_question], vqa_answer)
+    
+    with gr.Tab("📝 Image Captioning (BLIP)"):
+        cap_image = gr.Image(type="pil", label="Upload Image")
+        cap_btn = gr.Button("Generate Caption", variant="primary")
+        cap_output = gr.Textbox(label="Caption")
+        cap_btn.click(caption, cap_image, cap_output)
+
+if __name__ == "__main__":
+    demo.launch(share=True, server_port=7860)
+```
+
+> **Ejercicio 6.1**: Extiende la demo para:
+> 1. Guardar/cargar base de datos en disco (pickle/FAISS)
+> 2. Añadir filtro por similitud mínima (threshold slider)
+> 3. Implementar "búsqueda por imagen" (image-to-image retrieval con CLIP)
+> 4. Añadir métricas de evaluación si tienes ground truth
+
+---
+
+## Entregables y Rúbrica
+
+### Entregables Obligatorios
+
+| # | Entregable | Formato | Descripción |
+|---|------------|---------|-------------|
+| 1 | **Notebook completo** | `.ipynb` o `.py` | Código ejecutable: ViT from scratch, attention viz, CLIP, BLIP, Gradio demo |
+| 2 | **Informe técnico** | PDF (2-3 páginas) | Análisis de atención (heatmaps), comparativa ViT vs CNN, métricas retrieval |
+| 3 | **Demo funcional** | Video (2-3 min) o link Gradio/Streamlit | Grabación interactiva de la app funcionando |
+| 4 | **Código fuente** | Repo GitHub | Estructura modular: `models/`, `viz/`, `demo/`, `notebooks/` |
+
+### Rúbrica de Evaluación (100 pts)
+
+| Criterio | Excelente (90-100) | Bueno (70-89) | Aceptable (50-69) | Insuficiente (<50) |
+|----------|---------------------|---------------|-------------------|---------------------|
+| **ViT Implementation** (25 pts) | Implementa ViT completo desde cero (patch embed, MHSA, encoder, head) con shapes correctos | ViT funcional con librería (timm/HF), comprende componentes | Usa modelo preentrenado sin entender arquitectura | No implementa ni usa ViT correctamente |
+| **Attention Visualization** (20 pts) | Extrae y visualiza mapas de atención CLS→patches + Attention Rollout con overlays correctos | Visualiza atención básica (última capa, promedio heads) | Muestra heatmaps pero sin interpretación | Sin visualización de atención |
+| **CLIP Pipeline** (25 pts) | Implementa zero-shot classification, image-text retrieval, métricas Recall@K/mAP | Zero-shot + retrieval básicos funcionando | Solo zero-shot classification | No usa CLIP correctamente |
+| **BLIP Integration** (15 pts) | VQA + Captioning funcionando en demo interactiva | Uno de los dos (VQA o Captioning) funcionando | Carga modelo pero no genera outputs | No integra BLIP |
+| **Demo Interactiva** (15 pts) | Gradio/Streamlit completa: DB build, search, VQA, caption, UI pulida | Demo funcional con 3/4 componentes | Demo parcial (1-2 componentes) | Sin demo o no funcional |
+
+### Criterios Adicionales (Bonus +10 pts)
+
+- [ ] Implementa **Swin Transformer** (ventanas desplazadas) y compara atención local vs global
+- [ ] Usa **FAISS** para retrieval escalable en base de datos >10k imágenes
+- [ ] Fine-tuning **LoRA** en ViT/CLIP para dominio específico (médico, satelital, etc.)
+- [ ] Exporta modelo a **ONNX/TensorRT** para deployment en edge
+
+---
+
+## Referencias y Recursos
+
+### Papers Fundamentales
+1. **ViT**: Dosovitskiy et al., *"An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale"* (ICLR 2021)
+2. **DeiT**: Touvron et al., *"Training data-efficient image transformers & distillation through attention"* (ICML 2021)
+3. **Swin**: Liu et al., *"Swin Transformer: Hierarchical Vision Transformer using Shifted Windows"* (ICCV 2021)
+4. **CLIP**: Radford et al., *"Learning Transferable Visual Models From Natural Language Supervision"* (ICML 2021)
+5. **BLIP**: Li et al., *"BLIP: Bootstrapping Language-Image Pre-training for Unified Vision-Language Understanding and Generation"* (ICML 2022)
+6. **Attention Rollout**: Abnar & Zuidema, *"Quantifying Attention Flow in Transformers"* (ACL 2020)
+
+### Código y Librerías
+- **timm**: https://github.com/huggingface/pytorch-image-models (model zoo ViT, DeiT, Swin, ConvNeXt)
+- **HuggingFace Transformers**: https://github.com/huggingface/transformers (ViT, CLIP, BLIP, FLAMINGO)
+- **Captum**: https://captum.ai/ (attribution, attention visualization)
+- **OpenCLIP**: https://github.com/mlfoundations/open_clip (CLIP reproducible, más modelos)
+
+### Datasets para Experimentación
+- **ImageNet-1K**: Clasificación estándar (1.2M imágenes, 1000 clases)
+- **CIFAR-10/100**: Rápido para prototipos
+- **COCO Captions**: Image-text pairs (123K imágenes, 5 captions c/u)
+- **VQAv2**: Visual Question Answering (265K imágenes, 1.1M preguntas)
+- **Flickr30k**: Image-text retrieval (31K imágenes, 5 captions c/u)
+
+---
+
+## Checklist de Autoevaluación (Antes de Entregar)
+
+- [ ] ViT desde cero: patch embedding → positional embed → transformer blocks → head
+- [ ] Forward pass correcto: `(B, 3, 224, 224)` → logits `(B, num_classes)`
+- [ ] Attention maps: extrae `attn[:, :, 0, 1:]` del token CLS, resize a 224x224
+- [ ] Attention rollout: multiplica matrices de atención a través de capas
+- [ ] CLIP: zero-shot classification con múltiples templates, image-text retrieval
+- [ ] Métricas: Recall@1/5/10 y mAP calculadas correctamente
+- [ ] BLIP: VQA y captioning generan respuestas coherentes
+- [ ] Demo Gradio: 4 tabs funcionales, base de datos persistente en sesión
+- [ ] Informe: incluye heatmaps, análisis comparativo ViT vs CNN, métricas cuantitativas
+- [ ] Repo GitHub: README, requirements.txt, código modular, licencia
+
+---
+
+::: {.callout-warning}
+**Fecha de entrega**: Ver calendario del curso en Moodle/Classroom. Entregas tardías: -10% por día.
+:::
+
+::: {.callout-tip}
+**Tip para debugging shapes**: Usa `print(f"{var_name}.shape: {var_name.shape}")` en cada paso del forward pass. ViT es sensible a dimensiones: `(B, N, D)` vs `(B, D, N)` vs `(B, H, W, C)`.
+:::

@@ -1,0 +1,161 @@
+---
+title: "Quiz Módulo 1: Fundamentos de Visión por Computador"
+subtitle: "Sesiones 1-2 — Procesamiento de Imagen, OpenCV, Filtros, Umbralización, Bordes"
+author: "Computer Vision - De Píxeles a IA Multimodal"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+---
+
+# Quiz Módulo 1: Fundamentos de Visión por Computador
+
+**Instrucciones**: Selecciona la respuesta correcta. Cada pregunta tiene una única respuesta válida. Tiempo estimado: 20 minutos.
+
+---
+
+## Pregunta 1 — Espacios de Color (Bloom: Recordar)
+
+¿Cuál de las siguientes afirmaciones sobre el espacio de color **HSV** es **FALSA**?
+
+A) El canal H (Hue) representa el tono/color y varía de 0 a 179 en OpenCV (0-360° escalado)  
+B) El canal S (Saturation) indica la pureza del color; 0 = escala de grises, 255 = color puro  
+C) El canal V (Value) representa el brillo; es **invariante** a cambios de iluminación  
+D) HSV es preferible a RGB para segmentación por color porque separa información cromática de intensidad  
+
+---
+
+## Pregunta 2 — Filtros Convolucionales (Bloom: Entender)
+
+Aplicas un kernel de **Sobel-X** `[[−1, 0, 1], [−2, 0, 2], [−1, 0, 1]]` a una imagen. ¿Qué detecta principalmente?
+
+A) Bordes horizontales  
+B) Bordes verticales  
+C) Bordes diagonales  
+D) Esquinas  
+
+---
+
+## Pregunta 3 — Umbralización Adaptativa (Bloom: Aplicar)
+
+Tienes una imagen con **iluminación no uniforme** (sombras graduales). ¿Qué método de umbralización es **más adecuado**?
+
+A) `cv2.threshold` con `THRESH_BINARY` y valor fijo 127  
+B) `cv2.adaptiveThreshold` con `ADAPTIVE_THRESH_GAUSSIAN_C`  
+C) `cv2.threshold` con `THRESH_OTSU`  
+D) `cv2.inRange` en espacio HSV  
+
+---
+
+## Pregunta 4 — Operaciones Morfológicas (Bloom: Analizar)
+
+Se aplica **Opening** (apertura: erosión seguida de dilatación) con kernel 5×5 a una máscara binaria que contiene:
+- Ruido de "pimienta" (píxeles negros aislados sobre fondo blanco)
+- Objetos principales grandes
+
+¿Cuál es el efecto principal?
+
+A) Elimina el ruido de pimienta y **preserva** la forma y tamaño de objetos grandes  
+B) Elimina el ruido de pimienta pero **encoge** los objetos grandes  
+C) **Rellena** agujeros dentro de objetos grandes  
+D) **Conecta** componentes cercanos separados por pequeños espacios  
+
+---
+
+## Pregunta 5 — Detección de Bordes Canny (Bloom: Evaluar)
+
+En el algoritmo **Canny**, los dos umbrales `threshold1` (low) y `threshold2` (high) controlan:
+
+A) `threshold1` = fuerza del gradiente para iniciar borde; `threshold2` = fuerza para terminar borde  
+B) `threshold1` = umbral de histeresis bajo (píxeles candidatos); `threshold2` = umbral alto (bordes fuertes seguros)  
+C) `threshold1` = tamaño del kernel Gaussiano; `threshold2` = umbral de binarización final  
+D) `threshold1` = umbral para bordes horizontales; `threshold2` = umbral para bordes verticales  
+
+---
+
+## Pregunta 6 — Transformada de Hough (Bloom: Aplicar)
+
+Para detectar **líneas rectas** en una imagen de bordes usando `cv2.HoughLinesP`, ¿qué parámetro controla la **longitud mínima** de línea a detectar?
+
+A) `rho`  
+B) `theta`  
+C) `minLineLength`  
+D) `maxLineGap`  
+
+---
+
+## Pregunta 7 — Contornos y Jerarquía (Bloom: Analizar)
+
+Usas `cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)`. La jerarquía devuelta para cada contorno es un array de 4 enteros: `[Next, Previous, First_Child, Parent]`.
+
+Si un contorno **no tiene padre** (es contorno externo), ¿qué valor tendrá `Parent`?
+
+A) 0  
+B) -1  
+C) Índice del contorno más grande  
+D) Índice del contorno hijo  
+
+---
+
+## Pregunta 8 — Momentos de Hu (Bloom: Entender)
+
+Los **Momentos de Hu** (7 invariantes) se usan para reconocimiento de formas porque son invariantes a:
+
+A) Traslación, rotación y **escala**  
+B) Solo traslación y rotación  
+C) Traslación, rotación, escala y **cizallamiento**  
+D) Solo escala  
+
+---
+
+## Pregunta 9 — Histograma y Ecualización (Bloom: Aplicar)
+
+Aplicas `cv2.equalizeHist` a una imagen en escala de grises con **bajo contraste** (histograma concentrado en rango estrecho). ¿Qué ocurre?
+
+A) El histograma resultante se vuelve **uniforme** (plano)  
+B) El histograma se **estira** para cubrir todo el rango [0,255], mejorando contraste  
+C) La imagen se **binariza** automáticamente  
+D) Se aplica **filtro Gaussiano** previo  
+
+---
+
+## Pregunta 10 — Pipeline Completo (Bloom: Crear)
+
+Diseñas un pipeline para **detectar monedas circulares** en una imagen con fondo textil y iluminación variable. El orden **correcto** de operaciones es:
+
+A) HSV → `inRange` (color moneda) → Canny → `HoughCircles` → Filtrar por área  
+B) Gris → `GaussianBlur` → `adaptiveThreshold` → `findContours` → `minEnclosingCircle` + filtro circularidad  
+C) Gris → `Canny` → `HoughLinesP` → Filtrar líneas horizontales/verticales → `boundingRect`  
+D) RGB → `cvtColor(HSV)` → `equalizeHist` (canal V) → `inRange` → `morphologyEx(Close)` → `HoughCircles`  
+
+---
+
+## Clave de Respuestas
+
+| Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
+|----------|-----------|-----------------|-------------|
+| 1 | C | Sesión 1 | Recordar |
+| 2 | B | Sesión 1 | Entender |
+| 3 | B | Sesión 1 | Aplicar |
+| 4 | A | Sesión 1 | Analizar |
+| 5 | B | Sesión 2 | Evaluar |
+| 6 | C | Sesión 2 | Aplicar |
+| 7 | B | Sesión 2 | Analizar |
+| 8 | A | Sesión 2 | Entender |
+| 9 | B | Sesión 1 | Aplicar |
+| 10 | D | Sesión 2 | Crear |
+
+---
+
+## Autoevaluación
+
+- **9-10 correctas**: ✅ Dominio sólido — listo para Módulo 2
+- **7-8 correctas**: ⚠️ Repasar: umbralización adaptativa, morfología, Canny
+- **<7 correctas**: 🔴 Revisar Lab 1 y sesiones 1-2 antes de continuar
+
+---
+
+::: {.callout-tip}
+**Para profundizar**: Revisa `lab-practicos/1_opencv_fundamentals.qmd` ejercicios 3, 5, 7 y el notebook de solución.
+:::

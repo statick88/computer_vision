@@ -1,0 +1,79 @@
+# Computer Vision: De Píxeles a IA Multimodal {.unnumbered}
+
+![Especialización en Computer Vision](images/cc-by.png){fig-alt="Licencia Creative Commons" width="120px"}
+
+Bienvenido a la **Especialización en Computer Vision**: un recorrido completo, práctico y progresivo desde los píxeles hasta los modelos multimodales modernos, usando **OpenCV**, **PyTorch**, **Ultralytics YOLO** y **Google Colab**.
+
+::: {.callout-tip}
+## Por qué este curso es diferente
+
+No aprenderás solo a llamar funciones. Aprenderás a **entender los fundamentos**, **implementar con criterio de ingeniería** y **evaluar resultados con métricas reales**. Cada sesión incluye retos anti-IA, preguntas de comprensión y conexiones explícitas con laboratorios y proyectos.
+:::
+
+## Mapa del Curso
+
+El curso está organizado en **5 módulos** y **12 sesiones**:
+
+| Módulo | Sesiones | Temas centrales |
+|--------|----------|-----------------|
+| **Módulo 1** — Fundamentos de Computer Vision | S1 · S2 | Píxeles, color, filtros, morfología, características locales, feature matching |
+| **Módulo 2** — Deep Learning y CNNs | S3 · S4 · S5 | Redes neuronales, backpropagation, CNN, transfer learning y fine-tuning |
+| **Módulo 3** — Object Detection y YOLO | S6 · S7 · S8 | Bounding boxes, IoU, NMS, mAP, R-CNN/Faster R-CNN, YOLO en tiempo real y entrenamiento personalizado |
+| **Módulo 4** — Segmentación y Video Analytics | S9 · S10 | Segmentación semántica e instancias, U-Net, tracking multiobjeto, conteo y trayectorias |
+| **Módulo 5** — Vision Transformers e IA Multimodal | S11 · S12 | Atención, ViT, comparación CNN vs ViT, vision-language, VQA, casos empresariales |
+
+## Ruta de Aprendizaje
+
+```mermaid
+flowchart LR
+    A[Módulo 1<br/>OpenCV clásico] --> B[Módulo 2<br/>CNNs con PyTorch]
+    B --> C[Módulo 3<br/>Detección con YOLO]
+    C --> D[Módulo 4<br/>Segmentación y Tracking]
+    D --> E[Módulo 5<br/>ViT y Multimodal]
+```
+
+Cada módulo combina teoría conceptual, código ejecutable y un laboratorio práctico. Al finalizar el curso habrás construido un **proyecto integrador** que aplica detección, seguimiento y análisis sobre video real.
+
+## ¿Para quién es este curso?
+
+- Estudiantes de ingeniería, ciencia de datos e IA con nociones básicas de Python.
+- Desarrolladores que quieren incorporar visión por computador a productos reales.
+- Investigadores que necesitan fundamentos sólidos antes de usar modelos preentrenados.
+
+**Prerrequisitos:** Python básico (variables, funciones, listas, instalación de paquetes) y matemáticas elementales (álgebra lineal y cálculo a nivel intuitivo). No se requiere experiencia previa en visión por computador.
+
+## Estructura de cada sesión
+
+Cada sesión sigue un patrón pedagógico consistente:
+
+1. **Contexto y pregunta guía** — por qué importa el tema.
+2. **Fundamentos conceptuales** — analogías, diagramas y formulación técnica.
+3. **Código comentado** — ejemplos ejecutables de mínimo a avanzado.
+4. **Errores comunes** — qué evitar y por qué.
+5. **Conexiones** — cómo se relaciona con otras sesiones.
+6. **Preguntas de comprensión** — autoevaluación antes de continuar.
+7. **Desafío anti-IA** — un caso real para razonar sin copiar.
+8. **Ejercicios** — práctica adicional para consolidar.
+
+## Laboratorios y Evaluación
+
+| Recurso | Propósito |
+|---------|-----------|
+| [Laboratorios Prácticos](lab-practicos/README.qmd) | 9 laboratorios guiados con código ejecutable en Colab |
+| [Quizzes por Módulo](quizzes/README.qmd) | 5 quizzes de consolidación + quiz final |
+| [Proyecto Final](evaluacion/proyecto_final.qmd) | Sistema de análisis visual de video con YOLO y tracking |
+
+## Cómo estudiar este curso
+
+::: {.callout-important}
+## Recomendaciones de estudio
+
+- **Ejecuta el código.** Leer no es aprender. Abre cada ejemplo en Colab o Jupyter y modifícalo.
+- **Responde antes de revelar.** Intenta cada pregunta de comprensión antes de ver la respuesta.
+- **Haz el reto anti-IA con tus palabras.** Si no puedes explicarlo, aún no lo entiendes.
+- **Conecta siempre con datos reales.** Tus propias fotos y videos son el mejor conjunto de pruebas.
+:::
+
+## Créditos y Licencia
+
+Este curso fue creado por **Diego Saavedra García** con la metodología **Statick: 90% práctico, 100% aplicable**. Consulta los [licencia y términos de uso](licencia.qmd) y [acerca del autor](about.qmd).

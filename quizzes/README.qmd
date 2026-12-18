@@ -1,0 +1,35 @@
+# Evaluación y Quizzes {.unnumbered}
+
+La evaluación del curso es **formativa y sumativa**, y está alineada con los objetivos de aprendizaje de cada sesión. Encontrarás autoevaluaciones sin ponderación al final de cada sesión, quizzes por módulo y un proyecto final integrador.
+
+## Ponderación del curso
+
+| Instrumento | Qué mide | Cuándo | Ponderación |
+|-------------|----------|--------|-------------|
+| [Quiz Módulo 1](quiz_modulo1.qmd) | Fundamentos de CV, características y matching | Fin del módulo 1 | 10% |
+| [Quiz Módulo 2](quiz_modulo2.qmd) | DNN, CNN, transfer learning | Fin del módulo 2 | 10% |
+| [Quiz Módulo 3](quiz_modulo3.qmd) | Object detection y YOLO | Fin del módulo 3 | 10% |
+| [Quiz Módulo 4](quiz_modulo4.qmd) | Segmentación y tracking | Fin del módulo 4 | 10% |
+| [Quiz Módulo 5](quiz_modulo5.qmd) | Vision Transformers e IA multimodal | Fin del módulo 5 | 10% |
+| [Quiz final](quiz_final.qmd) | Integración de todos los módulos | Fin del curso | 20% |
+| [Proyecto final](../evaluacion/proyecto_final.qmd) | Solución completa de CV (diseño, entrenamiento, evaluación y defensa) | Semana final | 30% |
+| Autoevaluación por sesión | Metacognición del estudiante | Cada sesión | No ponderada |
+
+**Total de quizzes de módulo: 50% · Quiz final: 20% · Proyecto final: 30%.**
+
+## Cómo usar los quizzes
+
+1. Responde primero **sin mirar apuntes** y sin ayuda de IA generativa: el quiz es una herramienta de diagnóstico, no una tarea de copia.
+2. Revisa las respuestas explicadas al final de cada página.
+3. Si fallas una pregunta, vuelve a la sesión correspondiente e identifica el concepto exacto que debes reforzar.
+4. Comenta tus dudas en clase o con tus compañeros antes del siguiente quiz.
+
+::: {.callout-tip}
+## Los quizzes como guía de estudio
+
+Las preguntas están etiquetadas con la sesión de origen. Si aciertas todo el quiz de un módulo, estás listo para avanzar; si fallas un bloque de preguntas, ese es tu plan de repaso priorizado.
+:::
+
+## Recomendación de integridad académica
+
+Los quizzes son individuales. Puedes consultar documentación oficial para conceptos, pero las respuestas deben reflejar tu comprensión. El proyecto final permite herramientas profesionales (incluida IA generativa) siempre que **declares su uso** y puedas explicar y defender cada decisión técnica.

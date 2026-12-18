@@ -1,0 +1,387 @@
+---
+title: "Lab 8 — Object Tracking y Video Analytics"
+description: "Laboratorio de seguimiento de objetos: simulador de escena con detecciones ruidosas, asociación húngara por IoU, rastreador de centroides con predicción de velocidad, conteo por cruce de línea, métricas MOTA/ID switches y ByteTrack con YOLO."
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+**Sesión relacionada**: [Sesión 10 — Object Tracking y Video Analytics](../modulos/modulo4/sesion10.qmd)  
+**Sesiones de apoyo**: [Sesión 7](../modulos/modulo3/sesion7.qmd), [Sesión 8](../modulos/modulo3/sesion8.qmd)
+
+**Herramientas**: Python, NumPy, SciPy, OpenCV, Matplotlib, Ultralytics (opcional para el Paso 6)  
+**Tiempo estimado**: 4 horas  
+**Entorno**: Google Colab o local. El Paso 6 usa un video de ejemplo en línea; en el resto no hace falta internet.
+
+## Objetivos del laboratorio
+
+Al finalizar este laboratorio, serás capaz de:
+
+1. Simular detecciones de objetos en movimiento con oclusión y ruido para probar un rastreador de forma controlada.
+2. Implementar la asociación entre detecciones y trayectorias mediante IoU y el algoritmo húngaro (`linear_sum_assignment`).
+3. Construir un `CentroidTracker` con predicción de velocidad, `max_age` y confirmación por hits.
+4. Contar objetos que cruzan una línea y dibujar trayectorias persistentes sobre el video.
+5. Calcular e interpretar MOTA, FN, FP e ID switches, y comparar con ByteTrack en un video real.
+
+## Prerrequisitos
+
+- Sesiones 7, 8 y 10 leídas.
+- Paquetes instalados:
+
+```bash
+pip install numpy scipy opencv-python matplotlib ultralytics
+```
+
+```python
+import numpy as np, cv2, matplotlib.pyplot as plt
+from scipy.optimize import linear_sum_assignment
+print("numpy:", np.__version__, "| scipy ok | cv2:", cv2.__version__)
+```
+
+## Paso 1 — Simulador de escena con oclusión y ruido
+
+Antes de tocar video real, probamos el rastreador sobre detecciones **simuladas** con verdad de base conocida. Cuatro objetos rebotan en un lienzo de 640×360; el "detector" pierde cajas al azar (oclusión), añade ruido y a veces inventa un falso positivo.
+
+```python
+rng = np.random.default_rng(0)
+W, H = 640, 360
+N_FRAMES, N_OBJ = 120, 4
+
+class Obj:
+    def __init__(self, tid, x, y, vx, vy, w=34, h=60):
+        self.tid, self.x, self.y, self.vx, self.vy, self.w, self.h = tid, x, y, vx, vy, w, h
+    def step(self):
+        self.x += self.vx; self.y += self.vy
+        if self.x < 0 or self.x + self.w > W: self.vx *= -1; self.x = np.clip(self.x, 0, W - self.w)
+        if self.y < 0 or self.y + self.h > H: self.vy *= -1; self.y = np.clip(self.y, 0, H - self.h)
+    def box(self):
+        return np.array([self.x, self.y, self.x + self.w, self.y + self.h], dtype=float)
+
+objs = [Obj(i, 40 + 130*i, 50 + 30*(i % 2), 3.2 + 0.5*i, 1.6 - 0.7*i) for i in range(N_OBJ)]
+
+def simulate(n_frames, rng, p_miss=0.12, noise=3.0, p_fp=0.04):
+    gt_frames, det_frames = [], []
+    for t in range(n_frames):
+        for o in objs: o.step()
+        gt_frames.append(np.array([np.append(o.box(), o.tid) for o in objs]))
+        dets = []
+        for o in objs:
+            if rng.random() < p_miss: continue           # oclusión / fallo del detector
+            b = o.box() + rng.normal(0, noise, 4)
+            dets.append(np.append(b, 0.9 - 0.3 * rng.random()))
+        if rng.random() < p_fp:                          # falso positivo aislado
+            x, y = rng.uniform(0, W - 40), rng.uniform(0, H - 80)
+            dets.append(np.array([x, y, x + 34, y + 60, 0.35]))
+        det_frames.append(np.array(dets) if dets else np.empty((0, 5)))
+    return gt_frames, det_frames
+
+gt_frames, det_frames = simulate(N_FRAMES, rng)
+print("frames:", len(gt_frames), "| gt[0]:\n", gt_frames[0].round(1))
+print("dets frame 0:", det_frames[0].round(2).tolist())
+```
+
+**Verificación**: `gt_frames[t]` tiene forma `(4, 5)` (x1, y1, x2, y2, id) y `det_frames[t]` tiene un número variable de filas con 5 columnas (x1, y1, x2, y2, confianza). Algunos frames tienen 3 detecciones en lugar de 4.
+
+**Pregunta guiada**: ¿por qué simulamos primero con verdad de base conocida en lugar de probar directo sobre un video real? ¿Qué error del rastreador puedes medir aquí que en video real no podrías separar de un fallo del detector?
+
+## Paso 2 — Asociación húngara por IoU
+
+El rastreador recibe las cajas de los *tracks* vigentes y las detecciones del fotograma. Construimos la matriz de IoU `(n_tracks, n_dets)`, resolvemos la asignación óptima con `linear_sum_assignment` sobre el costo `-IoU` y **descartamos** los pares por debajo de `iou_thresh`: el solver optimiza la suma global y puede emparejar cajas sin solapamiento si no filtramos después.
+
+```python
+def iou_matrix(a, b):
+    """IoU entre cada caja de a (N,4) y cada caja de b (M,4). Devuelve (N, M)."""
+    a, b = np.asarray(a, float).reshape(-1, 4), np.asarray(b, float).reshape(-1, 4)
+    if len(a) == 0 or len(b) == 0:
+        return np.zeros((len(a), len(b)))
+    ix1 = np.maximum(a[:, None, 0], b[None, :, 0])
+    iy1 = np.maximum(a[:, None, 1], b[None, :, 1])
+    ix2 = np.minimum(a[:, None, 2], b[None, :, 2])
+    iy2 = np.minimum(a[:, None, 3], b[None, :, 3])
+    inter = np.clip(ix2 - ix1, 0, None) * np.clip(iy2 - iy1, 0, None)
+    area_a = (a[:, 2] - a[:, 0]) * (a[:, 3] - a[:, 1])
+    area_b = (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])
+    union = area_a[:, None] + area_b[None, :] - inter
+    return inter / np.maximum(union, 1e-9)
+
+def associate(track_boxes, det_boxes, iou_thresh=0.3):
+    ious = iou_matrix(track_boxes, det_boxes)
+    if ious.size == 0:
+        return [], list(range(len(track_boxes))), list(range(len(det_boxes)))
+    rows, cols = linear_sum_assignment(-ious)
+    pairs = [(int(i), int(j), float(ious[i, j])) for i, j in zip(rows, cols)
+             if ious[i, j] >= iou_thresh]
+    mt = {i for i, _, _ in pairs}; md = {j for _, j, _ in pairs}
+    unmatched_t = [i for i in range(len(track_boxes)) if i not in mt]
+    unmatched_d = [j for j in range(len(det_boxes)) if j not in md]
+    return pairs, unmatched_t, unmatched_d
+
+a = np.array([[0, 0, 10, 10], [50, 50, 70, 70]])
+b = np.array([[1, 1, 11, 11], [100, 100, 120, 120]])
+print(associate(a, b, 0.3))
+print("IoU manual:", iou_matrix(a, b).round(2))
+```
+
+**Verificación**: debe imprimir `pairs = [(0, 0, 0.68)]`, `unmatched_t = [1]` y `unmatched_d = [1]`; la matriz de IoU muestra `0.68` en la diagonal superior y `0` en el resto.
+
+**Pregunta guiada**: ¿por qué no basta con emparejar cada track con la detección de mayor IoU de forma codiciosa? Construye un caso de ejemplo (dos tracks y dos detecciones) donde la elección codiciosa deje un track sin pareja válida y el algoritmo húngaro no.
+
+## Paso 3 — `Track` y `CentroidTracker` con predicción de velocidad
+
+Cada track guarda su caja, su velocidad estimada `vel` y un contador `gap` (fotogramas desde la última medición). `predict()` desplaza la caja según `vel` **antes** de asociar; `update()` corrige con la medición y suaviza la velocidad: `0.7 * vel + 0.3 * delta`. Un track solo se reporta si está confirmado (`hits >= min_hits`) y fue observado en este fotograma (`misses == 0`).
+
+```python
+class Track:
+    def __init__(self, tid, box, min_hits=3):
+        self.tid, self.min_hits = tid, min_hits
+        self.box = np.asarray(box, float)
+        self.last = self.box.copy()
+        self.vel, self.gap = np.zeros(4), 0
+        self.hits, self.misses = 1, 0
+
+    def predict(self):
+        self.box = self.box + self.vel
+        self.gap += 1
+        return self.box
+
+    def update(self, box):
+        box = np.asarray(box, float)
+        delta = (box - self.last) / max(self.gap, 1)
+        self.vel = 0.7 * self.vel + 0.3 * delta
+        self.box, self.last, self.gap = box.copy(), box.copy(), 0
+        self.hits += 1
+        self.misses = 0
+
+    @property
+    def confirmed(self):
+        return self.hits >= self.min_hits
+
+class CentroidTracker:
+    def __init__(self, iou_thresh=0.3, max_age=15, min_hits=3):
+        self.iou_thresh, self.max_age, self.min_hits = iou_thresh, max_age, min_hits
+        self.tracks, self.next_id = [], 0
+
+    def step(self, dets):
+        dets = np.asarray(dets, float).reshape(-1, 5)
+        for t in self.tracks:
+            t.predict()
+        pairs, unmatched_t, unmatched_d = associate(
+            [t.box for t in self.tracks], dets[:, :4], self.iou_thresh)
+        for i, j, _ in pairs:
+            self.tracks[i].update(dets[j, :4])
+        for i in unmatched_t:
+            self.tracks[i].misses += 1
+        for j in unmatched_d:
+            self.tracks.append(Track(self.next_id, dets[j, :4], self.min_hits))
+            self.next_id += 1
+        self.tracks = [t for t in self.tracks if t.misses <= self.max_age]
+        return [(t.tid, t.box.copy()) for t in self.tracks
+                if t.confirmed and t.misses == 0]
+
+tracker = CentroidTracker(iou_thresh=0.3, max_age=15, min_hits=3)
+history = [tracker.step(d) for d in det_frames]
+ids = sorted({tid for frame in history for tid, _ in frame})
+print("IDs reportados:", ids, "| total:", len(ids))
+print("Tracks creados (incluye no confirmados):", tracker.next_id)
+```
+
+**Verificación**: en la corrida por defecto se reportan **5** IDs (`[0, 1, 2, 3, 4]`) y se crean **8** tracks: los 4 objetos reales más tracks nacidos de falsos positivos que nunca confirman (`min_hits=3`). Los dos primeros fotogramas no reportan nada (confirmación). El objeto 2 rebota en el borde derecho hacia el fotograma 73; `tid 2` venía prediciendo hacia la derecha y, al girar la detección, su IoU (0.53) queda por debajo de la de un track fantasma `tid 4` (0.74) que seguía vivo gracias a `max_age=15`, así que el húngaro le asigna la detección al fantasma: un ID switch real. Con `max_age=0` los tracks se eliminan al primer fallo y los IDs se recrean tras cada oclusión (ver Paso 4).
+
+**Pregunta guiada**: ¿por qué `step` no reporta los tracks con `misses > 0` aunque los siga manteniendo vivos? ¿Qué pasaría con el conteo de objetos si un track perdido siguiera reportándose en cada fotograma?
+
+## Paso 4 — Evaluación con verdad de base: MOTA, FN, FP e ID switches
+
+Ahora comparamos los *tracks* reportados contra `gt_frames`. Emparejamos verdad y tracks con IoU ≥ 0.5 en cada fotograma (asociación húngara) y contamos: **FN** = objetos reales sin track reportado; **FP** = tracks reportados que no corresponden a ningún objeto; **IDSW** = un mismo `gt_id` pasa a estar asociado a un `tid` distinto del anterior. Luego aplicamos la fórmula de MOTA:
+
+$$\text{MOTA} = 1 - \frac{FN + FP + IDSW}{GT}$$
+
+```python
+def evaluate(history, gt_frames, iou_thresh=0.5):
+    fn = fp = idsw = gt_total = 0
+    last_match = {}                          # gt_id -> último tid asociado
+    for frame_tracks, gt in zip(history, gt_frames):
+        gt_boxes, gt_ids = gt[:, :4], gt[:, 4].astype(int)
+        tr_ids = [tid for tid, _ in frame_tracks]
+        tr_boxes = [b for _, b in frame_tracks]
+        pairs, _, _ = associate(gt_boxes, tr_boxes, iou_thresh)
+        for i, j, _ in pairs:
+            gid, tid = int(gt_ids[i]), tr_ids[j]
+            if gid in last_match and last_match[gid] != tid:
+                idsw += 1
+            last_match[gid] = tid
+        gt_total += len(gt)
+        fn += len(gt) - len(pairs)
+        fp += len(tr_ids) - len(pairs)
+    mota = 1 - (fn + fp + idsw) / gt_total
+    return {"MOTA": round(mota, 3), "FN": fn, "FP": fp, "IDSW": idsw, "GT": gt_total}
+
+def run(cfg):
+    tr = CentroidTracker(**cfg)
+    hist = [tr.step(d) for d in det_frames]
+    return evaluate(hist, gt_frames), tr.next_id
+
+configs = {
+    "max_age=0, min_hits=1":       dict(iou_thresh=0.3, max_age=0,  min_hits=1),
+    "max_age=15, min_hits=1":      dict(iou_thresh=0.3, max_age=15, min_hits=1),
+    "max_age=15, min_hits=3":      dict(iou_thresh=0.3, max_age=15, min_hits=3),
+    "max_age=4, min_hits=3":       dict(iou_thresh=0.3, max_age=4,  min_hits=3),
+    "iou=0.7, max_age=15, hits=3": dict(iou_thresh=0.7, max_age=15, min_hits=3),
+}
+for name, cfg in configs.items():
+    res, n_created = run(cfg)
+    print(f"{name:30s} {str(res):58s} ids_creados={n_created}")
+```
+
+**Verificación**: tus filas deben coincidir con estas: `max_age=0, min_hits=1` → MOTA 0.738, FN 68, FP 4, IDSW 54, 61 IDs creados; `max_age=15, min_hits=1` → MOTA 0.844, FN 68, FP 4, IDSW 3, 8 creados; `max_age=15, min_hits=3` → MOTA 0.833, FN 77, FP 0, IDSW 3, 8 creados; `max_age=4, min_hits=3` → MOTA 0.831, FN 78, FP 0, IDSW 3, 9 creados; `iou_thresh=0.7` → MOTA 0.135, FN 386, FP 0, IDSW 29, 221 creados. `GT` es 480 en todas. Observa los tres trade-offs: mantener tracks vivos baja IDSW de 54 a 3; `min_hits=3` elimina los FP (4 → 0) a costa de 9 FN extra (8 de los dos primeros fotogramas y 1 en el relevo del objeto 2); y un umbral de IoU demasiado estricto rompe la asociación. La mejor MOTA no la da la configuración más estricta sino `max_age=15, min_hits=1`.
+
+**Pregunta guiada**: ¿por qué `min_hits=3` elimina falsos positivos aislados pero aumenta FN, y por qué `max_age` grande ayuda con oclusiones aunque retrasa la eliminación de tracks fantasma? ¿Qué configuración elegirías para conteo en tiempo real y cuál para análisis forense de video?
+
+## Paso 5 — Conteo de cruces de línea y trayectorias
+
+El conteo por línea es el caso más simple de *video analytics*. Usamos una línea vertical en el centro (`x = 320`); un objeto "cruza" cuando el centro de su caja cambia de lado de la recta, lo que detectamos por el signo del producto cruzado `side_of_line`. Contamos **una vez por identidad** y registramos el fotograma y la dirección.
+
+```python
+def side_of_line(p, line):
+    """Producto cruzado: el signo indica de qué lado de la recta cae el punto."""
+    x1, y1, x2, y2 = line
+    return (x2 - x1) * (p[1] - y1) - (y2 - y1) * (p[0] - x1)
+
+LINE = (W // 2, 0, W // 2, H)
+tr = CentroidTracker(iou_thresh=0.3, max_age=15, min_hits=3)
+last_side, counted, crossings, trails = {}, set(), [], {}
+
+for t, dets in enumerate(det_frames):
+    active = tr.step(dets)
+    for tid, box in active:
+        c = (float((box[0] + box[2]) / 2), float((box[1] + box[3]) / 2))
+        trails.setdefault(tid, []).append(c)
+        s = side_of_line(c, LINE)
+        if tid in last_side and tid not in counted and np.sign(s) != np.sign(last_side[tid]):
+            direction = "left" if last_side[tid] < 0 <= s else "right"
+            counted.add(tid)
+            crossings.append((tid, t, direction))
+        last_side[tid] = s
+
+print("Cruces (tid, fotograma, dirección):", crossings)
+print("Objetos únicos contados:", len(counted), "de", len(gt_frames[0]))
+```
+
+**Verificación**: en la corrida por defecto aparecen **3** cruces: `(1, 38, 'right')`, `(0, 80, 'right')` y `(3, 103, 'left')`, y el conteo reporta **3 de 4** objetos. El objeto 2 ya está a la derecha de la línea (`x = 320`) en el primer fotograma (centro en 321.2) y su track no se reporta hasta `t = 3`, así que su cruce ocurrió antes de que existiera un track confirmado y nunca se observó un cambio de signo; su relevo `tid 2 → tid 4` tampoco ayuda. Ese sesgo de confirmación es real y hay que declararlo al reportar el conteo.
+
+**Pregunta guiada**: ¿cómo cambiarías el conteo si quieres registrar *cada evento de paso* (un objeto que va y vuelve) en lugar de *objetos únicos*? ¿Qué banda de histéresis usarías para evitar dobles conteos por ruido en la posición del centro?
+
+## Paso 6 — ByteTrack con Ultralytics YOLO (en Colab)
+
+Nuestro `CentroidTracker` ignora la confianza del detector. **ByteTrack** (Zhang et al., 2022) la usa: primero asocia las cajas de *alta* confianza con los tracks existentes y, en una segunda ronda, intenta re-asociar las cajas de *baja* confianza (0.1–0.5) con tracks que quedaron sin pareja. Muchas de esas cajas son objetos parcialmente ocluidos, así que recuperar identidades sale casi gratis.
+
+En Colab (requiere internet; instala `lapx`/`lap` como dependencia del asociador):
+
+```python
+# !pip -q install "ultralytics>=8.3" lapx
+from ultralytics import YOLO
+import cv2, numpy as np
+
+URL = "https://ultralytics.com/assets/decelera_landscape_min.mkv"
+model = YOLO("yolo11n.pt")
+
+cap = cv2.VideoCapture(URL)
+fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+trails, unique_ids = {}, set()
+n = 0
+
+# persist=True conserva el estado entre llamadas; stream=True evita cargar todo el video
+for r in model.track(source=URL, tracker="bytetrack.yaml", persist=True,
+                     stream=True, classes=[0], conf=0.25, iou=0.5,
+                     verbose=False):
+    frame = r.plot()  # dibuja cajas, ids y clases
+    if r.boxes.id is None:
+        out = frame
+    else:
+        ids = r.boxes.id.int().cpu().tolist()
+        xyxy = r.boxes.xyxy.cpu().numpy()
+        for tid, (x1, y1, x2, y2) in zip(ids, xyxy):
+            unique_ids.add(tid)
+            c = (int((x1 + x2) / 2), int((y1 + y2) / 2))
+            trails.setdefault(tid, []).append(c)
+            # dibuja el rastro reciente (hace falta al menos 2 puntos)
+            pts = np.array(trails[tid][-30:], dtype=np.int32)
+            if len(pts) >= 2:
+                out = cv2.polylines(out, [pts], False, (255, 102, 0), 2)
+    n += 1
+    if n <= 3:
+        cv2.imwrite(f"track_{n:02d}.jpg", out)
+    if n >= 150:
+        break
+
+print("fotogramas:", n, "| IDs únicos:", len(unique_ids), sorted(unique_ids))
+print("duración aprox. (s):", round(n / fps, 1))
+```
+
+> **Nota**: `model.track` con `stream=True` no puede abrirse dos veces a la vez ni pausarse indefinidamente; procesa unos 25–30 FPS en GPU y bastante menos en CPU. Si la URL falla, descarga el `.mkv` y pasa la ruta local. `lapx` es el backend de asignación que Ultralytics usa para el algoritmo húngaro.
+
+```python
+# Mismo experimento, tracker BoT-SORT (añade apariencia + compensación de cámara)
+ids_botsort = set()
+for r in model.track(source=URL, tracker="botsort.yaml", persist=True, stream=True,
+                     classes=[0], verbose=False):
+    if r.boxes.id is not None:
+        ids_botsort.update(r.boxes.id.int().cpu().tolist())
+print("ByteTrack IDs:", len(unique_ids), "| BoT-SORT IDs:", len(ids_botsort))
+```
+
+**Verificación**: en `output` debes ver unos 150 fotogramas, entre 5 y 15 IDs únicos según el video, y las 3 primeras imágenes `track_01..03.jpg` con cajas, `id` y estelas. Compara `len(unique_ids)` con `len(ids_botsort)`: si BoT-SORT usa menos IDs, redujo fragmentaciones por movimiento de cámara o cambios de aspecto.
+
+**Pregunta guiada**: mira dos fotogramas donde un mismo ID desaparezca y aparezca otro. ¿Fue por una oclusión total, por salir del encuadre, o por un cambio de tamaño/ángulo? ¿Qué valor de `max_age` (archivo `bytetrack.yaml`) o qué señal de apariencia lo habría evitado?
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+**Sin seguir un tutorial.** Construye tu propio **rastreador multiobjeto por IoU + húngaro con dos etapas de confianza** y evalúalo sobre el video sintético de este laboratorio. Reglas: no uses `model.track`, `supervision`, `Norfair`, `sort`, `deep_sort` ni `ByteTrack` de terceros; `scipy.optimize.linear_sum_assignment` sí está permitido (es el algoritmo húngaro, no un tracker).
+
+1. Genera detecciones con puntaje de confianza simulado: a cada caja de `det_frames` asígnale `conf = 0.85`; además, en un ~20 % de fotogramas añade una caja de ruido con `conf ∈ [0.1, 0.4]`. Guarda `(boxes, conf)` por fotograma.
+2. Extiende `CentroidTracker` a `ByteLikeTracker`: etapa 1 asocia cajas con `conf ≥ high_thresh` (0.5) a tracks confirmados + tentativos; etapa 2 asocia cajas con `0.1 ≤ conf < high_thresh` solo a tracks *no* emparejados en la etapa 1; las cajas de ruido también pueden crear tracks tentativos que deben morir a los `max_age` fallos.
+3. Incorpora **Kalman simple** por coordenada (o al menos velocidad constante como predictor) y asegúrate de que el rastro se actualice con la caja emparejada, no con la predicción.
+4. Barre **al menos 3 configuraciones** de `(iou_thresh, max_age, high_thresh)` y reporta en una tabla: `MOTA, FN, FP, IDSW, IDs creados` frente al `gt` (los mismos 4 objetos, 120 fotogramas).
+5. Escribe un **informe breve** (máx. 1 página): ¿dónde y por qué se pierde la identidad en el video?, ¿qué aporta la segunda etapa de baja confianza?, ¿qué trade-off aparece entre FP, FN e IDSW?
+
+</div>
+
+**Verificación**: el entregable incluye el código del tracker nuevo, la tabla de ≥3 configuraciones con las 5 métricas y el informe. Se comprueba que la etapa 2 realmente re-asocia cajas de baja confianza (por ejemplo, imprimiendo cuántas recuperaciones hubo por fotograma) y que `MOTA` se calcula con la fórmula `1 − (FN + FP + IDSW) / GT`.
+
+**Pregunta guiada**: ¿en qué se diferencia tu «ByteLikeTracker» del ByteTrack original y qué te falta para igualarlo? (pista: movimiento afinado, supresión de cajas duplicadas, gestión de tracks no confirmados durante la segunda etapa).
+
+## Entregables y rúbrica
+
+Entrega `lab8_tracking_<tunombre>.ipynb` con:
+
+1. Generador sintético (`make_clip`) y visualización de 3 fotogramas con las cajas `gt`.
+2. `iou_matrix` y `associate` verificados contra la matriz calculada a mano.
+3. `CentroidTracker` completo (IoU + húngaro) con salida `[(tid, box)]` y prueba con `max_age=15, min_hits=3`.
+4. `side_of_line` y conteo de cruces por identidad, con la explicación del sesgo de confirmación del objeto 2.
+5. Tabla de 5 configuraciones con MOTA/FN/FP/IDSW/GT e interpretación de los trade-offs.
+6. Corrida de ByteTrack con Ultralytics (Paso 6) y comparativa de IDs únicos con BoT-SORT.
+7. `ByteLikeTracker` del desafío Anti-IA, tabla de ≥3 configuraciones e informe de 1 página.
+
+| Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
+|---|---|---|---|---|
+| Asociación y tracker | 30% | IoU + húngaro correctos; confirmación y `max_age` bien implementados | Asocia pero falla en algún caso límite | No asocia por IoU o no tracker estable |
+| Métricas MOT | 25% | MOTA/FN/FP/IDSW/GT correctos y tabla completa | Alguna métrica mal definida | Sin cuantificar o sin GT |
+| Conteo y trayectorias | 25% | Cruce por identidad, dirección y sesgo declarados | Cuenta sin declarar limitaciones | Conteo erróneo o sin explicación |
+| Anti-IA y ByteTrack | 20% | Tracker propio con 2 etapas, ≥3 configs, informe y ByteTrack | Falta una etapa o el barrido | No implementa el desafío |
+
+::: {.callout-important}
+## Honestidad técnica
+Si tu `CentroidTracker` falla en el relevo `tid 2 → tid 4`, **no lo escondas**: describe el ID switch, su causa (rebote cerca del borde + track fantasma) y cómo ByteTrack o una señal de apariencia lo resolverían. Un informe que reconoce un error de seguimiento vale más que una métrica inflada.
+:::
+
+## Recursos adicionales
+
+- [SORT original (Bewley et al., 2016)](https://arxiv.org/abs/1602.00763)
+- [DeepSORT (Wojke et al., 2017)](https://arxiv.org/abs/1703.07402)
+- [ByteTrack: Multi-Object Tracking by Associating Every Detection Box (ECCV 2022)](https://arxiv.org/abs/2110.06864)
+- [Ultralytics Docs — Tracking](https://docs.ultralytics.com/modes/track/)
+- [HOTA: A Higher Order Metric for Evaluating Multi-Object Tracking](https://arxiv.org/abs/2009.07736)
+- [OpenCV: `VideoCapture`](https://docs.opencv.org/4.x/d8/dfe/classcv_1_1VideoCapture.html) · [`VideoWriter`](https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoWriter.html)
+- [Scipy: `linear_sum_assignment`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html)

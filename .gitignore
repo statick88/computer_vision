@@ -1,0 +1,55 @@
+# Quarto / Book Output
+# docs/ is NOT ignored - needed for GitHub Pages deployment
+# !docs/
+_book/
+_bookdown_files/
+*.html
+*.pdf
+*.epub
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Node / JS tooling
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+venv/
+.venv/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Datasets / model weights (never commit heavy artifacts)
+datasets/
+runs/
+weights/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+
+/.quarto/
+**/*.quarto_ipynb

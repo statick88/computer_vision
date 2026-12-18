@@ -1,0 +1,202 @@
+---
+title: "Quiz Módulo 3: Object Detection y YOLO"
+subtitle: "Sesiones 5-6 — Two-stage vs One-stage, YOLOv8, Métricas COCO, Deployment"
+author: "Computer Vision - De Píxeles a IA Multimodal"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+---
+
+# Quiz Módulo 3: Object Detection y YOLO
+
+**Instrucciones**: Selecciona la respuesta correcta. Cada pregunta tiene una única respuesta válida. Tiempo estimado: 20 minutos.
+
+---
+
+## Pregunta 1 — Two-stage vs One-stage (Bloom: Entender)
+
+Diferencia fundamental entre **Faster R-CNN** (two-stage) y **YOLO** (one-stage):
+
+A) Faster R-CNN usa Region Proposal Network (RPN); YOLO predice bounding boxes y clases **directamente** en un solo forward pass  
+B) YOLO es más preciso pero más lento que Faster R-CNN  
+C) Faster R-CNN no usa anchors; YOLO sí  
+D) YOLO requiere dos forward passes: uno para proposals, otro para clasificación  
+
+---
+
+## Pregunta 2 — Anchors en YOLOv8 (Bloom: Analizar)
+
+YOLOv8 **elimina** anchors predefinidos (anchor-free) y predice directamente:
+- Centro del objeto (x, y)
+- Ancho y alto (w, h) en escala logarítmica
+
+¿Qué ventaja principal tiene esto vs YOLOv5 (anchor-based)?
+
+A) Menos hiperparámetros (no clustering de anchors), mejor generalización a nuevas formas/aspect ratios  
+B) Entrenamiento 2x más rápido  
+C) Elimina necesidad de Non-Maximum Suppression (NMS)  
+D) Funciona sin backbone  
+
+---
+
+## Pregunta 3 — Loss Function YOLO (Bloom: Entender)
+
+La loss de YOLOv8 combina tres términos: `loss = λ_box * L_box + λ_cls * L_cls + λ_dfl * L_dfl`.
+
+- `L_box`: **CIoU Loss** (Complete IoU) — mejora sobre IoU estándar al penalizar:
+  - Distancia entre centros
+  - **Ratio de aspecto** y **tamaño** de las cajas
+- `L_cls`: **Binary Cross Entropy** (multi-label por clase)
+- `L_dfl`: **Distribution Focal Loss** — modela incertidumbre en regresión de caja
+
+¿Por qué **CIoU** converge más rápido que IoU estándar?
+
+A) IoU estándar tiene gradiente 0 cuando cajas no se superponen; CIoU añade término de distancia entre centros  
+B) CIoU usa menos parámetros  
+C) CIoU ignora ratio de aspecto  
+D) CIoU solo funciona con anchors  
+
+---
+
+## Pregunta 4 — Non-Maximum Suppression (NMS) (Bloom: Aplicar)
+
+Tienes 3 detecciones para la misma clase con IoU entre ellas > 0.5:
+- Box A: conf=0.9
+- Box B: conf=0.7
+- Box C: conf=0.4
+
+Con `conf_thresh=0.3` e `iou_thresh=0.5` (NMS estándar), ¿cuántas cajas quedan?
+
+A) 1 (solo A)  
+B) 2 (A y B)  
+C) 3 (todas)  
+D) 0  
+
+---
+
+## Pregunta 5 — Métricas COCO (Bloom: Analizar)
+
+**mAP@[0.5:0.95]** (COCO primary metric) promedia AP a IoU thresholds: 0.50, 0.55, ..., 0.95.
+
+Si un modelo tiene **mAP@0.5 = 0.85** pero **mAP@[0.5:0.95] = 0.45**, ¿qué indica?
+
+A) El modelo detecta objetos pero **localización imprecisa** (cajas sueltas)  
+B) El modelo falla en clases pequeñas  
+C) El modelo tiene muchos falsos positivos  
+D) El dataset está desbalanceado  
+
+---
+
+## Pregunta 6 — YOLOv8 Head: Decoupled Head (Bloom: Entender)
+
+YOLOv8 usa **decoupled head**: ramas separadas para clasificación y regresión (vs coupled head en YOLOv5).
+
+Ventaja principal:
+
+A) Cada rama se especializa → **mejor convergencia y precisión**, especialmente en objetos pequeños  
+B) Reduce parámetros totales  
+C) Elimina necesidad de feature pyramid (FPN/PAN)  
+D) Permite entrenamiento sin labels de bounding box  
+
+---
+
+## Pregunta 7 — Data Augmentation para Detection (Bloom: Evaluar)
+
+¿Cuál augmentation **requiere** transformar **también** las bounding boxes (coordenadas)?
+
+A) `ColorJitter`  
+B) `RandomHorizontalFlip`  
+C) `GaussianBlur`  
+D) `Normalize` (ImageNet stats)  
+
+---
+
+## Pregunta 8 — Exportación a ONNX / TensorRT (Bloom: Aplicar)
+
+Exportas YOLOv8 a ONNX para deployment en **TensorRT** (GPU NVIDIA). ¿Qué paso es **crítico** para inferencia óptima?
+
+A) `model.export(format='onnx', dynamic=True, simplify=True, opset=12)`  
+B) Entrenar con `batch_size=1`  
+C) Usar `torch.jit.trace` en lugar de export ONNX  
+D) Convertir a FP32 obligatoriamente (no FP16/INT8)  
+
+---
+
+## Pregunta 9 — Detección de Objetos Pequeños (Bloom: Analizar)
+
+Tu modelo YOLOv8 falla detectando **objetos pequeños** (< 32×32 px). ¿Qué cambio en arquitectura/entrenamiento **NO** ayuda?
+
+A) Añadir nivel P2 (stride 4) en FPN/PAN para features de alta resolución  
+B) Usar **mosaic augmentation** (combinar 4 imágenes) → objetos aparecen más grandes relativos  
+C) Aumentar `imgsz` de 640 a 1280 en entrenamiento e inferencia  
+D) Reducir número de capas del backbone (hacer red más shallow)  
+
+---
+
+## Pregunta 10 — Pipeline Completo: Entrenamiento Custom (Bloom: Crear)
+
+Entrenas YOLOv8n en dataset custom (8 clases, 3,000 imágenes). Configuración **recomendada** para convergencia rápida y buena generalización:
+
+A) `epochs=100, batch=16, imgsz=640, lr0=0.01, optimizer=SGD, cos_lr=True, mosaic=1.0, close_mosaic=10`  
+B) `epochs=300, batch=4, imgsz=320, lr0=0.001, optimizer=AdamW, cos_lr=False, mosaic=0.0`  
+C) `epochs=50, batch=32, imgsz=1280, lr0=0.1, optimizer=SGD, cos_lr=True, mosaic=1.0`  
+D) `epochs=200, batch=8, imgsz=640, lr0=0.01, optimizer=Adam, cos_lr=True, mosaic=0.5, close_mosaic=0`  
+
+---
+
+## Pregunta 11 — Label Assignment (Bloom: Entender)
+
+YOLOv8 usa **Task-Aligned Assigner** (similitud a TOOD) para asignar ground truths a predicciones durante entrenamiento. ¿Qué métrica combina?
+
+A) IoU + clasificación score → **alignment metric**  
+B) Solo IoU  
+C) Solo centroide distance  
+D) Focal Loss directo  
+
+---
+
+## Pregunta 12 — Evaluación en Dominio Específico (Bloom: Evaluar)
+
+Despliegas detector de **cascos de seguridad** en fábrica. Ground truth: 500 imágenes test. Resultados: mAP@0.5=0.92, mAP@[0.5:0.95]=0.68. El cliente reporta **muchas falsas alarmas** en producción.
+
+¿Qué métrica adicional debes analizar **prioritariamente**?
+
+A) **Precision-Recall curve** a IoU=0.5 (verificar precision@recall operativo)  
+B) mAP@0.75  
+C) Velocidad FPS  
+D) Tamaño del modelo  
+
+---
+
+## Clave de Respuestas
+
+| Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
+|----------|-----------|-----------------|-------------|
+| 1 | A | Sesión 5 | Entender |
+| 2 | A | Sesión 5 | Analizar |
+| 3 | A | Sesión 5 | Entender |
+| 4 | A | Sesión 5 | Aplicar |
+| 5 | A | Sesión 6 | Analizar |
+| 6 | A | Sesión 5 | Entender |
+| 7 | B | Sesión 6 | Evaluar |
+| 8 | A | Sesión 6 | Aplicar |
+| 9 | D | Sesión 5 | Analizar |
+| 10 | A | Sesión 6 | Crear |
+| 11 | A | Sesión 5 | Entender |
+| 12 | A | Sesión 6 | Evaluar |
+
+---
+
+## Autoevaluación
+
+- **11-12 correctas**: ✅ Dominio sólido — listo para Módulo 4
+- **9-10 correctas**: ⚠️ Repasar: NMS, métricas COCO, augmentations para detection
+- **<9 correctas**: 🔴 Revisar Lab 3 y sesiones 5-6 antes de continuar
+
+---
+
+::: {.callout-tip}
+**Para profundizar**: Revisa `lab-practicos/3_yolo_detection.qmd` ejercicios de training custom, export ONNX, y análisis de errores con FiftyOne.
+:::

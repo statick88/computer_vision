@@ -1,0 +1,373 @@
+---
+title: "Lab 7 — Segmentación Semántica con U-Net"
+description: "Laboratorio de segmentación semántica: dataset sintético con máscaras, implementación de SmallUNet con skip connections, pérdida CE+Dice, métricas IoU/mIoU y evaluación visual."
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+**Sesión relacionada**: [Sesión 9 — Segmentación Semántica e Instancias](../modulos/modulo4/sesion9.qmd)  
+**Sesiones de apoyo**: [Sesión 4](../modulos/modulo2/sesion4.qmd), [Sesión 5](../modulos/modulo2/sesion5.qmd)
+
+**Herramientas**: Python, PyTorch, NumPy, Matplotlib, OpenCV, Pillow  
+**Tiempo estimado**: 4–5 horas  
+**Entorno**: Google Colab (GPU) o local. En CPU, un dataset pequeño entrena en minutos.
+
+## Objetivos del laboratorio
+
+Al finalizar este laboratorio, serás capaz de:
+
+1. Construir un dataset de segmentación con imagen y máscara multiclase alineadas píxel a píxel.
+2. Implementar una U-Net pequeña (`SmallUNet`) con encoder, decoder y conexiones de salto.
+3. Implementar una pérdida combinada de `CrossEntropy` y `Dice` adecuada para desbalance de clases.
+4. Calcular IoU por clase, mIoU y Dice, y comparar contra la verdad de base.
+5. Evaluar visualmente las máscaras predichas e identificar tipos de error (fronteras, clase pequeña, confusión).
+
+## Prerrequisitos
+
+- Sesiones 4, 5 y 9 leídas.
+- Paquetes instalados:
+
+```bash
+pip install torch torchvision numpy matplotlib opencv-python pillow
+```
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+print("torch:", torch.__version__, "| cuda:", torch.cuda.is_available())
+device = "cuda" if torch.cuda.is_available() else "cpu"
+```
+
+## Paso 1 — Dataset sintético de segmentación
+
+Generamos imágenes de 128×128 con figuras geométricas y su máscara multiclase: 0 = fondo, 1 = círculo, 2 = cuadrado, 3 = triángulo.
+
+```python
+import numpy as np, cv2
+
+SIZE = 128
+CLASSES = ["fondo", "circulo", "cuadrado", "triangulo"]
+COLORS = np.array([[20, 20, 20], [255, 90, 90], [90, 220, 90], [90, 120, 255]], dtype=np.uint8)
+
+def make_sample(seed):
+    rng = np.random.default_rng(seed)
+    img = np.full((SIZE, SIZE, 3), 25, dtype=np.uint8)
+    # fondo con textura suave
+    noise = rng.integers(0, 25, (SIZE, SIZE, 1), dtype=np.uint8)
+    img = np.clip(img.astype(int) + noise, 0, 255).astype(np.uint8)
+    mask = np.zeros((SIZE, SIZE), dtype=np.uint8)
+
+    n_shapes = rng.integers(1, 4)
+    for _ in range(n_shapes):
+        cls = int(rng.integers(1, 4))
+        cx, cy = rng.integers(24, SIZE - 24, size=2)
+        r = int(rng.integers(10, 26))
+        color = tuple(int(c) for c in rng.integers(120, 256, size=3))
+        if cls == 1:
+            cv2.circle(img, (int(cx), int(cy)), r, color, -1)
+            cv2.circle(mask, (int(cx), int(cy)), r, cls, -1)
+        elif cls == 2:
+            x1, y1 = int(cx - r), int(cy - r)
+            cv2.rectangle(img, (x1, y1), (int(cx + r), int(cy + r)), color, -1)
+            cv2.rectangle(mask, (x1, y1), (int(cx + r), int(cy + r)), cls, -1)
+        else:
+            pts = np.array([[cx, cy - r], [cx - r, cy + r], [cx + r, cy + r]], np.int32)
+            cv2.fillPoly(img, [pts], color)
+            cv2.fillPoly(mask, [pts], cls)
+    return img, mask
+```
+
+**Verificación**: con `img, mask = make_sample(0)`, `mask.max() <= 3` y las figuras de la máscara coinciden con las de la imagen. Une las dos con el colormap `COLORS` para comprobarlo visualmente:
+
+```python
+import matplotlib.pyplot as plt
+overlay = COLORS[mask]
+plt.imshow(np.hstack([cv2.cvtColor(img, cv2.COLOR_BGR2RGB), overlay]))
+plt.axis("off"); plt.show()
+```
+
+**Pregunta guiada**: ¿qué problema tendría entrenar una red que prediga la imagen por píxel si olvidaras el fondo clase 0?
+
+## Paso 2 — Dataset y DataLoaders
+
+```python
+from torch.utils.data import Dataset, DataLoader
+
+class ShapesSegDataset(Dataset):
+    def __init__(self, n, seed=0):
+        self.seeds = list(range(seed, seed + n))
+    def __len__(self):
+        return len(self.seeds)
+    def __getitem__(self, i):
+        img, mask = make_sample(self.seeds[i])
+        x = torch.from_numpy(img).permute(2, 0, 1).float() / 255.0
+        y = torch.from_numpy(mask).long()
+        return x, y
+
+train_ds = ShapesSegDataset(240, seed=0)
+val_ds = ShapesSegDataset(60, seed=10_000)
+train_dl = DataLoader(train_ds, batch_size=16, shuffle=True)
+val_dl = DataLoader(val_ds, batch_size=16)
+
+xb, yb = next(iter(train_dl))
+print("x:", xb.shape, "y:", yb.shape, "| clases únicas:", torch.unique(yb).tolist())
+```
+
+**Verificación**: `xb` es `(16, 3, 128, 128)` en float `[0,1]`; `yb` es `(16, 128, 128)` en `long` con valores en `{0,1,2,3}`.
+
+**Pregunta guiada**: si aplicas un `RandomHorizontalFlip`, ¿qué debes hacerle a la máscara? ¿Y con un `RandomRotation`? ¿Qué transformaciones **no** puedes aplicar a la imagen sin aplicar la misma a la máscara?
+
+## Paso 3 — `SmallUNet`: encoder, bottleneck, decoder y skip connections
+
+```python
+class ConvBlock(nn.Module):
+    def __init__(self, cin, cout):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Conv2d(cin, cout, 3, padding=1), nn.BatchNorm2d(cout), nn.ReLU(inplace=True),
+            nn.Conv2d(cout, cout, 3, padding=1), nn.BatchNorm2d(cout), nn.ReLU(inplace=True),
+        )
+    def forward(self, x):
+        return self.net(x)
+
+class SmallUNet(nn.Module):
+    def __init__(self, in_ch=3, n_classes=4, base=16):
+        super().__init__()
+        self.pool = nn.MaxPool2d(2)
+        self.enc1 = ConvBlock(in_ch, base)
+        self.enc2 = ConvBlock(base, base * 2)
+        self.enc3 = ConvBlock(base * 2, base * 4)
+        self.bottleneck = ConvBlock(base * 4, base * 8)
+        self.up3 = nn.ConvTranspose2d(base * 8, base * 4, 2, stride=2)
+        self.dec3 = ConvBlock(base * 8, base * 4)
+        self.up2 = nn.ConvTranspose2d(base * 4, base * 2, 2, stride=2)
+        self.dec2 = ConvBlock(base * 4, base * 2)
+        self.up1 = nn.ConvTranspose2d(base * 2, base, 2, stride=2)
+        self.dec1 = ConvBlock(base * 2, base)
+        self.head = nn.Conv2d(base, n_classes, 1)
+
+    def forward(self, x):
+        e1 = self.enc1(x)
+        e2 = self.enc2(self.pool(e1))
+        e3 = self.enc3(self.pool(e2))
+        b = self.bottleneck(self.pool(e3))
+        d3 = self.dec3(torch.cat([self.up3(b), e3], dim=1))
+        d2 = self.dec2(torch.cat([self.up2(d3), e2], dim=1))
+        d1 = self.dec1(torch.cat([self.up1(d2), e1], dim=1))
+        return self.head(d1)
+
+model = SmallUNet().to(device)
+n_params = sum(p.numel() for p in model.parameters())
+y = model(xb.to(device))
+print("params:", f"{n_params:,}", "| salida:", tuple(y.shape))
+```
+
+**Verificación**: `params: ~483,492` (≈0.48M) y la salida conserva la resolución `(16, 4, 128, 128)`.
+
+**Pregunta guiada**: elimina mentalmente las conexiones de salto (`torch.cat`). ¿Qué información espacial se pierde por el camino y por qué es crítica para segmentar?
+
+## Paso 4 — Pérdida combinada `CrossEntropy + Dice`
+
+```python
+def multiclass_dice_loss(logits, targets, n_classes=4, eps=1e-6):
+    """Dice loss multiclase promediando el coeficiente Dice de las clases 1..K-1 (ignora fondo)."""
+    probs = F.softmax(logits, dim=1)
+    dice = 0.0
+    for c in range(1, n_classes):
+        p = probs[:, c]
+        t = (targets == c).float()
+        inter = (p * t).sum(dim=(1, 2))
+        denom = p.sum(dim=(1, 2)) + t.sum(dim=(1, 2))
+        dice = dice + ((2 * inter + eps) / (denom + eps)).mean()
+    return 1.0 - dice / (n_classes - 1)
+
+
+def seg_loss(logits, targets, dice_w=0.5):
+    ce = F.cross_entropy(logits, targets)
+    dice = multiclass_dice_loss(logits, targets)
+    return (1 - dice_w) * ce + dice_w * dice, ce.item(), dice.item()
+
+
+logits = model(xb.to(device))
+loss, ce_v, dice_v = seg_loss(logits, yb.to(device))
+print(f"loss={loss.item():.4f}  ce={ce_v:.4f}  dice_loss={dice_v:.4f}")
+```
+
+**Verificación**: `loss` es un escalar finito y `dice_loss` cae de ~1 hacia 0 al aprender. Comprueba en un tensor perfecto:
+
+```python
+perfect = F.one_hot(yb.to(device), 4).permute(0, 3, 1, 2).float() * 20
+print("dice_loss perfecta:", multiclass_dice_loss(perfect, yb.to(device)).item())  # ~0
+```
+
+**Pregunta guiada**: el fondo ocupa ~90% de los píxeles. ¿Por qué la `CrossEntropy` sola tiende a predecir todo fondo, y qué aporta `Dice` ponderando las clases minoritarias?
+
+## Paso 5 — Métricas por clase: IoU, Dice y mIoU
+
+```python
+@torch.no_grad()
+def compute_confusion(model, loader, n_classes=4):
+    model.eval()
+    conf = torch.zeros(n_classes, n_classes, dtype=torch.long)
+    for x, y in loader:
+        pred = model(x.to(device)).argmax(1).cpu()
+        for t, p in zip(y.ravel(), pred.ravel()):
+            conf[t, p] += 1
+    return conf
+
+
+def metrics_from_confusion(conf, class_names, verbose=True):
+    conf = conf.float()
+    inter = conf.diag()
+    union = conf.sum(0) + conf.sum(1) - inter
+    iou = inter / union.clamp(min=1)
+    dice = 2 * inter / (conf.sum(0) + conf.sum(1)).clamp(min=1)
+    if verbose:
+        rows = [f"{i} {n:<10} IoU={iou[i]:.3f} Dice={dice[i]:.3f}" for i, n in enumerate(class_names)]
+        print("\n".join(rows))
+    return iou, iou.mean().item()
+
+
+# Con el modelo SIN entrenar, el mIoU debe ser bajo (~0.2-0.4)
+iou0, miou0 = metrics_from_confusion(compute_confusion(model, val_dl), CLASSES)
+print(f"mIoU inicial (sin entrenar): {miou0:.3f}")
+```
+
+**Verificación**: obtienes una tabla de 4 filas (fondo + 3 clases) y `mIoU` inicial bajo. En un modelo perfecto cada fila de la matriz de confusión tiene todo en la diagonal (IoU=1).
+
+**Pregunta guiada**: `mIoU` promedia las 4 clases por igual. ¿Qué clase domina el promedio si el modelo falla en `triangulo` (la más pequeña)? ¿Qué métrica adicional reportarías? (pista: frecuencia de cada clase)
+
+## Paso 6 — Entrenamiento con early stopping
+
+```python
+import copy, time
+
+def fit_seg(model, train_dl, val_dl, epochs=12, lr=1e-3, patience=4):
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    best_miou, best_state, wait = 0.0, copy.deepcopy(model.state_dict()), 0
+    hist = {"train_loss": [], "val_loss": [], "val_miou": []}
+    for ep in range(1, epochs + 1):
+        model.train(); t0 = time.time(); tot = 0.0
+        for x, y in train_dl:
+            x, y = x.to(device), y.to(device)
+            opt.zero_grad()
+            loss, _, _ = seg_loss(model(x), y)
+            loss.backward(); opt.step()
+            tot += loss.item() * x.size(0)
+        # validación
+        model.eval(); val_tot = 0.0
+        with torch.no_grad():
+            for x, y in val_dl:
+                l, _, _ = seg_loss(model(x.to(device)), y.to(device))
+                val_tot += l.item() * x.size(0)
+        conf = compute_confusion(model, val_dl)
+        _, miou = metrics_from_confusion(conf, CLASSES, verbose=False)
+        hist["train_loss"].append(tot / len(train_dl.dataset))
+        hist["val_loss"].append(val_tot / len(val_dl.dataset))
+        hist["val_miou"].append(miou)
+        print(f"ep {ep:02d} | train {hist['train_loss'][-1]:.3f} | "
+              f"val {hist['val_loss'][-1]:.3f} | mIoU {miou:.3f} | {time.time()-t0:.1f}s")
+        if miou > best_miou:
+            best_miou, best_state, wait = miou, copy.deepcopy(model.state_dict()), 0
+        else:
+            wait += 1
+            if wait >= patience:
+                print("early stopping"); break
+    model.load_state_dict(best_state)
+    return hist, best_miou
+
+hist, best_miou = fit_seg(model, train_dl, val_dl, epochs=12, lr=1e-3)
+print(f"mejor mIoU en validación: {best_miou:.3f}")
+```
+
+**Verificación**: el `mIoU` de validación sube desde el inicial y se estabiliza arriba de ~0.75 en ≤12 épocas. Guarda `torch.save(model.state_dict(), "smallunet.pt")`.
+
+**Pregunta guiada**: ¿por qué restauramos `best_state` (menor `val_loss`/mayor `mIoU`) al final en lugar de quedarnos con la última época?
+
+## Paso 7 — Evaluación visual y análisis de errores
+
+```python
+model.eval()
+xs, ys = next(iter(DataLoader(val_ds, batch_size=4)))
+with torch.no_grad():
+    preds = model(xs.to(device)).argmax(1).cpu()
+
+fig, axes = plt.subplots(4, 3, figsize=(9, 12))
+for i in range(4):
+    err = (preds[i] != ys[i]).float().mean().item()
+    axes[i, 0].imshow(xs[i].permute(1, 2, 0)); axes[i, 0].set_title("imagen")
+    axes[i, 1].imshow(COLORS[preds[i]]); axes[i, 1].set_title("predicción")
+    axes[i, 2].imshow(COLORS[ys[i]]); axes[i, 2].set_title(f"verdad (err {err:.1%})")
+    for ax in axes[i]:
+        ax.axis("off")
+plt.tight_layout(); plt.show()
+```
+
+**Verificación**: las máscaras predichas se parecen a la verdad; los errores se concentran en bordes (píxeles de transición) y en figuras pequeñas o solapadas. La tasa de error por píxel suele ser < 2%.
+
+**Pregunta guiada**: clasifica los errores que ves en tres categorías: (a) error de frontera, (b) confusión entre clases geométricas, (c) objeto pequeño desaparecido. ¿Qué categoría domina y qué modificación del modelo atacaría esa categoría?
+
+## Paso 8 — Desafío: mejorar `SmallUNet` con experimentos controlados (Anti-IA)
+
+Diseña **al menos dos versiones** de `SmallUNet` y compáralas con **3 semillas** cada una. Cambia **una cosa a la vez** y anota la hipótesis antes de ejecutar.
+
+| Versión | Cambio único | Hipótesis |
+|---|---|---|
+| V0 (base) | `base=16`, `dice_w=0.5`, 12 épocas | referencia |
+| V1 | `base=32` (más capacidad) | más parámetros separan mejor figuras solapadas |
+| V2 | `dice_w=0.8` o añadir `Dropout2d(0.2)` en el bottleneck | más peso a Dice reduce FN en clases pequeñas |
+
+```python
+def run_variant(base=16, dice_w=0.5, seed=0, epochs=12):
+    torch.manual_seed(seed); np.random.seed(seed)
+    m = SmallUNet(base=base).to(device)
+    dl_tr = DataLoader(ShapesSegDataset(240, seed=0), batch_size=16, shuffle=True)
+    dl_va = DataLoader(ShapesSegDataset(60, seed=10_000), batch_size=16)
+    # (adapta fit_seg para recibir dice_w y devolver mIoU final)
+    _, miou = fit_seg(m, dl_tr, dl_va, epochs=epochs)
+    return miou
+
+resultados = {}
+for name, kw in {"V0": dict(base=16), "V1": dict(base=32), "V2": dict(base=16, dice_w=0.8)}.items():
+    vals = [run_variant(seed=s, **kw) for s in (0, 1, 2)]
+    resultados[name] = (np.mean(vals), np.std(vals))
+    print(f"{name}: mIoU {np.mean(vals):.3f} ± {np.std(vals):.3f}")
+```
+
+> **Nota**: si tu `fit_seg` aún no acepta `dice_w`, pásalo como argumento y úsalo dentro de `seg_loss(logits, y, dice_w=dice_w)`. Esto es parte del desafío.
+
+**Verificación**: una tabla con media ± desviación de mIoU (y opcionalmente IoU por clase y Dice) para V0, V1 y V2 en 3 semillas. Una mejora es creíble solo si la diferencia supera la variabilidad entre semillas.
+
+**Pregunta guiada**: V1 tiene ~4× parámetros. Si mejora 0.02 de mIoU, ¿vale el costo de inferencia? ¿Qué reportarías junto a la precisión para decidir? (conecta con latencia/FPS de la Sesión 5 y la balance precisión-costo)
+
+## Entregables y rúbrica
+
+Entrega `lab7_segmentacion_<tunombre>.ipynb` con:
+
+1. `make_sample` y 4 ejemplos imagen/máscara verificados.
+2. `SmallUNet` con número de parámetros y prueba de la conexión de salto (o su efecto).
+3. Pérdida `CE+Dice` y matriz de confusión / métricas IoU-Dice por clase.
+4. Curvas de entrenamiento (loss, mIoU) y modelo restaurado con mejor validación.
+5. Tabla comparativa V0/V1/V2 con 3 semillas (media ± desv) e interpretación honesta.
+6. Análisis de errores visual clasificado en las 3 categorías.
+
+| Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
+|---|---|---|---|---|
+| Implementación U-Net | 30% | `SmallUNet` correcta, skips, params verificados | Funciona pero con dudas de skips | No entrena o no hay skip |
+| Pérdida y métricas | 25% | CE+Dice y IoU/mIoU/Dice correctos | Métricas incompletas | Solo loss sin IoU |
+| Entrenamiento | 25% | Curvas, early stopping, restaura mejor | Entrena sin analizar curvas | Sin evidencia de training |
+| Experimentos Anti-IA | 20% | ≥2 versiones, 3 semillas, control, interpretación | 1 versión o sin semillas | Cambios sin control |
+
+::: {.callout-important}
+## Honestidad técnica
+Si tu mIoU es menor de lo esperado, repórtalo y analiza: ¿dataset demasiado difícil (figuras solapadas), épocas insuficientes, o una pérdida mal ponderada? Un mIoU de 0.70 bien analizado vale más que un 0.90 sin saber por qué.
+:::
+
+## Recursos adicionales
+
+- [U-Net original (Ronneberger et al., 2015)](https://arxiv.org/abs/1505.04597)
+- [PyTorch: `ConvTranspose2d`](https://pytorch.org/docs/stable/generated/torch.nn.ConvTranspose2d.html)
+- [Loss functions for image segmentation (Berman et al.)](https://arxiv.org/abs/1707.00408)
+- [torchmetrics: Jaccard / Dice](https://lightning.ai/docs/torchmetrics/stable/)
+- [albumentations (aumento con máscaras)](https://albumentations.ai/docs/)

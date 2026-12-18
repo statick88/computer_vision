@@ -1,0 +1,575 @@
+---
+title: "Entrenamiento de Modelos YOLO con Datasets Personalizados"
+description: "Recolección y ética de datos, etiquetado, formato YOLO, data.yaml, particiones sin fuga, entrenamiento con Ultralytics y análisis de errores con mAP y matriz de confusión"
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+```{=html}
+<div class="sesion-meta">
+  <span class="badge modulo">Módulo 3</span>
+  <span class="badge sesion">Sesión 8 de 12</span>
+  <span class="badge tiempo">⏱️ Tiempo estimado: 6 horas</span>
+  <span class="badge dificultad difficulty-hard">⭐⭐⭐ Nivel de dificultad</span>
+</div>
+```
+
+## Objetivos de aprendizaje
+
+Al finalizar esta sesión, el estudiante será capaz de:
+
+<div class="objetivo-aprendizaje">
+
+1. **Diseñar** un plan de recolección, etiquetado y partición de datos para un problema de detección, justificando la taxonomía de clases, la cobertura de dominios y las precauciones contra fugas de datos (*data leakage*).
+2. **Transformar** anotaciones en coordenadas de píxel al formato YOLO normalizado (`clase cx cy w h`) y construir un archivo `data.yaml` con la estructura de directorios correcta.
+3. **Entrenar** un detector YOLO preentrenado con Ultralytics sobre un dataset personalizado, configurando épocas, `imgsz`, batch, *patience* y dispositivo.
+4. **Evaluar** el modelo entrenado con mAP, curvas precisión-recall, matriz de confusión y predicciones sobre validación, e **identificar** las clases y condiciones con peor desempeño.
+5. **Proponer** un plan de mejora basado en evidencia (más datos de la clase X, reclasificación, umbral, aumento de datos) y **priorizar** las acciones por impacto esperado.
+
+</div>
+
+## Prerrequisitos
+
+<div class="prerrequisito">
+
+- **Sesión 7**: inferencia con Ultralytics, `conf`, `iou`, `classes`, salida `boxes`, `stream` y medición de FPS.
+- **Sesión 6**: IoU, NMS por clase, TP/FP/FN, precision, recall, AP y mAP.
+- **Sesión 4**: entrenamiento de CNN, batches, sobreajuste, regularización y *data augmentation*.
+- **Sesión 1**: lectura de imágenes con OpenCV y operaciones básicas de dibujo y recorte.
+- **Entorno**: Colab o local con `ultralytics` y acceso a internet para descargar `coco8`.
+
+</div>
+
+## Activación de conocimientos previos
+
+1. En la Sesión 6, el mAP@0.5 se calcula a partir de una lista clasificada de detecciones. ¿Qué significa que el mAP@0.5 sea `0.85` frente a `0.65`?
+2. En la Sesión 4 usaste un split train/val/test. ¿Qué ocurre si una imagen casi idéntica a una de entrenamiento aparece en validación?
+3. Un detector preentrenado en COCO detecta `person`, `car` y `bus`. ¿Por qué fallaría al intentar detectar una pieza defectuosa en una línea de manufactura?
+
+---
+
+## Contenido teórico
+
+### 8.1 El ciclo completo de un detector personalizado
+
+Entrenar un detector no es un solo comando: es un ciclo iterativo donde el análisis de errores decide la siguiente inversión de esfuerzo.
+
+| Etapa | Pregunta clave | Producto |
+|-------|----------------|----------|
+| Definición del problema | ¿Qué objeto, en qué condiciones, con qué tolerancia? | Ficha del problema y métricas objetivo |
+| Recolección | ¿De dónde salen los datos y cubren el dominio real? | Imágenes + registro de fuentes |
+| Etiquetado | ¿Qué es exactamente una instancia y qué clase tiene? | Archivos `labels/*.txt` revisados |
+| Partición | ¿Train/val/test evitan fugas? | `data.yaml` y directorios |
+| Entrenamiento | ¿Hiperparámetros y seudorresistencia razonables? | `best.pt`, curvas de pérdida |
+| Evaluación | ¿Qué mAP, por clase, y dónde falla? | Matriz de confusión, PR curves |
+| Análisis de errores | ¿Qué tipo de error domina y por qué? | Hipótesis priorizadas |
+| Iteración | ¿Más datos, reetiquetar o cambiar modelo? | Nueva versión del dataset/modelo |
+
+**¿Cuándo afinar (fine-tune) un YOLO preentrenado?** Casi siempre. Los pesos de COCO ya aprendieron filtros genéricos (bordes, texturas, formas); tu dataset solo necesita adaptar la cabeza y las características específicas. Entrenar desde cero con cientos o pocos miles de imágenes suele rendir peor y converger más lento. La excepción es un dominio muy distinto (imágenes médicas, térmicas, profundidad) o datasets muy grandes.
+
+### 8.2 Recolección de datos y ética
+
+**Cobertura del dominio.** El modelo aprende lo que ve. Si tu cámara de producción verá el objeto con lluvia, de noche y a 3 m, tu dataset debe incluir algo de eso:
+
+- iluminación (día/noche, sombra, sobreexposición), ángulo y distancia, fondos variados, oclusiones parciales y objetos cortados;
+- escala de los objetos (pequeños lejanos y grandes cercanos);
+- **imágenes negativas** (sin objetos de interés) para enseñar al fondo a no disparar falsos positivos;
+- balance entre clases: si `defecto A` aparece 500 veces y `defecto B` 20, evalúa y probablemente refuerza `B`.
+
+**Evitar fugas de datos (*data leakage*).** Si extraes 10 fotogramas por segundo de un mismo video y haces un split aleatorio, fotogramas casi idénticos caen en train y en val. El modelo memoriza y la validación parece excelente, pero falla en producción. Reglas prácticas:
+
+1. **Divide por grupo**: todos los fotogramas de una misma escena, video o sesión van al mismo lado (train, val o test).
+2. **Busca casi duplicados** antes de partir (huella perceptual o distancia entre imágenes); deciden un solo lado.
+3. **Test reservado**: no lo uses para ajustar umbrales ni hiperparámetros; míralo una vez al final.
+
+**Ética, legalidad y buenas prácticas:**
+
+- **Consentimiento y privacidad**: personas identificables en imágenes requieren base legal (consentimiento, interés legítimo según jurisdicción); anonimiza rostros o placas cuando no son necesarios.
+- **Licencias y términos de uso**: respeta licencias de datasets públicos (CC-BY, CC-BY-NC) y las condiciones de scraping de sitios web.
+- **Sesgos**: documenta qué grupos, condiciones o escenarios NO están representados; un detector de personas entrenado con pocas tonalidades de piel o ángulos puede rendir peor en otros.
+- **Ficha del dataset (*datasheet*)**: fuente, fechas, cámara, número de imágenes, clases, criterios de etiquetado, licencia y responsable. Sin esto, el modelo no es auditable ni reproducible.
+- **Datos sensibles**: salud, menores, seguridad, ámbito laboral o financiero exigen revisión antes de recolectar.
+
+### 8.3 Etiquetado: convenciones y herramientas
+
+Una caja a la vez, **ajustada** al objeto y con **una clase** por instancia. Las decisiones ambiguas deben quedar escritas antes de etiquetar:
+
+- **Oclusión parcial**: ¿se etiqueta el objeto tapado al 60 %? Define un umbral (p. ej. etiquetar si es visible al menos el 30 %) y sé consistente.
+- **Truncamiento**: objeto cortado por el borde de la imagen — etiqueta la parte visible o descarta la imagen; elige una política.
+- **Taxonomía**: define por escrito cuándo es `persona` vs `maniquí`, `coche` vs `camioneta`. Fusión de clases confundibles si no aportan valor operativo.
+- **Ignorar** regiones ambiguas: en formato YOLO se puede marcar una caja con clase `ignore` si el pipeline lo contempla, o excluir esas imágenes.
+- **Consistencia**: pide una segunda revisión o un acuerdo entre etiquetadores (*inter-annotator agreement*); errores sistemáticos de etiqueta se convierten en techo de mAP.
+
+**Herramientas gratuitas o con plan gratuito**: **Label Studio** (local o servidor, exporta varios formatos), **CVAT** (local, muy usado en industria), **Roboflow** (nube, conversión y aumentos integrados; revisa costos y privacidad). En este curso puedes etiquetar pocas imágenes con Label Studio local o, para el laboratorio, usar el dataset de ejemplo `coco8`.
+
+### 8.4 Formato YOLO y `data.yaml`
+
+Ultralytics espera **un archivo `.txt` por imagen**, con el mismo nombre que la imagen y una línea por objeto:
+
+```text
+<class_id> <cx> <cy> <w> <h>
+```
+
+donde `cx, cy, w, h` son **normalizados** en $[0, 1]$ respecto al ancho y alto de la imagen. Si la caja en píxeles es $(x_1, y_1, x_2, y_2)$:
+
+<div class="formula-box">
+
+$$c_x = \frac{x_1 + x_2}{2W}, \qquad c_y = \frac{y_1 + y_2}{2H}, \qquad w = \frac{x_2 - x_1}{W}, \qquad h = \frac{y_2 - y_1}{H}$$
+
+</div>
+
+Ejemplo: imagen $640 \times 480$, caja $(100, 60, 260, 300)$ de la clase `0` →
+
+```text
+0 0.28125 0.375 0.25 0.5
+```
+
+La transformación inversa (útil para dibujar o auditar) es:
+
+<div class="formula-box">
+
+$$x_1 = (c_x - w/2)\,W, \quad y_1 = (c_y - h/2)\,H, \quad x_2 = (c_x + w/2)\,W, \quad y_2 = (c_y + h/2)\,H$$
+
+</div>
+
+**Estructura de directorios recomendada**:
+
+```text
+dataset/
+├── data.yaml
+├── images/
+│   ├── train/
+│   ├── val/
+│   └── test/
+└── labels/
+    ├── train/
+    ├── val/
+    └── test/
+```
+
+Ultralytics localiza las etiquetas sustituyendo la última ocurrencia de `/images/` por `/labels/` en la ruta de la imagen, así que respeta esa convención. El archivo `data.yaml`:
+
+```yaml
+path: /content/dataset       # raíz (relativa o absoluta)
+train: images/train
+val: images/val
+test: images/test            # opcional
+
+names:
+  0: ardilla
+  1: perro
+  2: gato
+```
+
+Notas prácticas: los **índices empiezan en 0** y no pueden saltar; `names` puede ser lista o diccionario; la clave `nc` ya no es obligatoria (Ultralytics la infiere de `names`); las rutas se resuelven relativas a `path`. Si usas `train:` como lista de directorios, Ultralytics admite varias carpetas.
+
+### 8.5 Particiones sin fuga
+
+| Conjunto | Proporción típica | Uso |
+|----------|-------------------|-----|
+| Train | 70–80 % | Actualizar pesos |
+| Val | 10–15 % | Elegir `best.pt`, ajustar hiperparámetros/umbrales |
+| Test | 10–15 % | Reporte final, una sola mirada |
+
+Con datasets pequeños (< 200 imágenes), considera **validación cruzada por grupos** o al menos fija un test externo y no lo toques. Documenta la semilla (`seed`) y el criterio de partición; un mismo objeto en tomas muy cercanas va al mismo grupo. Ultralytics no hace el split por ti cuando usas carpetas: tú creas las carpetas y el `data.yaml`.
+
+### 8.6 Entrenamiento con Ultralytics
+
+El API de entrenamiento es `model.train(...)`:
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("yolo11n.pt")          # pesos preentrenados (fine-tuning)
+# model = YOLO("yolo11n.yaml")      # arquitectura desde cero (sin pesos)
+
+results = model.train(
+    data="dataset/data.yaml",
+    epochs=50,
+    imgsz=640,
+    batch=16,
+    patience=10,          # early stopping si val no mejora en 10 épocas
+    lr0=0.01,             # lr inicial (SGD)
+    seed=42,
+    device=0,             # 0 = GPU; "cpu" en local
+    project="runs",
+    name="detector_v1",
+)
+```
+
+**Qué ocurre internamente:** en cada época Ultralytics construye lotes con *mosaic augmentation* (combina 4 imágenes), variaciones de color HSV, escalado, traslación y volteo horizontal; calcula la pérdida de caja (CIoU + *Distribution Focal Loss*), de clasificación (BCE) y de DFL; actualiza con SGD/AdamW y evalúa sobre `val`. Al final guarda en `runs/detect/detector_v1/`:
+
+- `weights/best.pt` (mejor *fitness* en validación), `weights/last.pt` (última época);
+- `results.png` y `results.csv` (curvas de pérdida y métricas);
+- `confusion_matrix.png`, `PR_curve.png`, `F1_curve.png`;
+- `args.yaml` (todos los hiperparámetros) y `labels.jpg` (visualización de etiquetas);
+- `val_batch*_pred.jpg` (predicciones sobre validación).
+
+**Señales de sobreajuste**: `train/box_loss` y `train/cls_loss` siguen bajando mientras `val/box_loss` o `metrics/mAP50-95(B)` se estancan o empeoran. Mitigaciones: más datos y augmentos, `patience` más corto, regularización (`weight_decay`), modelos más pequeños (`yolo11n` vs `yolo11s`), congelar capas iniciales. **Señales de subajuste**: ambas pérdidas altas y mAP bajo → más épocas, mayor capacidad o mejor dataset.
+
+### 8.7 Evaluación: más allá del mAP
+
+Al terminar el entrenamiento, `model.val(data=..., split="val")` y `model.val(data=..., split="test")` devuelven un objeto con:
+
+| Campo | Significado |
+|-------|-------------|
+| `box.map` | mAP@[.5:.95] promedio de todas las clases |
+| `box.map50` | mAP@0.5 |
+| `box.mp`, `box.mr` | precision y recall medias a `conf` de validación |
+| `box.maps` | mAP@0.5 por clase (diccionario por índice) |
+| `box.ap_class_index` | índices de las clases evaluadas |
+| `confusion_matrix` | matriz clase predicha vs clase verdad (con fila/columna `background`) |
+| `speed` | latencia de pre/ inf/ post por imagen |
+
+Lee el resultado **por clase y por tipo de error**:
+
+- **Falsos positivos de fondo** (columna *background* en la predicción): el modelo "ve" objetos donde no hay → negativas o umbral `conf` más alto.
+- **Clases confundidas entre sí** (fila A, columna B): taxonomía o más ejemplos de ambas → revisa etiquetas y aumentar datos.
+- **Objetos perdidos** (background predicho como clase X en la matriz): falsos negativos → revisa tamaño, oclusión, balance y *recall*.
+
+También puedes visualizar predicciones sobre imágenes de validación y compararlas con las etiquetas reales:
+
+```python
+metrics = model.val(data="dataset/data.yaml", split="val", plots=True)
+print(metrics.box.map, metrics.box.map50)
+```
+
+### 8.8 Análisis de errores y priorización
+
+Un análisis útil responde a **qué error domina y por qué**. Procedimiento:
+
+1. **Estratifica**: por clase, tamaño de caja (pequeña/media/grande), condición de iluminación, cámara o escena.
+2. **Cuantifica**: cuenta FP por clase, FN por clase, confusiones principales. La matriz de confusión normalizada da proporciones.
+3. **Inspecciona casos**: muestrea 20–30 errores, clasifícalos con una etiqueta cualitativa (borde, oclusión, objeto pequeño, etiqueta incorrecta, fondo engañoso, desenfoque) y cuenta la frecuencia.
+4. **Hipótesis y acción**: cada causa dominante sugiere una acción concreta (conseguir imágenes de esa condición, reetiquetar, añadir negativas, cambiar `imgsz`, ajustar `conf`, fusionar clases).
+5. **Mide el efecto**: vuelve a entrenar/evaluar y compara la misma métrica y el mismo test. Sin comparación, no hubo mejora.
+
+**Cuidado con optimizar sobre validación**: cada ajuste de hiperparámetros o umbral basado en el mismo conjunto de val lo va "gastando". Mantén un test intacto y, si cambias mucho el modelo, considera una nueva partición documentada.
+
+---
+
+## Práctica guiada (Laboratorio)
+
+En este laboratorio entrenarás con el dataset de ejemplo `coco8` de Ultralytics (8 imágenes, 4 clases: `person`, `dog`, `horse`, `zebra`) para ver todo el ciclo sin recolectar datos, y luego construirás tu propio mini-dataset sintético en formato YOLO para comprobar que dominas la conversión y el `data.yaml`. Ejecuta en Colab (GPU recomendada, CPU funciona con pocas épocas).
+
+### Paso 1 — Setup y descarga de `coco8`
+
+```python
+# En Colab:
+# !pip install -q ultralytics
+
+import os
+import glob
+import yaml
+import numpy as np
+import cv2
+from ultralytics import YOLO
+
+print("Ultralytics:", __import__("ultralytics").__version__)
+print("GPU disponible:", __import__("torch").cuda.is_available())
+
+# Descarga coco8 en el directorio actual
+os.system("curl -sL https://github.com/ultralytics/assets/releases/download/v0.0.0/coco8.zip -o coco8.zip")
+os.system("unzip -q -o coco8.zip -d .")
+
+for root, dirs, files in os.walk("coco8"):
+    level = root.replace("coco8", "").count(os.sep)
+    if level < 2:
+        print("  " * level + os.path.basename(root) + "/")
+        if level == 1:
+            print("  " * (level + 1) + f"({len(files)} archivos)")
+```
+
+### Paso 2 — Inspeccionar `coco8.yaml`, imágenes y etiquetas
+
+```python
+with open("coco8/coco8.yaml") as f:
+    print(f.read())
+
+# Relación imagen / etiqueta
+train_imgs = sorted(glob.glob("coco8/images/train/*.jpg"))
+train_lbls = sorted(glob.glob("coco8/labels/train/*.txt"))
+print("Train imágenes:", len(train_imgs), "| etiquetas:", len(train_lbls))
+print("Ejemplo:", train_imgs[0], "<->", train_lbls[0])
+
+# Leer la primera etiqueta
+with open(train_lbls[0]) as f:
+    lines = f.read().strip().splitlines()
+print("Líneas en etiqueta:", len(lines))
+for line in lines[:5]:
+    print(" ", line)
+```
+
+### Paso 3 — Convertir una etiqueta YOLO a cajas en píxeles y visualizarlas
+
+```python
+def yolo_line_to_xyxy(line, W, H):
+    cls_id, cx, cy, w, h = line.split()
+    cls_id = int(cls_id); cx, cy, w, h = map(float, (cx, cy, w, h))
+    x1 = (cx - w / 2) * W
+    y1 = (cy - h / 2) * H
+    x2 = (cx + w / 2) * W
+    y2 = (cy + h / 2) * H
+    return cls_id, x1, y1, x2, y2
+
+def show_bgr(img_bgr):
+    from IPython.display import Image, display
+    ok, buf = cv2.imencode(".jpg", img_bgr)
+    display(Image(data=buf.tobytes()))
+
+def draw_labels(img_path, label_path, names):
+    img = cv2.imread(img_path)
+    H, W = img.shape[:2]
+    with open(label_path) as f:
+        for line in f:
+            if not line.strip():
+                continue
+            cls_id, x1, y1, x2, y2 = yolo_line_to_xyxy(line, W, H)
+            color = (0, 200, 0) if cls_id == 0 else (0, 120, 255)
+            cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
+            cv2.putText(img, names[cls_id], (int(x1), max(12, int(y1) - 4)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1, cv2.LINE_AA)
+    return img
+
+names = {0: "person", 1: "bicycle", 2: "car", 3: "motorcycle", 4: "airplane",
+         5: "bus", 6: "train", 7: "truck", 8: "boat", 9: "traffic light",
+         10: "fire hydrant", 11: "stop sign", 12: "parking meter", 13: "bench",
+         14: "bird", 15: "cat", 16: "dog", 17: "horse", 18: "sheep", 19: "cow",
+         20: "elephant", 21: "bear", 22: "zebra", 23: "giraffe"}
+# (coco8 declara 24 clases; el resto no aparece en este subconjunto)
+
+show_bgr(draw_labels(train_imgs[0], train_lbls[0], names))
+```
+
+### Paso 4 — Entrenar YOLO11n con `coco8`
+
+```python
+model = YOLO("yolo11n.pt")
+
+results = model.train(
+    data="coco8/coco8.yaml",
+    epochs=20,
+    imgsz=640,
+    batch=8,
+    patience=10,
+    seed=42,
+    device=0 if __import__("torch").cuda.is_available() else "cpu",
+    project="runs",
+    name="coco8_demo",
+    exist_ok=True,
+    verbose=True,
+)
+
+print("Directorio de salida:", results.save_dir)
+print(sorted(os.listdir(results.save_dir)))
+```
+
+**Observa** en la salida por época: `train/box_loss`, `train/cls_loss`, `val/box_loss`, `metrics/mAP50(B)`, `metrics/mAP50-95(B)`. Con solo 8 imágenes, espera mAP alto en train y cauto en la interpretación.
+
+### Paso 5 — Curvas y validación final
+
+```python
+import pandas as pd
+from IPython.display import Image, display
+
+df = pd.read_csv(os.path.join(results.save_dir, "results.csv"))
+df.columns = [c.strip() for c in df.columns]
+print(df[["epoch", "train/box_loss", "val/box_loss", "metrics/mAP50(B)", "metrics/mAP50-95(B)"]].tail(10).round(3))
+
+display(Image(filename=os.path.join(results.save_dir, "results.png")))
+display(Image(filename=os.path.join(results.save_dir, "confusion_matrix_normalized.png")))
+display(Image(filename=os.path.join(results.save_dir, "PR_curve.png")))
+```
+
+Lee la matriz de confusión: las filas son la clase verdadera y las columnas la predicha (o al revés según versión; ignora la etiqueta y verifica con un caso conocido). Los números fuera de la diagonal indican confusiones; la fila/columna `background` indica objetos perdidos y falsos positivos de fondo.
+
+### Paso 6 — Evaluar el mejor modelo sobre validación
+
+```python
+best = YOLO(os.path.join(results.save_dir, "weights", "best.pt"))
+metrics = best.val(data="coco8/coco8.yaml", split="val", plots=True)
+
+print("mAP@0.5     :", round(metrics.box.map50, 4))
+print("mAP@[.5:.95]:", round(metrics.box.map, 4))
+print("Precision   :", round(metrics.box.mp, 4))
+print("Recall      :", round(metrics.box.mr, 4))
+print("Latencia (ms/img):", {k: round(v, 2) for k, v in metrics.speed.items()})
+
+for i, cls_idx in enumerate(metrics.box.ap_class_index):
+    print(f"  {best.names[int(cls_idx)]:10s} mAP@0.5={metrics.box.maps[cls_idx]:.3f}")
+```
+
+### Paso 7 — Predicciones sobre validación
+
+```python
+val_imgs = sorted(glob.glob("coco8/images/val/*.jpg"))
+pred = best.predict(source=val_imgs, conf=0.25, iou=0.7, verbose=False)
+
+for p in pred:
+    print(os.path.basename(p.path), "->", len(p.boxes), "detecciones",
+          {p.names[int(c)] for c in p.boxes.cls})
+```
+
+### Paso 8 — Convertir píxeles a YOLO: tu propio mini-dataset
+
+Crea un dataset de una clase (`luna`) dibujando círculos en posiciones y tamaños aleatorios; guarda las etiquetas en formato YOLO, valida la conversión ida y vuelta y escribe el `data.yaml`:
+
+```python
+import random
+from pathlib import Path
+
+random.seed(0); np.random.seed(0)
+
+def make_moon_image(W, H):
+    """Fondo con ruido y un círculo brillante; devuelve imagen y bbox en píxeles."""
+    img = (np.random.normal(30, 8, (H, W))).clip(0, 255).astype(np.uint8)
+    r = random.randint(12, min(W, H) // 4)
+    cx = random.randint(r + 2, W - r - 2)
+    cy = random.randint(r + 2, H - r - 2)
+    cv2.circle(img, (cx, cy), r, 220, -1)
+    cv2.GaussianBlur(img, (5, 5), 1.2, dst=img)
+    return cv2.cvtColor(img, cv2.COLOR_GRAY2BGR), (cx - r, cy - r, cx + r, cy + r)
+
+def xyxy_to_yolo(x1, y1, x2, y2, W, H):
+    cx = (x1 + x2) / 2 / W
+    cy = (y1 + y2) / 2 / H
+    w = (x2 - x1) / W
+    h = (y2 - y1) / H
+    return cx, cy, w, h
+
+root = Path("moon_dataset")
+for split in ("train", "val"):
+    (root / "images" / split).mkdir(parents=True, exist_ok=True)
+    (root / "labels" / split).mkdir(parents=True, exist_ok=True)
+
+for split, n in [("train", 60), ("val", 15)]:
+    for i in range(n):
+        W, H = 320, 240
+        img, (x1, y1, x2, y2) = make_moon_image(W, H)
+        stem = f"{split}_{i:03d}"
+        cv2.imwrite(str(root / "images" / split / f"{stem}.jpg"), img)
+        cx, cy, w, h = xyxy_to_yolo(x1, y1, x2, y2, W, H)
+        with open(root / "labels" / split / f"{stem}.txt", "w") as f:
+            f.write(f"0 {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}\n")
+
+data = {
+    "path": str(root.resolve()),
+    "train": "images/train",
+    "val": "images/val",
+    "names": {0: "luna"},
+}
+with open(root / "data.yaml", "w") as f:
+    yaml.safe_dump(data, f, sort_keys=False)
+
+print(open(root / "data.yaml").read())
+print("Archivos train:", len(list((root / "images" / "train").glob("*.jpg"))))
+print("Etiquetas train:", len(list((root / "labels" / "train").glob("*.txt"))))
+```
+
+**Verificación ida y vuelta** (siempre que escribas un conversor, compruébalo):
+
+```python
+img_path = sorted((root / "images" / "train").glob("*.jpg"))[0]
+lbl_path = root / "labels" / "train" / (img_path.stem + ".txt")
+img = cv2.imread(str(img_path)); H, W = img.shape[:2]
+cls_id, x1, y1, x2, y2 = yolo_line_to_xyxy(lbl_path.read_text().strip(), W, H)
+print("Clase:", cls_id, "| x1,y1,x2,y2:", round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1))
+show_bgr(draw_labels(str(img_path), str(lbl_path), {0: "luna"}))
+```
+
+### Paso 9 — Entrenar sobre tu mini-dataset y comparar con inferencia
+
+```python
+model2 = YOLO("yolo11n.pt")
+res2 = model2.train(
+    data=str(root / "data.yaml"),
+    epochs=15, imgsz=320, batch=8, patience=8, seed=42,
+    device=0 if __import__("torch").cuda.is_available() else "cpu",
+    project="runs", name="moon_demo", exist_ok=True, verbose=False,
+)
+
+best2 = YOLO(os.path.join(res2.save_dir, "weights", "best.pt"))
+m2 = best2.val(data=str(root / "data.yaml"), split="val", verbose=False)
+print("moon mAP@0.5:", round(m2.box.map50, 3), "| mAP@[.5:.95]:", round(m2.box.map, 3))
+
+# Predicción visual sobre una imagen de validación
+val_img = sorted((root / "images" / "val").glob("*.jpg"))[0]
+r = best2.predict(source=str(val_img), conf=0.25, verbose=False)[0]
+print("Detecciones:", [(best2.names[int(c)], round(float(s), 2))
+                       for c, s in zip(r.boxes.cls, r.boxes.conf)])
+show_bgr(r.plot())
+```
+
+### Paso 10 — Reflexión
+
+1. Con `coco8` (8 imágenes) ¿qué mAP obtuviste y por qué no debes extrapolarlo a tu dominio?
+2. En tu conversión `xyxy_to_yolo`, ¿qué ocurre si la caja se sale del borde de la imagen? ¿Qué chequeos añadirías antes de entrenar?
+3. En la matriz de confusión de `coco8`, ¿qué clase tiene más confusiones y qué hipótesis propones (pocas imágenes, tamaño pequeño, taxonomía)?
+4. ¿Por qué dividir por video/escena y no por fotogramas aleatorios al hacer el split?
+
+---
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+**Consigna.** Entrena tu propio detector YOLO sobre un **dataset personalizado de al menos 2 clases y 80 imágenes etiquetadas** (puedes recolectar tus propias fotos —objetos de escritorio, herramientas, alimentos, señales— o usar un subconjunto de un dataset público; respeta licencias). **Prohibido** usar `model.val()` como única evidencia de evaluación, dejar el split a criterio del azar sin documentarlo, o copiar los resultados de un entrenamiento ajeno. Debes demostrar el ciclo completo con evidencia cuantitativa y análisis de errores propio.
+
+1. **Ficha del dataset**: documenta fuente, fecha, cámara, licencia/consentimiento, número de imágenes por clase, criterio de etiquetado y cómo resolviste casos ambiguos (oclusión, truncamiento). Incluye por qué la taxonomía tiene esas clases y no otras.
+2. **Pipeline de partición y auditoría**: crea `train/val/test` (p. ej. 70/15/15) **por grupos** (sesión/escena), con semilla fija. Implementa una comprobación de casi duplicados (p. ej. distancia perceptual/hash pHash o histograma) y reporta cuántos encontraste y a qué split los enviaste. Verifica programáticamente que cada imagen tenga su `.txt` y que todas las líneas tengan 5 campos, `0 <= cx, cy, w, h <= 1` y `class_id` válido.
+3. **Entrenamiento**: entrena `yolo11n.pt` con `data.yaml`, `epochs`, `imgsz`, `batch`, `patience`, `seed` y `device` documentados. Reporta la época en que se eligió `best.pt`, las curvas de pérdida (`results.png`) y si hubo sobreajuste o subajuste, con evidencia.
+4. **Evaluación honesta**: evalúa `best.pt` en `val` y en `test` (prohibido mirar `test` antes del último punto). Reporta mAP@0.5, mAP@[.5:.95], precision, recall, mAP por clase, matriz de confusión y una tabla de predicciones correctas/FP/FN contando con un criterio explícito (misma clase y $\mathrm{IoU} \geq 0.5$).
+5. **Análisis de errores y plan de mejora**: muestra al menos 4 casos de error (2 FP y 2 FN) con recorte y una de estas etiquetas: *objeto pequeño, oclusión, borde, desenfoque, iluminación, confusión de clase, etiqueta incorrecta, fondo engañoso*. Cuantifica cuántos errores hay por categoría. Propón **dos acciones concretas** (p. ej. añadir 20 negativas, dividir una clase, subir `imgsz`) y, si el presupuesto lo permite, ejecuta una y compara la misma métrica en validación.
+
+**Entregable:** cuaderno con la ficha del dataset, el código del pipeline, `data.yaml`, las curvas y la matriz de confusión, la tabla de errores, los recortes y el plan de mejora con su evidencia. **Prohibido:** reportar solo el mAP final sin por clase, no documentar la partición, inflar el test con ajustes hechos sobre él, o presentar imágenes de validación como si fueran de test. Si usas un asistente de IA para revisar código, decláralo y explica a mano cómo verificas la conversión píxel→YOLO de una caja.
+
+</div>
+
+---
+
+## Síntesis
+
+- Entrenar un detector personalizado es un **ciclo**: definir problema → recolectar (con ética y cobertura de dominio) → etiquetar con convenciones escritas → particionar sin fuga → entrenar afinando un YOLO preentrenado → evaluar por clase y por tipo de error → priorizar mejoras con evidencia.
+- El **formato YOLO** es `clase cx cy w h` normalizado en $[0,1]$ con un `.txt` por imagen; el `data.yaml` enlaza raíz, splits y nombres. La conversión ida y vuelta permite auditar etiquetas.
+- **Dividir por grupos** (video/escena) y detectar casi duplicados evita fugas de datos; el test se reserva para una sola mirada final.
+- `model.train(...)` afina pesos preentrenados con augmentos por defecto y guarda `best.pt`/`last.pt`, curvas, matriz de confusión y `args.yaml`; `model.val(...)` entrega mAP global y por clase, precision/recall y latencias.
+- El mAP global oculta problemas: la **matriz de confusión**, el mAP por clase y la inspección de 20–30 errores categorizados son lo que produce un plan de mejora defendible.
+
+Con esto cierras el **Módulo 3**: sabes entender, usar y entrenar detectores. La **Sesión 9** avanza de cajas a **máscaras**: segmentación semántica e instancias, U-Net y modelos fundacionales.
+
+---
+
+## Autoevaluación formativa
+
+1. La imagen mide $800 \times 600$ y una caja va de $(200, 150)$ a $(400, 450)$. ¿Cuál es su línea en formato YOLO?
+2. ¿Por qué es peligroso hacer el split train/val extrayendo fotogramas de los mismos videos y dividiéndolos al azar?
+3. En la matriz de confusión de un detector de dos clases, la clase `arana` se predice muchas veces como `insecto`. Menciona dos causas posibles y una acción para cada una.
+4. Un colega reporta mAP@0.5 = 0.92 en su dataset con 6 imágenes de test y lo presenta como evidencia para producción. ¿Qué le respondes?
+
+---
+
+## Referencias y lecturas sugeridas
+
+- Gebru, T., et al. (2021). Datasheets for Datasets. *Communications of the ACM*, 64(12), 86–92.
+- Juvonen, A., et al. (2022). A Comprehensive Study of Real-Time Object Detection with YOLO. *arXiv:2203.15298*.
+- Ultralytics (2025). *Train Mode*: <https://docs.ultralytics.com/modes/train/>
+- Ultralytics (2025). *Datasets Overview — YOLO format*: <https://docs.ultralytics.com/datasets/detect/>
+- Ultralytics (2025). *Validation Mode and Metrics*: <https://docs.ultralytics.com/modes/val/>
+- Northcutt, C., Athalye, A., & Mueller, J. (2021). Pervasive Label Errors in Test Sets Destabilize Machine Learning Benchmarks. *NeurIPS 2021 Datasets & Benchmarks*.
+- Papernot, N., et al. (2018). *Tempered Resilience* / *Privacy and Security of Machine Learning* — para discusión de ética, consentimiento y sesgos (lectura complementaria).
+- Label Studio: <https://labelstud.io/> · CVAT: <https://www.cvat.ai/>
+
+```{=html}
+<div class="evaluacion-formativa">
+  <strong>Respuestas de autoevaluación:</strong>
+  <details>
+    <summary>Ver respuestas</summary>
+    1. Centro $(300, 300)$, ancho $200$, alto $300$, imagen $800 \times 600$: <code>cx = 300/800 = 0.375</code>, <code>cy = 300/600 = 0.5</code>, <code>w = 200/800 = 0.25</code>, <code>h = 300/600 = 0.5</code>. Con clase <code>0</code>: <code>0 0.375 0.5 0.25 0.5</code>.<br>
+    2. Porque fotogramas del mismo video son casi idénticos: si unos caen en train y otros en val, el modelo recupera la apariencia memorizada de esa escena y la validación sobreestima su capacidad. Hay que particionar por grupo (video/escena) y, idealmente, detectar casi duplicados.<br>
+    3. Cualquier par razonable: (a) pocas imágenes o baja resolución de <code>arana</code> → recolectar más ejemplos que cubran tamaño, ángulo e iluminación; (b) taxonomía confusa o etiquetas inconsistentes → revisar/reescribir la definición de las clases y reetiquetar; (c) desbalance entre clases → balancear con datos y negativas; (d) objetos pequeños → subir <code>imgsz</code> o acercar la cámara.<br>
+    4. Que 6 imágenes no permiten estimar mAP con precisión (intervalos de confianza amplios) y probablemente hay fugas o casi duplicados; un 0.92 en un dataset tan pequeño no es evidencia de generalización. Hay que construir un test independiente y suficientemente grande, documentar la partición y reportar mAP por clase y análisis de errores.
+  </details>
+</div>
+```

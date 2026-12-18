@@ -1,0 +1,410 @@
+---
+title: "Object Detection y Reconocimiento Avanzado"
+description: "Bounding boxes, IoU, Non-Maximum Suppression, precision, recall, mAP y la evolución de R-CNN a los detectores de una etapa"
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+```{=html}
+<div class="sesion-meta">
+  <span class="badge modulo">Módulo 3</span>
+  <span class="badge sesion">Sesión 6 de 12</span>
+  <span class="badge tiempo">⏱️ Tiempo estimado: 4 horas</span>
+  <span class="badge dificultad difficulty-medium">⭐⭐ Nivel de dificultad</span>
+</div>
+```
+
+## Objetivos de aprendizaje
+
+Al finalizar esta sesión, el estudiante será capaz de:
+
+<div class="objetivo-aprendizaje">
+
+1. **Calcular** el Intersection over Union (IoU) entre dos cajas y explicar su papel como criterio de coincidencia y como base de la evaluación de detección.
+2. **Aplicar** Non-Maximum Suppression (NMS) para eliminar detecciones redundantes y describir cómo cambian los resultados al ajustar los umbrales de confianza e IoU.
+3. **Interpretar** precision, recall, curva precisión-recall y Average Precision (AP) para reportar mAP@0.5 y mAP@[.5:.95] sobre un conjunto de detecciones.
+4. **Comparar** detectores de dos etapas (R-CNN, Fast/Faster R-CNN) y de una etapa (YOLO, SSD, RetinaNet), identificando qué problema de diseño resolvió cada familia.
+
+</div>
+
+## Prerrequisitos
+
+<div class="prerrequisito">
+
+- **Sesión 4 y 5**: CNN, clasificación de imágenes, Transfer Learning y evaluación con métricas de clasificación.
+- **Sesión 2**: coordenadas de imagen, regiones de interés y el concepto de IoU visto al comparar cajas.
+- **Python/NumPy**: funciones, listas, ordenamiento y operaciones con arreglos.
+
+</div>
+
+## Activación de conocimientos previos
+
+1. Un clasificador de imágenes dice "hay un auto" con 95 % de probabilidad. ¿Qué información falta para poder dibujar un recuadro alrededor del auto?
+2. Si una imagen tiene tres personas, ¿puede un clasificador de una sola etiqueta representar correctamente el contenido? ¿Qué cambio necesita el problema?
+3. Supón que un detector propone diez cajas alrededor del mismo perro, todas con confianza entre 0.80 y 0.95. ¿Qué debería hacer el sistema antes de entregar el resultado final?
+
+---
+
+## Contenido teórico
+
+### 6.1 De clasificar a localizar: el problema de detección
+
+La **clasificación** responde *¿qué hay en la imagen?*. La **detección de objetos** responde dos preguntas a la vez: *¿qué objetos hay?* y *¿dónde están?*. El resultado es un conjunto de detecciones, cada una con:
+
+- una **bounding box** $(x_1, y_1, x_2, y_2)$ (o su variante centro-ancho-alto $(c_x, c_y, w, h)$),
+- una **etiqueta de clase** $c$,
+- una **puntuación de confianza** $s \in [0, 1]$.
+
+A diferencia de la clasificación, el número de objetos es desconocido y variable por imagen. Dos familias de arquitectura dominan el campo:
+
+- **Dos etapas**: primero se generan **propuestas de región** (*region proposals*) que podrían contener objetos, luego se clasifica y refina cada propuesta (R-CNN → Fast R-CNN → Faster R-CNN).
+- **Una etapa**: se predicen cajas y clases directamente sobre una rejilla densa de ubicaciones en una sola pasada (YOLO, SSD, RetinaNet).
+
+### 6.2 Intersection over Union (IoU)
+
+Para comparar dos cajas necesitamos una medida de solapamiento espacial. El **IoU** es el área de la intersección dividida por el área de la unión:
+
+<div class="formula-box">
+
+$$\mathrm{IoU}(A, B) = \frac{|A \cap B|}{|A \cup B|} = \frac{\text{área de intersección}}{\text{área}(A) + \text{área}(B) - \text{área de intersección}}$$
+
+</div>
+
+El IoU está en $[0, 1]$: vale 0 si no se tocan y 1 si coinciden exactamente. Para dos cajas alineadas con los ejes, la intersección es el rectángulo:
+
+$$x_1 = \max(x_1^A, x_1^B),\quad y_1 = \max(y_1^A, y_1^B),\quad x_2 = \min(x_2^A, x_2^B),\quad y_2 = \min(y_2^A, y_2^B)$$
+
+y su área es $\max(0, x_2 - x_1)\cdot\max(0, y_2 - y_1)$ (el $\max(0, \cdot)$ evita áreas negativas cuando las cajas no se solapan).
+
+El IoU tiene tres usos clave:
+
+1. **Criterio de coincidencia**: una detección se considera *verdadero positivo* (TP) si su clase coincide con una caja anotada y $\mathrm{IoU} \geq \tau$ (típicamente $\tau = 0.5$).
+2. **Deduplicación**: dentro del NMS, dos cajas de la misma clase con IoU alto representan probablemente el mismo objeto.
+3. **Métrica de localización**: mAP@[.5:.95] promedia el desempeño sobre varios umbrales, premiando cajas mejor alineadas.
+
+### 6.3 Non-Maximum Suppression (NMS)
+
+Un detector basado en anclas o en rejilla produce **muchas** cajas candidatas alrededor del mismo objeto. El NMS se queda con la mejor y elimina las duplicadas:
+
+1. Ordenar todas las detecciones de la clase por confianza descendente.
+2. Tomar la caja de mayor confianza, **conservarla** y eliminar todas las cajas restantes que tengan $\mathrm{IoU} > \tau_{\text{nms}}$ con ella.
+3. Repetir con la siguiente caja no eliminada hasta agotar la lista.
+
+El umbral $\tau_{\text{nms}}$ controla el compromiso: un valor bajo (p. ej. 0.3) es agresivo y puede eliminar objetos **reales** que se solapan mucho (personas apiñadas); un valor alto (0.7) deja pasar más duplicados. El NMS se aplica **por clase** para no suprimir, por ejemplo, una persona que sostiene un perro.
+
+### 6.4 Precision, recall y curva precisión-recall
+
+Clasificamos cada detección frente a las anotaciones de verdad:
+
+- **Verdadero positivo (TP)**: detección con clase correcta e $\mathrm{IoU} \geq \tau$ con una caja no asignada todavía. Cada anotación puede recibir como máximo un TP; una segunda detección sobre la misma anotación es un **falso positivo (FP)**.
+- **Falso positivo (FP)**: detección sin anotación que coincida (clase incorrecta, IoU bajo o caja duplicada).
+- **Falso negativo (FN)**: anotación que ninguna detección recuperó.
+
+De ahí:
+
+<div class="formula-box">
+
+$$\mathrm{Precision} = \frac{TP}{TP + FP}, \qquad \mathrm{Recall} = \frac{TP}{TP + FN}$$
+
+</div>
+
+**Precision** mide cuántas de las detecciones entregadas son correctas (*calidad*); **recall** mide cuántos de los objetos reales se encontraron (*cobertura*). Al bajar el umbral de confianza se aceptan más detecciones: el recall sube y la precisión normalmente baja.
+
+La **curva precisión-recall** se construye ordenando las detecciones por confianza. Para cada prefijo se calculan precisión y recall acumulados, y se grafica la precisión frente al recall. El **Average Precision (AP)** es el área bajo esa curva (en la práctica, la versión interpolada a 11 puntos o la integral escalonada). El **mean Average Precision (mAP)** promedia el AP de todas las clases:
+
+<div class="formula-box">
+
+$$\mathrm{mAP} = \frac{1}{C}\sum_{c=1}^{C} \mathrm{AP}_c$$
+
+</div>
+
+Dos umbrales de IoU conviven en los reportes modernos:
+
+| Métrica | Criterio | Qué premia |
+|---------|----------|------------|
+| **mAP@0.5** (VOC-style) | $\mathrm{IoU} \geq 0.5$ | Detectar el objeto con una caja razonable |
+| **mAP@[.5:.95]** (COCO) | Promedio de IoU $0.50, 0.55, \dots, 0.95$ | Detectar **y** localizar con precisión |
+
+Un modelo con mAP@0.5 alto y mAP@[.5:.95] bajo encuentra los objetos pero con cajas imprecisas. Recuerda además que **mAP@0.5** suele ser más interpretable para diagnosticar clases, mientras que **mAP@[.5:.95]** es el estándar para pavonear en comparativas.
+
+### 6.5 La evolución: de R-CNN a los detectores de una etapa
+
+**R-CNN (2014)** — Método clásico de dos etapas: extrae ~2,000 propuestas con *Selective Search*, corre una CNN sobre cada propuesta recortada y redimensionada, y clasifica cada una con SVMs más un regresor de cajas. Es exacto pero lentísimo (decenas de segundos por imagen) porque la CNN se ejecuta 2,000 veces por imagen.
+
+**Fast R-CNN (2015)** — Corre la CNN **una vez** sobre la imagen completa para obtener un mapa de características; las propuestas se proyectan sobre ese mapa y un **RoI Pooling** extrae un vector de tamaño fijo por propuesta. Cambia las SVMs por una cabeza softmax y un regresor de cajas multi-tarea. Reduce el tiempo de segundos a ~1–2 s por imagen. Las propuestas aún vienen de Selective Search.
+
+**Faster R-CNN (2015)** — Reemplaza Selective Search por una **Region Proposal Network (RPN)**: una red convolucional pequeña que desliza **anclas** (*anchors*, cajas de referencia de varios tamaños y proporciones) sobre el mapa de características y predice para cada ancla si hay objeto y cómo ajustar la caja. La RPN y el detector comparten la CNN. Resultado: detección casi en tiempo real (~5–10 FPS en GPU) y el esqueleto de los detectores de dos etapas actuales (Mask R-CNN, Cascade R-CNN).
+
+**Detectores de una etapa.** Eliminan el paso de propuestas y predicen clases y cajas directamente sobre una rejilla densa de anclas o puntos:
+
+- **YOLO (2016)**: divide la imagen en una rejilla $S \times S$; cada celda predice cajas, confianza y clase. Una sola pasada de la red, velocidad de tiempo real. Sus versiones (YOLOv3, YOLOv8, YOLO11) mantienen la filosofía de una etapa.
+- **SSD (2016)**: predicciones sobre mapas de varias escalas con anclas, capturando objetos pequeños y grandes.
+- **RetinaNet (2017)**: identifica el desbalance extremo entre anclas positivas y negativas (unas pocas contienen objeto, casi todas son fondo). Introduce la **Focal Loss**:
+
+<div class="formula-box">
+
+$$\mathrm{FL}(p_t) = -\alpha_t (1 - p_t)^{\gamma} \log(p_t)$$
+
+</div>
+
+El factor $(1 - p_t)^{\gamma}$ (con $\gamma = 2$) reduce la contribución de los ejemplos fáciles (muy bien clasificados) y concentra el gradiente en los difíciles, permitiendo que una etapa iguale la precisión de dos etapas.
+
+**Compromiso de diseño.** Dos etapas suelen sacrificar velocidad por precisión y mejor localización; una etapa prioriza velocidad. La frontera se ha ido difuminando (detectores de una etapa modernos superan a dos etapas clásicos), así que la elección real depende de latencia, tamaño del objeto y presupuesto de cómputo, que medirás con tu propio benchmark.
+
+### 6.6 ¿Qué métrica usar para elegir un detector?
+
+- **mAP@0.5** — diagnóstico rápido por clase; útil cuando la localización aproximada basta (p. ej. conteo o croquis).
+- **mAP@[.5:.95]** — comparación rigurosa y uso donde la caja alimenta otra etapa (medición, recorte para OCR).
+- **AP por clase** — revela clases difíciles; un mAP global de 0.80 puede esconder una clase con AP de 0.35.
+- **Latencia y tamaño** — un detector no vive solo: mide FPS en el hardware objetivo, como en la Sesión 5.
+
+---
+
+## Práctica guiada (Laboratorio)
+
+Implementarás IoU, NMS (por clase) y mAP@0.5 **desde cero con NumPy** sobre un conjunto sintético de detecciones y cajas anotadas. No necesitas descargar nada: el laboratorio corre en cualquier Python con NumPy.
+
+### Paso 1 — IoU entre cajas
+
+```python
+import numpy as np
+
+def iou(box_a, box_b):
+    """IoU between two boxes in (x1, y1, x2, y2) format."""
+    xa1, ya1, xa2, ya2 = box_a
+    xb1, yb1, xb2, yb2 = box_b
+    inter_x1, inter_y1 = max(xa1, xb1), max(ya1, yb1)
+    inter_x2, inter_y2 = min(xa2, xb2), min(ya2, yb2)
+    inter_w = max(0.0, inter_x2 - inter_x1)
+    inter_h = max(0.0, inter_y2 - inter_y1)
+    inter = inter_w * inter_h
+    area_a = max(0.0, xa2 - xa1) * max(0.0, ya2 - ya1)
+    area_b = max(0.0, xb2 - xb1) * max(0.0, yb2 - yb1)
+    union = area_a + area_b - inter
+    return inter / union if union > 0 else 0.0
+
+# Quick sanity checks
+print(iou([0, 0, 10, 10], [0, 0, 10, 10]))   # 1.0 identical
+print(iou([0, 0, 10, 10], [20, 20, 30, 30])) # 0.0 disjoint
+print(iou([0, 0, 10, 10], [5, 0, 15, 10]))   # 1/3 partial overlap
+```
+
+**Observa:** el caso de solapamiento parcial da $50 / 150 = 1/3$. El `max(0.0, ...)` es imprescindible: sin él, cajas disjuntas producen anchos negativos y un área inventada. Este bloque es la base de NMS y de la evaluación.
+
+### Paso 2 — Non-Maximum Suppression por clase
+
+```python
+def nms(boxes, scores, labels, iou_threshold=0.5):
+    """Per-class Non-Maximum Suppression. Returns indices kept."""
+    keep = []
+    for cls in np.unique(labels):
+        idx = np.where(labels == cls)[0]
+        order = idx[np.argsort(-scores[idx])]     # highest confidence first
+        while len(order) > 0:
+            best = order[0]
+            keep.append(best)
+            rest = order[1:]
+            # Keep boxes that do NOT overlap the selected one
+            order = np.array([j for j in rest
+                              if iou(boxes[best], boxes[j]) <= iou_threshold])
+    return np.array(sorted(keep))
+
+boxes = np.array([
+    [100, 100, 200, 220],   # A1: person
+    [105, 102, 205, 218],   # A2: duplicate of A1
+    [102, 98,  198, 215],   # A3: duplicate of A1
+    [300, 300, 420, 460],   # B1: person elsewhere
+    [110, 110, 200, 220],   # C1: backpack overlapping A1 (other class)
+])
+scores = np.array([0.95, 0.88, 0.80, 0.91, 0.85])
+labels = np.array([0, 0, 0, 0, 1])   # 0 = person, 1 = backpack
+
+kept = nms(boxes, scores, labels, iou_threshold=0.5)
+print("Kept indices:", kept)   # A1 (0), B1 (3) and C1 (4) — A2/A3 suppressed
+```
+
+**Observa:** A2 y A3 se suprimen porque su IoU con A1 supera 0.5; C1 **sobrevive** porque aunque se solapa con A1, pertenece a otra clase. El NMS se hace clase por clase: una persona con una mochila es dos objetos válidos. Prueba también con `iou_threshold=0.3` y observa qué cambia.
+
+### Paso 3 — Emparejamiento detección-anotación y conteo TP/FP/FN
+
+```python
+def match_detections(det_boxes, det_scores, det_labels,
+                     gt_boxes, gt_labels, iou_threshold=0.5):
+    """Greedy matching in confidence order. Returns TP/FP arrays and FN count."""
+    order = np.argsort(-det_scores)
+    matched_gt = np.zeros(len(gt_boxes), dtype=bool)
+    tp = np.zeros(len(det_boxes), dtype=bool)
+
+    for i in order:
+        best_iou, best_j = 0.0, -1
+        for j in range(len(gt_boxes)):
+            if matched_gt[j] or gt_labels[j] != det_labels[i]:
+                continue
+            v = iou(det_boxes[i], gt_boxes[j])
+            if v > best_iou:
+                best_iou, best_j = v, j
+        if best_iou >= iou_threshold:
+            tp[i] = True
+            matched_gt[best_j] = True        # each GT can be matched once
+    fn = int((~matched_gt).sum())
+    fp = int((~tp).sum())
+    return tp, fp, fn
+```
+
+**Observa:** cada anotación se asigna **una sola vez**: una segunda caja sobre el mismo objeto es FP. La búsqueda avanza por confianza descendente, igual que en la evaluación estándar de COCO/VOC.
+
+### Paso 4 — AP y mAP@0.5
+
+```python
+def average_precision(tp_flags, scores, num_gt):
+    """AP from a TP indicator vector, sorted by confidence. 11-point interpolation."""
+    order = np.argsort(-scores)
+    tp_sorted = tp_flags[order].astype(float)
+    fp_sorted = 1.0 - tp_sorted
+    cum_tp = np.cumsum(tp_sorted)
+    cum_fp = np.cumsum(fp_sorted)
+    recall = cum_tp / max(num_gt, 1)
+    precision = cum_tp / np.maximum(cum_tp + cum_fp, 1e-9)
+
+    # Make precision monotonically decreasing (envelope)
+    for k in range(len(precision) - 2, -1, -1):
+        precision[k] = max(precision[k], precision[k + 1])
+
+    # 11-point interpolated AP (VOC 2007 style)
+    ap = 0.0
+    for t in np.linspace(0, 1, 11):
+        p = precision[recall >= t]
+        ap += p.max() if len(p) else 0.0
+    return ap / 11.0
+
+# Tiny single-class example: 4 detections ranked by confidence
+# (TP, FP, TP, FP) against 3 real objects
+tp_flags = np.array([True, False, True, False])
+scores = np.array([0.90, 0.85, 0.70, 0.40])
+print("AP:", round(average_precision(tp_flags, scores, num_gt=3), 3))
+```
+
+**Observa:** la interpolación a 11 puntos es la definición VOC; COCO usa una integración más fina (101 puntos). Ambas suavizan la curva y hacen que el AP sea comparable entre modelos. La clave conceptual: el AP premia rankear los TP **arriba** (alta confianza) y los FP **abajo**. En el ejemplo, ordenar bien las detecciones produce un AP notablemente mayor que si las FP estuvieran al principio.
+
+### Paso 5 — Escenario sintético completo
+
+```python
+rng = np.random.default_rng(7)
+
+def make_scenario(n_images=20, n_classes=3):
+    """Build a synthetic detection scenario: GT boxes and noisy predictions."""
+    scenarios = []
+    for _ in range(n_images):
+        n_gt = int(rng.integers(1, 5))
+        gt_boxes, gt_labels = [], []
+        for _ in range(n_gt):
+            x, y = rng.integers(0, 400, size=2)
+            w, h = rng.integers(30, 90, size=2)
+            gt_boxes.append([x, y, x + w, y + h])
+            gt_labels.append(int(rng.integers(0, n_classes)))
+        gt_boxes = np.array(gt_boxes)
+        gt_labels = np.array(gt_labels)
+
+        det_boxes, det_scores, det_labels = [], [], []
+        for k in range(n_gt):
+            # A prediction near some GT: correct or duplicated or shifted
+            j = int(rng.integers(0, n_gt))
+            noise = rng.normal(0, 6, size=4)
+            det_boxes.append(gt_boxes[j] + noise)
+            det_scores.append(float(rng.uniform(0.55, 0.99)))
+            det_labels.append(gt_labels[j] if rng.random() > 0.1
+                              else int(rng.integers(0, n_classes)))
+        # Add some false positives
+        for _ in range(int(rng.integers(0, 3))):
+            x, y = rng.integers(0, 400, size=2)
+            det_boxes.append([x, y, x + 50, y + 50])
+            det_scores.append(float(rng.uniform(0.30, 0.70)))
+            det_labels.append(int(rng.integers(0, n_classes)))
+        scenarios.append((np.array(det_boxes), np.array(det_scores),
+                          np.array(det_labels), gt_boxes, gt_labels))
+    return scenarios
+
+def mean_ap(scenarios, n_classes=3, iou_threshold=0.5):
+    """Compute mAP@iou_threshold and the AP per class for a list of scenarios.
+
+    Each scenario is (det_boxes, det_scores, det_labels, gt_boxes, gt_labels).
+    Contract:
+      1. Run match_detections per image and keep the TP flags and scores.
+      2. For each class c, concatenate TP flags and scores from ALL images,
+         along with the total number of GT boxes of class c.
+      3. Call average_precision ONCE per class with the global arrays.
+      4. Average the per-class AP values and return (mAP, ap_per_class_dict).
+    """
+    raise NotImplementedError("Complete per-class global aggregation (challenge)")
+```
+
+**Observa:** este esqueleto es intencionalmente incompleto: el desafío es implementar la agregación **global por clase**. El error típico es evaluar imagen por imagen; la curva PR se construye una sola vez por clase sobre todas las detecciones ordenadas por confianza, como indica el contrato en el docstring. Prueba tu implementación de `mean_ap` con `make_scenario()` y verifica que el mAP cambie al variar `iou_threshold` de 0.5 a 0.75.
+
+### Paso 6 — Reflexión
+
+1. Si subes el umbral de confianza de 0.5 a 0.9, ¿qué esperas que ocurra con precision, recall y AP? Verifícalo mentalmente y contrástalo con tu implementación.
+2. Un detector reporta mAP@0.5 = 0.88 y mAP@[.5:.95] = 0.52. ¿Qué te dice la brecha entre ambas cifras?
+3. Dos personas apiñadas se detectan como una sola caja. ¿Es un problema de NMS con umbral demasiado alto, demasiado bajo, o del modelo? Argumenta.
+
+---
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+**Consigna.** Completa e implementa **desde cero**, usando solo NumPy (sin `torchvision.ops`, `torchmetrics`, `pycocotools` ni ninguna librería de detección):
+
+1. `iou_matrix(det_boxes, gt_boxes)` vectorizado que devuelva la matriz de IoU $N_{\text{det}} \times N_{\text{gt}}$ (sin bucles anidados).
+2. `nms(boxes, scores, labels, iou_threshold)` por clase, correctamente implementado y probado con los casos del lab más un caso de dos clases solapadas.
+3. `mAP_at(scenarios, iou_threshold)` que evalúe **correctamente** sobre todas las imágenes acumulando por clase: TP/FP en orden de confianza global, curva PR, interpolación a 11 puntos, AP por clase y mAP final. Debe reportar también el AP por clase.
+4. Evalúa el escenario sintético (cámbialo para incluir al menos 5 clases y 50 imágenes) con IoU umbral **0.5** y **0.75**, y reporta la tabla de AP por clase y mAP para ambos. Explica la diferencia con evidencia numérica.
+5. Genera una gráfica de la curva precisión-recall para la peor clase y analiza por qué es la peor: ¿los errores son de localización (cajas desalineadas) o de clasificación (clase confundida)? Construye un mini-análisis de errores con conteos.
+
+**Entregable:** cuaderno con el código, la prueba de NMS (entrada/salida esperada), las tablas de mAP@0.5 y mAP@0.75 con AP por clase, la curva PR y el análisis de errores. Prohibido: importar utilidades de detección de terceros, copiar una implementación literal de un repositorio sin poder explicar cada línea o reportar mAP sin presentar la tabla por clase. Si usas un asistente de IA para revisar, decláralo y demuestra que puedes reproducir el cálculo a mano para un caso pequeño.
+
+</div>
+
+---
+
+## Síntesis
+
+- La **detección** entrega cajas con clase y confianza; el **IoU** mide solapamiento y define cuándo una detección coincide con una anotación.
+- El **NMS por clase** elimina detecciones duplicadas: ordena por confianza y suprime cajas con IoU > umbral respecto a la mejor.
+- **Precision** = TP/(TP+FP), **Recall** = TP/(TP+FN); la curva PR resume el compromiso y su área es **AP**; el promedio por clases es **mAP**, con **mAP@0.5** para detección razonable y **mAP@[.5:.95]** para exigir buena localización.
+- **Dos etapas** (R-CNN → Fast → Faster R-CNN con RPN) priorizan precisión y localización; **una etapa** (YOLO, SSD, RetinaNet con Focal Loss) priorizan velocidad.
+
+Con estas herramientas de evaluación puedes interpretar cualquier detector. La **Sesión 7** entra en **YOLO** en la práctica: inferencia con Ultralytics sobre imágenes, video y cámara, ajuste de umbrales y clases, y análisis de resultados.
+
+---
+
+## Autoevaluación formativa
+
+1. Si subes el umbral de confianza de 0.5 a 0.9, ¿qué esperas que ocurra con precision, recall y AP? Explica.
+2. Un detector reporta mAP@0.5 = 0.88 y mAP@[.5:.95] = 0.52. ¿Qué te dice la brecha entre ambas cifras?
+3. Dos personas apiñadas se detectan como una sola caja. ¿Es un problema de NMS con umbral demasiado alto, demasiado bajo, o del modelo? Argumenta.
+
+---
+
+## Referencias y lecturas sugeridas
+
+- Girshick, R., et al. (2014). Rich Feature Hierarchies for Accurate Object Detection and Semantic Segmentation. *CVPR 2014* (R-CNN).
+- Ren, S., He, K., Girshick, R., & Sun, J. (2015). Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks. *NeurIPS 2015*.
+- Redmon, J., et al. (2016). You Only Look Once: Unified, Real-Time Object Detection. *CVPR 2016*.
+- Lin, T.-Y., et al. (2017). Focal Loss for Dense Object Detection. *ICCV 2017* (RetinaNet).
+- Everingham, M., et al. (2010). The PASCAL Visual Object Classes (VOC) Challenge. *IJCV*.
+- Lin, T.-Y., et al. (2014). Microsoft COCO: Common Objects in Context. *ECCV 2014* (definición de mAP@[.5:.95]).
+- Neubeck, A., & Van Gool, L. (2006). Efficient Non-Maximum Suppression. *ICPR 2006*.
+
+```{=html}
+<div class="evaluacion-formativa">
+  <strong>Respuestas de autoevaluación:</strong>
+  <details>
+    <summary>Ver respuestas</summary>
+    1. Al subir el umbral de confianza se descartan detecciones de baja confianza: la precision tiende a subir (las que quedan son más fiables) y el recall baja (se pierden objetos que solo tenían confianza media). El AP puede cambiar poco si el modelo ya estaba bien calibrado, porque la curva PR reordena y el umbral no la reemplaza; en un modelo mal calibrado, el AP puede bajar al eliminar detecciones verdaderas que estaban al final de la curva.<br>
+    2. La brecha indica que el detector localiza los objetos con cajas razonables a IoU 0.5, pero pierde precisión cuando se exige alineación fina (IoU 0.75+). Las cajas son aproximadas; útil como alarma si la caja alimenta una medición o un recorte.<br>
+    3. Es del modelo, no de NMS: las personas apiñadas son dos objetos reales con cajas solapadas; si el modelo solo produce una caja, no hay dos detecciones que un NMS pueda conservar. Un NMS con umbral demasiado **bajo** podría suprimir una caja correcta si el modelo sí produjo dos, pero con una sola detección el fallo es de recall del modelo (o de anclas/entrenamiento).
+  </details>
+</div>
+```

@@ -1,0 +1,43 @@
+# Acerca de este Curso {.unnumbered}
+
+**Especialización en Computer Vision** está diseñado para quienes quieren dominar la visión por computador con metodologías de ingeniería de software. Basado en la metodología **Statick: 90% práctico, 100% aplicable**, el curso combina fundamentos conceptuales profundos con implementación real en OpenCV, PyTorch y Ultralytics YOLO.
+
+## Objetivo Formativo
+
+Al completar el curso, el estudiante será capaz de:
+
+- Diseñar y ejecutar **pipelines clásicos** de procesamiento de imágenes con OpenCV.
+- Explicar y aplicar **diseño, entrenamiento y evaluación** de CNN con PyTorch.
+- **Entrenar y desplegar** detectores YOLO sobre datasets personalizados.
+- Implementar **segmentación**, **tracking** y **análisis de video** con criterio de ingeniería.
+- Evaluar la pertinencia de **Vision Transformers** y sistemas **multimodales** en problemas reales.
+
+## Enfoque Pedagógico
+
+Cada sesión utiliza una pedagogía activa:
+
+- **Preguntas guía** antes de cada bloque conceptual.
+- **Analogías y diagramas** para reducir la carga cognitiva.
+- **Código comentado** de mínimo a avanzado.
+- **Errores comunes** documentados explícitamente.
+- **Retos anti-IA** que exigen razonamiento propio y transferencia de conocimiento.
+- **Autoevaluación** con respuestas colapsables.
+
+## Sobre el Autor
+
+**Diego Medardo Saavedra García**  
+FullStack Developer | Ethical Hacker | Docente Universitario | Estudiante de Máster
+
+Con más de 10 años de experiencia en desarrollo de software y educación técnica, Diego ha creado este curso con un enfoque en **Arquitectura Limpia**, **Testing**, **Seguridad** y **Pensamiento Crítico**. Su objetivo es formar no solo programadores, sino **Ingenieros** capaces de construir soluciones de visión por computador confiables.
+
+### CV y Portafolio
+
+- **Web**: [statick88.github.io](https://statick88.github.io)
+- **LinkedIn**: [linkedin.com/in/diego-saavedra-developer](https://www.linkedin.com/in/diego-saavedra-developer/)
+- **X (Twitter)**: [x.com/statick_ds](https://x.com/statick_ds)
+- **GitHub**: [github.com/statick88](https://github.com/statick88)
+- **Google Scholar**: [scholar.google.com/citations](https://scholar.google.com/citations?user=getKs_4AAAAJ&hl=es)
+
+## Agradecimientos
+
+A la comunidad open source que mantiene OpenCV, PyTorch y Ultralytics YOLO, y a los estudiantes que inspiran y desafían la pedagogía de este curso.

@@ -1,0 +1,253 @@
+---
+title: "Quiz Módulo 5: Vision Transformers e IA Multimodal"
+subtitle: "Sesiones 11-12 — ViT, Attention, CLIP, BLIP, Zero-Shot, Retrieval"
+author: "Computer Vision - De Píxeles a IA Multimodal"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+---
+
+# Quiz Módulo 5: Vision Transformers e IA Multimodal
+
+**Instrucciones**: Selecciona la respuesta correcta. Cada pregunta tiene una única respuesta válida. Tiempo estimado: 20 minutos.
+
+---
+
+## Pregunta 1 — Patch Embedding en ViT (Bloom: Entender)
+
+ViT divide imagen 224×224 en parches 16×16. ¿Cuántos parches (N) y cuál es la dimensión de secuencia de entrada al Transformer (incluyendo token `[CLS]`)?
+
+A) N=196, secuencia=197  
+B) N=196, secuencia=196  
+C) N=14×14=196, secuencia=196 (sin CLS)  
+D) N=14, secuencia=15  
+
+---
+
+## Pregunta 2 — Positional Embeddings (Bloom: Analizar)
+
+ViT usa **positional embeddings aprendidos** (learned). ¿Qué ocurre si en inferencia usas imagen **448×448** (doble resolución) con modelo entrenado en 224×224?
+
+A) Funciona perfecto — positional embeddings son invariantes a resolución  
+B) **Falla** — positional embeddings tienen tamaño fijo (197, D); requiere interpolación posicional  
+C) Funciona pero precisa reentrenar desde cero  
+D) Solo afecta al token `[CLS]`  
+
+---
+
+## Pregunta 3 — Multi-Head Self-Attention (Bloom: Entender)
+
+En MHSA con `embed_dim=768`, `num_heads=12`: ¿cuál es `head_dim` y forma de Q, K, V por head?
+
+A) head_dim=64; Q,K,V: (B, 12, N, 64)  
+B) head_dim=768; Q,K,V: (B, 12, N, 768)  
+C) head_dim=64; Q,K,V: (B, N, 12, 64)  
+D) head_dim=12; Q,K,V: (B, 64, N, 12)  
+
+---
+
+## Pregunta 4 — Attention Visualization (Bloom: Aplicar)
+
+Para visualizar **qué regiones mira el modelo** al clasificar, extraes atención del token `[CLS]` (índice 0) hacia parches (índices 1:).
+
+El tensor de atención tiene forma `(B, num_heads, N, N)`. ¿Qué slice extraes?
+
+A) `attn[:, :, 0, 1:]` → (B, num_heads, N_patches)  
+B) `attn[:, :, 1:, 0]` → (B, num_heads, N_patches)  
+C) `attn[:, 0, :, :]` → (B, N, N)  
+D) `attn[0, :, :, :]` → (num_heads, N, N)  
+
+---
+
+## Pregunta 5 — Attention Rollout (Bloom: Analizar)
+
+**Attention Rollout** multiplica matrices de atención a través de capas. Antes de multiplicar, se hace: `A' = (A + I) / 2`.
+
+¿Por qué se suma **Identity (I)** y se divide por 2?
+
+A) Para que la matriz sea **doblemente estocástica** (filas y columnas suman 1)  
+B) Para **preservar información residual** (skip connection implícita) y evitar que atención se concentre solo en diagonal  
+C) Para normalizar entre 0 y 1  
+D) Para hacer la matriz simétrica  
+
+---
+
+## Pregunta 6 — CLIP: Contrastive Loss (Bloom: Entender)
+
+CLIP entrena con batch de N pares (imagen, texto). La loss es **simétrica**: Image-to-Text + Text-to-Image.
+
+Para un batch, se construye matriz de similitud `S = I @ T.T` (I: image features, T: text features, ambos normalizados).
+
+La loss **Image-to-Text** para imagen `i` es:
+
+A) `CrossEntropy(S[i, :], target=i)` — la imagen `i` debe matchear con texto `i`  
+B) `MSE(S[i, :], one_hot(i))`  
+C) `BCE(S[i, i], 1) + sum(BCE(S[i, j≠i], 0))`  
+D) `1 - S[i, i]`  
+
+---
+
+## Pregunta 7 — CLIP Zero-Shot Classification (Bloom: Aplicar)
+
+Clasificas imagen con CLIP zero-shot en 100 clases. Usas **prompt engineering**: 80 templates ("a photo of a {}", "a blurry photo of a {}", ...).
+
+¿Cómo se obtiene el score final por clase?
+
+A) Promediar logits sobre templates → `softmax`  
+B) Tomar `max` sobre templates → `softmax`  
+C) Concatenar todos los textos → single forward pass  
+D) Usar solo template "a photo of a {}"  
+
+---
+
+## Pregunta 8 — Image-Text Retrieval Métricas (Bloom: Analizar)
+
+Evalúas retrieval imagen→texto en 5,000 pares. Métricas estándar:
+
+- **Recall@K**: % queries donde ground truth está en top-K
+- **mAP**: mean Average Precision
+
+Si **R@1 = 0.45, R@5 = 0.78, R@10 = 0.89**, ¿qué indica?
+
+A) El modelo **rankea bien** el ground truth en top-10 pero **top-1 es débil** → mejorar fine-tuning / prompt engineering  
+B) El modelo es perfecto  
+C) El dataset tiene errores de anotación  
+D) Métricas no son interpretables  
+
+---
+
+## Pregunta 9 — BLIP: Arquitectura (Bloom: Entender)
+
+BLIP (Bootstrapping Language-Image Pre-training) unifica **entendimiento** (VQA, retrieval) y **generación** (captioning).
+
+Sus tres componentes principales:
+
+A) **Image Encoder (ViT)** + **Text Encoder (BERT)** + **Text Decoder (BERT causal)** — compartiendo pesos encoder/decoder  
+B) Solo Image Encoder + Text Decoder  
+C) CLIP + GPT  
+D) CNN + RNN  
+
+---
+
+## Pregunta 10 — BLIP: CapFilt (Bootstrapping) (Bloom: Analizar)
+
+BLIP usa **CapFilt** (Caption Filtering and Generation) para limpiar datos ruidosos web:
+1. **Captioner** genera captions sintéticos
+2. **Filter** selecciona pares (imagen, texto) de alta calidad (score alto)
+
+¿Qué métrica usa el **Filter** para scoring?
+
+A) **CLIP similarity** (image-text cosine similarity) + **fluency score** (LM perplexity)  
+B) Solo longitud del caption  
+C) BLEU score vs ground truth  
+D) Número de sustantivos  
+
+---
+
+## Pregunta 11 — ViT Variants: Swin Transformer (Bloom: Evaluar)
+
+**Swin Transformer** introduce **ventanas desplazadas (shifted windows)** para atención local + conexión entre ventanas.
+
+Ventaja principal vs ViT estándar (atención global):
+
+A) **Complejidad cuadrática O(N²) → lineal O(N)** respecto a número de parches → escalable a alta resolución  
+B) Elimina positional embeddings  
+C) No necesita `[CLS]` token  
+D) Entrena 10x más rápido en CPU  
+
+---
+
+## Pregunta 12 — Pipeline Multimodal Completo (Bloom: Crear)
+
+Diseñas sistema **búsqueda visual por texto** para e-commerce (1M productos, consultas en lenguaje natural: "vestido rojo floral manga larga").
+
+Pipeline **óptimo** balanceando precisión, latencia (<100ms), y escalabilidad:
+
+A) **CLIP (ViT-B/32) + FAISS (IVF-PQ)** → indexar 1M embeddings imagen, query: text encoder + búsqueda ANN → ~20ms  
+B) BLIP retrieval (cross-attention) para cada query → ~2s por query  
+C) ViT + classifier por cada atributo (color, pattern, sleeve) → 20+ heads  
+D) ResNet-50 + k-NN brute force → ~500ms  
+
+---
+
+## Pregunta 13 — Fine-tuning ViT con LoRA (Bloom: Aplicar)
+
+Fine-tuneas ViT-Base en dataset médico (10k imágenes) usando **LoRA (Low-Rank Adaptation)** rank=16.
+
+¿Qué matrices se adaptan (entrenan) y cuáles se congelan?
+
+A) **Solo LoRA adapters (A, B matrices rank=16) en qkv projections** → ~0.5% parámetros; backbone congelado  
+B) Todo el backbone + head  
+C) Solo últimas 2 capas del encoder  
+D) Solo positional embeddings  
+
+---
+
+## Pregunta 14 — Evaluación de Alineación Imagen-Texto (Bloom: Evaluar)
+
+Generas captions con BLIP y evalúas calidad. Métricas **referencia-free** (sin ground truth):
+
+A) **CLIPScore** (cosine similarity CLIP image-text) + **RefCLIPScore** (referencia)  
+B) BLEU, ROUGE, CIDEr (requieren ground truth)  
+C) Perplexity del language model  
+D) Accuracy de clasificador downstream  
+
+---
+
+## Pregunta 15 — Deployment: ONNX + TensorRT para CLIP (Bloom: Aplicar)
+
+Exportas CLIP (ViT-B/32) a ONNX para TensorRT. El modelo tiene **dos entradas** (imagen, texto) y **dos salidas** (image_features, text_features).
+
+¿Qué configuración **dynamic_axes** es correcta para batch variable?
+
+```python
+dynamic_axes = {
+    'input_image': {0: 'batch'},
+    'input_text': {0: 'batch'},  # input_ids
+    'image_features': {0: 'batch'},
+    'text_features': {0: 'batch'}
+}
+```
+
+A) Correcto — batch dimension dinámica en todas las entradas/salidas  
+B) Incorrecto — `input_text` tiene forma fija (seq_len)  
+C) Incorrecto — solo `input_image` puede ser dinámico  
+D) Incorrecto — requiere `dynamic_axes` por cada head  
+
+---
+
+## Clave de Respuestas
+
+| Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
+|----------|-----------|-----------------|-------------|
+| 1 | A | Sesión 11 | Entender |
+| 2 | B | Sesión 11 | Analizar |
+| 3 | A | Sesión 11 | Entender |
+| 4 | A | Sesión 11 | Aplicar |
+| 5 | B | Sesión 11 | Analizar |
+| 6 | A | Sesión 12 | Entender |
+| 7 | A | Sesión 12 | Aplicar |
+| 8 | A | Sesión 12 | Analizar |
+| 9 | A | Sesión 12 | Entender |
+| 10 | A | Sesión 12 | Analizar |
+| 11 | A | Sesión 11 | Evaluar |
+| 12 | A | Sesión 12 | Crear |
+| 13 | A | Sesión 11 | Aplicar |
+| 14 | A | Sesión 12 | Evaluar |
+| 15 | A | Sesión 12 | Aplicar |
+
+---
+
+## Autoevaluación
+
+- **14-15 correctas**: ✅ Dominio experto — listo para Proyecto Final
+- **12-13 correctas**: ⚠️ Repasar: Attention rollout, CLIP contrastive loss, BLIP CapFilt, Swin
+- **<12 correctas**: 🔴 Revisar Lab 9 y sesiones 11-12 antes del proyecto final
+
+---
+
+::: {.callout-tip}
+**Para profundizar**: Revisa `lab-practicos/9_vit_multimodal.qmd` — implementación ViT from scratch, attention visualization, CLIP/BLIP pipelines, demo Gradio.
+:::

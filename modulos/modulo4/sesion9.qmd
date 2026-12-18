@@ -1,0 +1,430 @@
+---
+title: "Segmentación Semántica e Instancias"
+description: "De cajas a máscaras: segmentación semántica, de instancias y panóptica; pérdidas por píxel (CE y Dice), U-Net con conexiones de salto, DeepLab, Mask R-CNN y modelos fundacionales como SAM"
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+```{=html}
+<div class="sesion-meta">
+  <span class="badge modulo">Módulo 4</span>
+  <span class="badge sesion">Sesión 9 de 12</span>
+  <span class="badge tiempo">⏱️ Tiempo estimado: 5 horas</span>
+  <span class="badge dificultad difficulty-hard">⭐⭐⭐ Nivel de dificultad</span>
+</div>
+```
+
+## Objetivos de aprendizaje
+
+Al finalizar esta sesión, el estudiante será capaz de:
+
+<div class="objetivo-aprendizaje">
+
+1. **Diferenciar** segmentación semántica, de instancias y panóptica, y **elegir** el tipo adecuado para un problema dado.
+2. **Explicar** por qué la segmentación se entrena con pérdidas por píxel y **derivar** la contribución de cada término (entropía cruzada ponderada y Dice) en presencia de desbalance de clases.
+3. **Implementar** una U-Net pequeña en PyTorch para segmentación multiclase sobre datos sintéticos y **entrenarla** con un bucle controlado.
+4. **Calcular e interpretar** IoU y Dice por clase (incluida la clase fondo) y **distinguir** métricas por píxel de métricas por objeto.
+5. **Evaluar** críticamente cuándo usar U-Net, DeepLab, Mask R-CNN o un modelo fundacional (SAM/MobileSAM) según el problema, los datos disponibles y el costo computacional.
+
+</div>
+
+## Prerrequisitos
+
+<div class="prerrequisito">
+
+- **Sesión 4**: CNN, convoluciones, *pooling*, entrenamiento y evaluación, sobreajuste.
+- **Sesión 5**: transferencia de aprendizaje y fine-tuning.
+- **Sesión 6**: IoU, precisión, recall y mAP.
+- **Sesión 1**: transformaciones geométricas y operaciones sobre píxeles con OpenCV.
+- **Entorno**: Python con `numpy`, `opencv-python`, `torch` y `matplotlib` (Colab o local).
+
+</div>
+
+## Activación de conocimientos previos
+
+1. En detección por cajas, el IoU mide el solapamiento entre rectángulos. ¿Cómo lo adaptarías a dos máscaras binarias de la misma imagen?
+2. En una imagen de una línea de producción, el 95 % de los píxeles son fondo. ¿Qué problema tiene entrenar una red con entropía cruzada no ponderada?
+3. Una CNN que clasifica imágenes enteras usa *pooling* y reduce la resolución espacial. ¿Por qué eso es un obstáculo para predecir una máscara del mismo tamaño que la entrada?
+
+---
+
+## Contenido teórico
+
+### 9.1 De cajas a máscaras: tres tipos de segmentación
+
+La detección localiza *dónde* hay un objeto con una caja; la segmentación responde *qué píxeles* pertenecen a cada objeto o clase.
+
+| Tipo | Pregunta que responde | Salida | Ejemplo de uso |
+|------|-----------------------|--------|----------------|
+| **Semántica** | ¿A qué clase pertenece cada píxel? | Máscara del tamaño de la imagen con un id de clase por píxel | Segmentación de carretera, suelo, edificios; tumores vs tejido sano |
+| **De instancias** | ¿A qué **objeto individual** pertenece cada píxel? | Máscara binaria por instancia + clase + id | Conteo de células, cajas en una estantería, vehículos individuales |
+| **Panóptica** | Ambas: cosas contables (instancias) y regiones no contables (semántica) | Cada píxel con etiqueta de clase e id de instancia | Escenas urbanas completas en conducción autónoma |
+
+Un punto sutil: en segmentación **de instancias**, dos vasos vecinos tienen máscaras separadas aunque ambos sean `vaso`; en **semántica**, ambos son simplemente parte de la mancha `vaso` y la red podría fusionarlos.
+
+### 9.2 Pérdidas por píxel: entropía cruzada y Dice
+
+La salida de una red de segmentación es un tensor de logits $z \in \mathbb{R}^{C \times H \times W}$. Se aplica *softmax* por píxel y se compara con la máscara verdadera $y \in \{1,\dots,C\}^{H \times W}$. La **entropía cruzada por píxel ponderada** es:
+
+<div class="formula-box">
+
+$$\mathcal{L}_{\text{CE}} = -\frac{1}{HW}\sum_{i=1}^{HW} \omega_{y_i}\,\log p_{i,\,y_i}$$
+
+</div>
+
+donde $p_{i,c}$ es la probabilidad softmax del píxel $i$ en la clase $c$ y $\omega_c$ es un peso por clase (frecuentemente inverso a su frecuencia). Sin ponderar, el 95 % de píxeles de fondo hace que la red prefiera predecir fondo casi siempre.
+
+El **coeficiente de Dice** mide solapamiento entre la máscara predicha $P$ y la verdadera $G$:
+
+<div class="formula-box">
+
+$$\text{Dice} = \frac{2|P \cap G|}{|P| + |G|}, \qquad \mathcal{L}_{\text{Dice}} = 1 - \frac{1}{C}\sum_{c=1}^{C} \frac{2\sum_i p_{i,c}\,g_{i,c} + \epsilon}{\sum_i p_{i,c} + \sum_i g_{i,c} + \epsilon}$$
+
+</div>
+
+con $\epsilon$ una constante pequeña para evitar división por cero. Dice es robusto al desbalance porque se centra en la región positiva; la CE da gradientes más estables al inicio. Por eso es común combinar $\mathcal{L} = \mathcal{L}_{\text{CE}} + \lambda\,\mathcal{L}_{\text{Dice}}$.
+
+### 9.3 U-Net: codificador, decodificador y conexiones de salto
+
+La **U-Net** (Ronneberger et al., 2015) nació para segmentación biomédica con pocas imágenes etiquetadas y resolvió el problema resolución vs semántica con dos ideas:
+
+1. **Codificador** (contracción): bloques Conv-BN-ReLU + *max pooling* que reducen $H \times W$ y aumentan canales; captura *qué* hay.
+2. **Decodificador** (expansión): *convoluciones transpuestas* que duplican la resolución; reconstruye *dónde* está.
+3. **Conexiones de salto** (*skip connections*): concatenan la salida del codificador, de alta resolución, con la del decodificador en el mismo nivel. Así el decodificador recibe bordes y texturas finas que el cuello de botella comprimió.
+
+<div class="formula-box">
+
+Para una entrada divisible por $2^k$ (p. ej. $96 \times 96$ con $k=2$):
+$$H_{\text{out}} = H_{\text{in}} \cdot 2^k \text{ (ida y vuelta)} \;\Rightarrow\; H = W \text{ moderados y múltiplos de } 2^k.$$
+
+</div>
+
+Una U-Net pequeña con `base = 16` canales y dos niveles de *pooling* tiene unos pocos cientos de miles de parámetros: suficiente para entender el flujo y entrenar en CPU.
+
+### 9.4 DeepLab: convoluciones dilatadas y ASPP
+
+**DeepLab** (Chen et al.) evita perder resolución usando **convoluciones dilatadas** (*atrous*): un kernel $3 \times 3$ con tasa $r$ muestrea píxeles separados $r$ posiciones, ampliando el campo receptivo sin aumentar parámetros ni reducir resolución.
+
+<div class="formula-box">
+
+Campo receptivo efectivo de una convolución $k \times k$ con dilatación $r$: $(k - 1)\,r + 1$.
+
+</div>
+
+El módulo **ASPP** (*Atrous Spatial Pyramid Pooling*) aplica en paralelo convoluciones con varias tasas (p. ej. $r = 1, 6, 12, 18$) más un *pooling* global, y concatena las respuestas. Es útil cuando la escala de los objetos varía mucho. Versiones modernas: DeepLabv3+ añade un decodificador ligero.
+
+### 9.5 Mask R-CNN: instancias sobre detección
+
+**Mask R-CNN** (He et al., 2017) extiende Faster R-CNN añadiendo una rama paralela a la de clasificación y regresión de cajas: predice una máscara binaria $28 \times 28$ para cada propuesta.
+
+- **RoIAlign** reemplaza a RoIPooling: interpola bilinealmente sin cuantizar para alinear correctamente la máscara con la región.
+- Cada instancia tiene caja, clase y máscara → resuelve segmentación de **instancias**.
+- Costo: más pesado que un detector de una etapa; para tiempo real se usan variantes como YOLO-seg.
+
+### 9.6 Modelos fundacionales: SAM y MobileSAM
+
+**Segment Anything (SAM)** (Kirillov et al., 2023) es un modelo entrenado con más de mil millones de máscaras (SA-1B). Es **promptable**: recibe una imagen y un *prompt* (un punto, una caja, una máscara gruesa) y devuelve la máscara del objeto señalado.
+
+- Arquitectura: codificador de imagen pesado (ViT) + codificador de prompts ligero + decodificador de máscaras. El codificador de imagen puede ejecutarse una vez por imagen y reutilizarse con varios prompts.
+- **Cero-shot**: no requiere entrenamiento en tu dominio para segmentar objetos genéricos.
+- **MobileSAM** destila el codificador a un ViT-tiny y permite uso en CPU o dispositivos móviles.
+- **Limitaciones**: no asigna nombres de clase (segmenta "lo que señalas", no "qué es"); puede fallar en objetos muy pequeños o texturas médicas; la calidad depende del prompt; revisa la licencia antes de usarlo comercialmente.
+
+### 9.7 Métricas de evaluación
+
+Para cada clase $c$ se comparan los píxeles verdaderos y predichos:
+
+| Métrica | Fórmula | Interpretación |
+|---------|---------|----------------|
+| **IoU (Jaccard)** | $\mathrm{TP}/(\mathrm{TP}+\mathrm{FP}+\mathrm{FN})$ | Solapamiento; penaliza errores de borde y omisiones |
+| **Dice (F1)** | $2\mathrm{TP}/(2\mathrm{TP}+\mathrm{FP}+\mathrm{FN})$ | Relacionada con IoU: $\text{Dice} = 2\,\mathrm{IoU}/(1+\mathrm{IoU})$ |
+| **Precisión por píxel** | $\text{píxeles correctos}/HW$ | Engañosa con desbalance: predecir todo fondo puede dar 95 % |
+
+Se reporta **por clase** y en promedio (macro), porque la clase minoritaria es la que suele importar. Además:
+
+- **Semántica**: mIoU (*mean IoU*) por clase, a menudo con dos variantes: incluyendo fondo o solo clases de objeto.
+- **Instancias**: se evalúa con máscaras emparejadas a IoU ≥ 0.5 (y umbrales 0.75) usando AP/mAP, análogo a detección.
+- **Error de borde**: un desplazamiento de 2 píxeles en un contorno largo penaliza mucho el IoU; para áreas pequeñas, ese efecto es proporcionalmente mayor.
+
+**Análisis de errores**: separa confusión entre clases (¿qué par se confunde?), falsos negativos (objetos omitidos), falsos positivos (manchas de fondo) y errores de borde (máscara existe pero no coincide). La matriz de confusión a nivel de píxel ayuda a cuantificar la primera.
+
+### 9.8 Aplicaciones y criterios de elección
+
+- **Medicina**: tumores, retinas, órganos (U-Net/DeepLab con datos escasos y anotadores expertos; validación rigurosa por paciente).
+- **Teledetección**: cultivos, deforestación, edificios (imágenes de satélite, clases desbalanceadas, IA sobre mapas de alta resolución).
+- **Industria**: defectos en superficies, conteo de piezas, control de calidad (clases raras → Dice y pesos de clase).
+- **Conducción y robótica**: carretera, peatones, obstáculos (panóptica o instancias; restricciones de latencia en tiempo real).
+
+Criterios para elegir herramienta:
+
+1. ¿Necesitas separar instancias individuales? → Mask R-CNN, YOLO-seg o SAM con cajas/puntos.
+2. ¿Solo necesitas regiones por clase? → U-Net o DeepLab/segmentation head.
+3. ¿Pocos datos etiquetados en tu dominio? → *transfer learning* (encoder preentrenado) o SAM con prompts para acelerar etiquetado.
+4. ¿Sin tiempo de entrenamiento y objetos genéricos? → SAM/MobileSAM con prompts; descarta si necesitas clases semánticas específicas.
+5. ¿Presupuesto de latencia estricto? → modelos pequeños (U-Net base baja, MobileSAM, YOLO-seg-n) y resolución reducida.
+
+---
+
+## Práctica guiada (Laboratorio)
+
+Construirás una U-Net pequeña que segmenta **círculos** (clase 1) y **cuadrados** (clase 2) sobre fondo (clase 0) en imágenes sintéticas de $96 \times 96$, y la evaluarás con IoU y Dice por clase. Todo corre en CPU.
+
+### Paso 1 — Dataset sintético de máscaras
+
+```python
+import numpy as np
+import cv2
+import torch
+import torch.nn as nn
+from torch.utils.data import Dataset, DataLoader
+
+def make_sample(rng):
+    """96x96 gris con un círculo (1) o un cuadrado (2) sobre fondo (0)."""
+    H = W = 96
+    img = rng.integers(25, 50, size=(H, W), dtype=np.uint8)
+    mask = np.zeros((H, W), dtype=np.uint8)
+    cls = int(rng.integers(1, 3))
+    half = int(rng.integers(8, 20))
+    cx = int(rng.integers(half + 2, W - half - 2))
+    cy = int(rng.integers(half + 2, H - half - 2))
+    if cls == 1:
+        cv2.circle(img, (cx, cy), half, 200, -1)
+        cv2.circle(mask, (cx, cy), half, 1, -1)
+    else:
+        cv2.rectangle(img, (cx - half, cy - half), (cx + half, cy + half), 200, -1)
+        cv2.rectangle(mask, (cx - half, cy - half), (cx + half, cy + half), 2, -1)
+    img = cv2.GaussianBlur(img, (3, 3), 0.8)
+    return img, mask
+
+class ShapesSeg(Dataset):
+    def __init__(self, n=400, seed=0):
+        rng = np.random.default_rng(seed)
+        self.items = [make_sample(rng) for _ in range(n)]
+    def __len__(self):
+        return len(self.items)
+    def __getitem__(self, i):
+        img, mask = self.items[i]
+        x = torch.from_numpy(img.astype(np.float32) / 255.0)[None]  # (1, H, W)
+        y = torch.from_numpy(mask.astype(np.int64))                  # (H, W)
+        return x, y
+
+train_ds = ShapesSeg(n=600, seed=1)
+val_ds = ShapesSeg(n=120, seed=2)
+train_dl = DataLoader(train_ds, batch_size=16, shuffle=True)
+val_dl = DataLoader(val_ds, batch_size=32)
+
+xb, yb = train_ds[0]
+print("Imagen:", xb.shape, "| Máscara:", yb.shape, "| Clases únicas:", yb.unique().tolist())
+```
+
+### Paso 2 — U-Net pequeña
+
+```python
+class ConvBlock(nn.Module):
+    def __init__(self, in_ch, out_ch):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Conv2d(in_ch, out_ch, 3, padding=1),
+            nn.BatchNorm2d(out_ch),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(out_ch, out_ch, 3, padding=1),
+            nn.BatchNorm2d(out_ch),
+            nn.ReLU(inplace=True),
+        )
+    def forward(self, x):
+        return self.net(x)
+
+class SmallUNet(nn.Module):
+    def __init__(self, in_ch=1, num_classes=3, base=16):
+        super().__init__()
+        self.enc1 = ConvBlock(in_ch, base)
+        self.enc2 = ConvBlock(base, base * 2)
+        self.bottleneck = ConvBlock(base * 2, base * 4)
+        self.pool = nn.MaxPool2d(2)
+        self.up2 = nn.ConvTranspose2d(base * 4, base * 2, 2, stride=2)
+        self.dec2 = ConvBlock(base * 4, base * 2)
+        self.up1 = nn.ConvTranspose2d(base * 2, base, 2, stride=2)
+        self.dec1 = ConvBlock(base * 2, base)
+        self.head = nn.Conv2d(base, num_classes, 1)
+
+    def forward(self, x):
+        e1 = self.enc1(x)                            # (B, base, 96, 96)
+        e2 = self.enc2(self.pool(e1))                # (B, 2*base, 48, 48)
+        b = self.bottleneck(self.pool(e2))           # (B, 4*base, 24, 24)
+        d2 = self.dec2(torch.cat([self.up2(b), e2], dim=1))
+        d1 = self.dec1(torch.cat([self.up1(d2), e1], dim=1))
+        return self.head(d1)                         # (B, 3, 96, 96)
+
+model = SmallUNet()
+print("Parámetros:", sum(p.numel() for p in model.parameters()))
+print("Salida:", model(torch.zeros(2, 1, 96, 96)).shape)
+```
+
+### Paso 3 — Pérdida combinada CE + Dice
+
+```python
+class DiceLoss(nn.Module):
+    def __init__(self, num_classes=3, eps=1e-6):
+        super().__init__()
+        self.C, self.eps = num_classes, eps
+    def forward(self, logits, target):
+        probs = torch.softmax(logits, dim=1)                        # (B, C, H, W)
+        onehot = torch.nn.functional.one_hot(target, self.C)
+        onehot = onehot.permute(0, 3, 1, 2).float()
+        dice_sum = 0.0
+        for c in range(self.C):
+            p, g = probs[:, c], onehot[:, c]
+            dice_sum += (2 * (p * g).sum() + self.eps) / (p.sum() + g.sum() + self.eps)
+        return 1 - dice_sum / self.C
+
+# Pesos por clase: el fondo domina la imagen; damos más peso a las clases objeto.
+ce_loss = nn.CrossEntropyLoss(weight=torch.tensor([0.5, 2.0, 2.0]))
+dice_loss = DiceLoss(num_classes=3)
+
+def total_loss(logits, target):
+    return ce_loss(logits, target) + dice_loss(logits, target)
+
+xb, yb = next(iter(train_dl))
+print("Pérdida inicial:", round(float(total_loss(model(xb), yb)), 4))
+```
+
+### Paso 4 — Entrenamiento
+
+```python
+def train_one_epoch(model, loader, opt):
+    model.train()
+    running = 0.0
+    for xb, yb in loader:
+        opt.zero_grad()
+        logits = model(xb)
+        loss = total_loss(logits, yb)
+        loss.backward()
+        opt.step()
+        running += loss.item() * xb.size(0)
+    return running / len(loader.dataset)
+
+@torch.no_grad()
+def evaluate(model, loader, num_classes=3):
+    """Devuelve IoU y Dice por clase + matriz de confusión de píxeles."""
+    model.eval()
+    conf = torch.zeros(num_classes, num_classes, dtype=torch.long)
+    for xb, yb in loader:
+        pred = model(xb).argmax(dim=1)                      # (B, H, W)
+        for t, p in zip(yb.view(-1), pred.view(-1)):
+            conf[int(t), int(p)] += 1
+    tp = conf.diag().float()
+    fp = conf.sum(0).float() - tp
+    fn = conf.sum(1).float() - tp
+    iou = (tp / (tp + fp + fn + 1e-6)).tolist()
+    dice = (2 * tp / (2 * tp + fp + fn + 1e-6)).tolist()
+    return iou, dice, conf
+
+opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+history = []
+for epoch in range(1, 9):
+    tl = train_one_epoch(model, train_dl, opt)
+    iou, dice, _ = evaluate(model, val_dl)
+    history.append((epoch, tl, sum(iou) / len(iou)))
+    print(f"Época {epoch} | loss {tl:.4f} | mIoU val {sum(iou)/len(iou):.3f}")
+
+iou, dice, conf = evaluate(model, val_dl)
+names = ["fondo", "círculo", "cuadrado"]
+for c in range(3):
+    print(f"{names[c]:9s} IoU={iou[c]:.3f} Dice={dice[c]:.3f}")
+print("Matriz de confusión (filas=verdad, columnas=pred):\n", conf.numpy())
+```
+
+### Paso 5 — Inspección visual de predicciones
+
+```python
+import matplotlib.pyplot as plt
+
+@torch.no_grad()
+def show_preds(model, ds, n=4):
+    model.eval()
+    fig, axes = plt.subplots(n, 3, figsize=(7, 2.3 * n))
+    for i in range(n):
+        x, y = ds[i]
+        pred = model(x[None]).argmax(dim=1)[0]
+        axes[i, 0].imshow(x[0], cmap="gray"); axes[i, 0].set_title("Imagen")
+        axes[i, 1].imshow(y, cmap="tab10", vmin=0, vmax=2); axes[i, 1].set_title("Verdad")
+        axes[i, 2].imshow(pred, cmap="tab10", vmin=0, vmax=2); axes[i, 2].set_title("Predicción")
+        for j in range(3):
+            axes[i, j].axis("off")
+    plt.tight_layout(); plt.show()
+
+show_preds(model, val_ds)
+```
+
+### Paso 6 — Reflexión
+
+1. ¿Qué clase tiene el IoU más bajo y por qué sospechas que ocurre (tamaño, forma, borde)?
+2. Si eliminaras `weight` de `CrossEntropyLoss`, ¿qué esperarías que pasara con el recall de las clases 1 y 2? Diseña el experimento mental y luego compruébalo.
+3. La matriz de confusión suma filas = píxeles verdaderos de esa clase. ¿En qué dirección leerías la confusión entre círculo y cuadrado?
+4. ¿Por qué el decodificador no puede reconstruir bien las máscaras sin las conexiones de salto? Menciona una consecuencia visual concreta de quitar `torch.cat`.
+
+---
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+**Consigna.** Modifica la U-Net del laboratorio y **compara cuantitativamente al menos dos versiones** con un protocolo controlado. Debes entregar código propio, métricas y un análisis que explique las diferencias, no solo una tabla.
+
+1. **Elige una modificación estructural o de entrenamiento** y justifícala: (a) quitar las *skip connections*; (b) cambiar la pérdida (solo CE vs solo Dice vs CE+Dice); (c) cambiar pesos de clase; (d) añadir un nivel de *pooling* adicional; (e) añadir un *attention gate* o bloque residual; (f) cambiar `base` de 16 a 8 o 32.
+2. **Protocolo controlado**: mismo split, mismas semillas (fija `torch.manual_seed`, `np.random.seed`, `random.seed`), mismo número de épocas y optimizador. Corre **3 semillas** por configuración y reporta media ± desviación estándar.
+3. **Métricas**: IoU y Dice por clase en validación, mIoU incluyendo y excluyendo fondo, y al menos una métrica de error de borde o de área (p. ej. diferencia media de área entre máscara predicha y verdadera).
+4. **Análisis**: muestra 3 casos donde la versión modificada falle peor que la original y 2 donde mejore; describe el patrón. Explica la diferencia observada en términos del mecanismo (p. ej. "sin skip, el decodificador pierde bordes tras dos *pooling*").
+5. **Conclusión**: decide qué versión usarías en un problema real con esa forma de datos y bajo qué costo (parámetros, tiempo por época).
+
+**Entregable:** cuaderno con implementación de la U-Net modificada, tabla comparativa (media ± std), gráficas de entrenamiento y análisis visual de errores. **Prohibido:** reportar solo el mejor resultado sin su variabilidad, comparar configuraciones con distinto número de épocas/splits sin declararlo, o copiar una U-Net de un tutorial sin poder explicar cada bloque. Si usas un asistente de IA, decláralo y demuestra con tus palabras por qué `torch.cat` en la U-Net concatena canales y no píxeles.
+
+</div>
+
+---
+
+## Síntesis
+
+- La **segmentación semántica** etiqueta cada píxel por clase; la **de instancias** separa objetos individuales; la **panóptica** combina ambas.
+- Las pérdidas por píxel importan: **CE ponderada** sufre menos con desbalance cuando se pondera por clase, **Dice** optimiza solapamiento; combinarlas suele ser mejor que cada una por separado.
+- **U-Net** resuelve el conflicto resolución/semántica con codificador, decodificador y conexiones de salto; **DeepLab** usa convoluciones dilatadas y ASPP; **Mask R-CNN** añade máscaras por instancia sobre detección; **SAM/MobileSAM** segmentan con *prompts* en modo cero-shot pero no nombran clases.
+- Se evalúa con **IoU y Dice por clase**, mIoU y, en instancias, mAP de máscaras; la precisión por píxel puede engañar con desbalance.
+- El análisis de errores debe separar confusión entre clases, falsos negativos, falsos positivos y errores de borde.
+
+En la **Sesión 10** darás el salto de una imagen aislada al **video**: seguimiento de objetos entre fotogramas, conteo por líneas y análisis con detecciones persistentes.
+
+---
+
+## Autoevaluación formativa
+
+1. ¿Qué diferencia hay entre segmentación semántica y de instancias cuando hay dos `vaso` juntos en la mesa?
+2. Una imagen tiene 90 % de fondo, 8 % de clase A y 2 % de clase B. Un modelo predice todo fondo y obtiene 90 % de precisión por píxel. ¿Qué métrica o análisis expone que es inútil?
+3. Explica con tus palabras para qué sirve una conexión de salto en U-Net y qué ocurre si quitas todas.
+4. ¿Cuándo elegirías SAM con prompts en lugar de entrenar una U-Net para un proyecto nuevo?
+
+---
+
+## Referencias y lecturas sugeridas
+
+- Ronneberger, O., Fischer, P., & Brox, T. (2015). U-Net: Convolutional Networks for Biomedical Image Segmentation. *MICCAI 2015*.
+- He, K., Gkioxari, G., Dollár, P., & Girshick, R. (2017). Mask R-CNN. *ICCV 2017*.
+- Chen, L.-C., Papandreou, G., Kokkinos, I., Murphy, K., & Yuille, A. L. (2018). DeepLab: Semantic Image Segmentation with Deep Convolutional Nets, Atrous Convolution, and Fully Connected CRFs. *IEEE TPAMI*, 40(4), 834–848.
+- Kirillov, A., et al. (2023). Segment Anything. *ICCV 2023*.
+- Zhang, C., et al. (2023). Fast Segment Anything / MobileSAM. *arXiv:2306.12156*.
+- Jha, D., et al. (2020). ResUNet++: An Advanced Architecture for Medical Image Segmentation. *ISM 2019*.
+- Sudre, C. H., Li, W., Vercauteren, T., Ourselin, S., & Cardoso, M. J. (2017). Generalised Dice Overlap as a Deep Learning Loss Function for Highly Unbalanced Segmentations. *MICCAI-DLMIA 2017*.
+- Documentación de U-Net en PyTorch: <https://pytorch.org/tutorials/beginner/basics/data_tutorial.html>
+
+```{=html}
+<div class="evaluacion-formativa">
+  <strong>Respuestas de autoevaluación:</strong>
+  <details>
+    <summary>Ver respuestas</summary>
+    1. En semántica ambos vasos son píxeles de la clase <code>vaso</code> y la máscara no distingue cuántos hay; en instancias cada vaso recibe una máscara separada con su propio id, permitiendo contarlos y medirlos individualmente.<br>
+    2. IoU/Dice por clase: la clase A y la clase B tendrían IoU ≈ 0 y Dice ≈ 0 (sin TP), y la matriz de confusión mostraría los falsos negativos. Reportar el mIoU macro o el análisis por clase deja expuesto que el modelo no segmenta ningún objeto; la precisión por píxel queda inflada por el fondo.<br>
+    3. La conexión de salto concatena las características de alta resolución del codificador con las del decodificador, recuperando bordes y detalles que el <em>pooling</em> comprimió. Sin ellas, el decodificador debe reconstruir la localización desde representaciones muy reducidas y las máscaras salen gruesas, con bordes suavizados/desplazados o directamente inexistentes en objetos pequeños (peor IoU y Dice de borde).<br>
+    4. Cuando necesitas segmentar objetos genéricos con pocos datos etiquetados en tu dominio, o para acelerar el etiquetado (usar SAM para generar máscaras y revisarlas). No es la mejor opción si necesitas clasificación semántica específica por clase (SAM no nombra clases), si el dominio es muy especial (médico, térmico) o si necesitas latencia muy baja y no puedes pagar el codificador.</details>
+</div>
+```

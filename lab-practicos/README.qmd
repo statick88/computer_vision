@@ -1,0 +1,38 @@
+# Laboratorios Prácticos {.unnumbered}
+
+Los laboratorios son el eje del curso. Cada laboratorio acompaña una o más sesiones y está diseñado para ejecutarse en **Google Colab** (GPU T4) o en tu entorno local configurado según [Configuración del Entorno](../SETUP.qmd).
+
+## Cómo trabajar un laboratorio
+
+1. Lee la sesión relacionada antes de comenzar.
+2. Copia cada bloque de código en una celda de Colab y ejecútalo en orden.
+3. **Modifica parámetros** y observa cómo cambian los resultados; no solo copies y pegues.
+4. Completa los entregables del final y guarda tu notebook en tu repositorio personal con una conclusión breve.
+5. Si te bloqueas, consulta la documentación oficial y los ejemplos de la sesión. No pegues código de IA que no puedas explicar.
+
+::: {.callout-note}
+## Entregables y rúbrica pública
+
+Cada laboratorio incluye una sección **Entregables y rúbrica**. Los criterios son públicos y puedes usarlos para autoevaluarte antes de entregar.
+:::
+
+## Mapa de laboratorios
+
+| Lab | Sesión(es) | Tema central | Herramientas | Tiempo estimado |
+|-----|------------|--------------|--------------|-----------------|
+| [Lab 1](1_opencv_fundamentos.qmd) | S1 | Fundamentos de OpenCV | OpenCV, NumPy | 2–3 h |
+| [Lab 2](2_caracteristicas_matching.qmd) | S2 | Bordes, contornos y feature matching | OpenCV, ORB/SIFT | 2–3 h |
+| [Lab 3](3_cnn_pytorch.qmd) | S3–S4 | Entrenamiento de una CNN en PyTorch | PyTorch, torchvision | 3–4 h |
+| [Lab 4](4_transfer_learning.qmd) | S5 | Transfer learning y fine-tuning | PyTorch, torchvision | 2–3 h |
+| [Lab 5](5_yolo_inferencia.qmd) | S7 | Inferencia YOLO en imagen y video | Ultralytics YOLO, OpenCV | 2 h |
+| [Lab 6](6_yolo_custom.qmd) | S8 | Entrenamiento YOLO con dataset propio | Ultralytics YOLO | 4–5 h |
+| [Lab 7](7_segmentacion_unet.qmd) | S9 | Segmentación semántica con U-Net | PyTorch | 3–4 h |
+| [Lab 8](8_tracking_video.qmd) | S10 | Tracking y video analytics | YOLO, OpenCV, NumPy | 2–3 h |
+| [Lab 9](9_vit_multimodal.qmd) | S11–S12 | ViT, CLIP y modelos multimodales | PyTorch, Transformers | 3 h |
+
+## Recomendaciones generales
+
+- **Fija semillas** (`random`, `numpy`, `torch`) cuando compares experimentos.
+- **Registra cada experimento**: hiperparámetros, tiempo de ejecución y métrica principal.
+- **Guarda artefactos**: modelos entrenados, figuras y métricas en una carpeta `outputs/` de tu proyecto.
+- En Colab, recuerda que el disco se borra al cerrar la sesión: descarga o copia a Drive lo que necesites conservar.

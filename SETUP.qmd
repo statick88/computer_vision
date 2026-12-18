@@ -1,0 +1,174 @@
+# Configuración del Entorno de Trabajo {.unnumbered}
+
+Antes de comenzar, necesitas un entorno donde ejecutar código de visión por computador. Tienes **dos opciones**: Google Colab (recomendada para empezar) o tu equipo local (recomendada para proyectos finales).
+
+::: {.callout-tip}
+## Por qué este capítulo es CRÍTICO
+
+Sin un entorno funcional no podrás ejecutar los laboratorios ni entrenar modelos. Configurarlo bien **desde el inicio** te ahorrará horas de errores por dependencias, versiones o falta de GPU.
+:::
+
+## Opción 1: Google Colab (Recomendada)
+
+Google Colab permite ejecutar notebooks en la nube con **GPU gratuita** (sujeta a disponibilidad) y sin instalar nada localmente.
+
+### Pasos básicos
+
+1. Abre [colab.research.google.com](https://colab.research.google.com) con una cuenta de Google.
+2. Crea un **nuevo notebook** o abre el enlace del laboratorio que estés realizando.
+3. Habilita la GPU: `Entorno de ejecución` → `Cambiar tipo de entorno de ejecución` → `GPU (T4)`.
+4. Verifica la GPU:
+
+```python
+import torch
+
+print("PyTorch:", torch.__version__)
+print("CUDA disponible:", torch.cuda.is_available())
+if torch.cuda.is_available():
+    print("GPU:", torch.cuda.get_device_name(0))
+```
+
+### Instalar las librerías del curso
+
+Los notebooks de Colab suelen incluir OpenCV y PyTorch, pero **Ultralytics** debes instalarlo:
+
+```python
+%pip install -q ultralytics opencv-python matplotlib scikit-learn
+```
+
+::: {.callout-warning}
+## Colab no guarda tus archivos para siempre
+
+Los archivos descargados o creados en Colab se pierden al cerrar la sesión. Guarda tus resultados en **Google Drive** o descárgalos antes de salir.
+:::
+
+## Opción 2: Entorno Local
+
+### 1. Crear un entorno virtual
+
+```bash
+python3 -m venv cv-env
+source cv-env/bin/activate   # Linux / macOS
+# cv-env\Scripts\activate    # Windows PowerShell
+```
+
+### 2. Instalar dependencias
+
+```bash
+pip install --upgrade pip
+pip install opencv-python numpy matplotlib scikit-learn
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+pip install ultralytics
+```
+
+::: {.panel-tabset}
+## Verificación
+
+```python
+import cv2
+import torch
+import ultralytics
+
+print("OpenCV:", cv2.__version__)
+print("PyTorch:", torch.__version__)
+print("Ultralytics:", ultralytics.__version__)
+```
+
+## GPU NVIDIA
+
+```python
+print("CUDA disponible:", torch.cuda.is_available())
+print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "Ninguna")
+```
+
+## Apple Silicon (macOS)
+
+```python
+print("MPS disponible:", torch.backends.mps.is_available())
+# En Apple Silicon puedes usar el dispositivo "mps" en lugar de "cuda".
+```
+
+:::
+
+### 3. Verificar OpenCV con una imagen de prueba
+
+```python
+import cv2
+import numpy as np
+
+# Crear una imagen sintética de 200x200 con 3 canales (BGR)
+img = np.zeros((200, 200, 3), dtype=np.uint8)
+img[:, :, 1] = 200  # canal verde
+
+cv2.imshow("Prueba", img)
+cv2.waitKey(0)
+cv2.destroyAllWindows()
+```
+
+::: {.callout-note}
+## ¿Dónde ejecutar código fuera de Colab?
+
+Si estás en un JupyterLab, VS Code con extensión Jupyter o un script `.py`, los ejemplos del curso funcionan igual. Solo evita `cv2.imshow` en entornos sin ventana (servidores, Colab); ahí usa `matplotlib` para visualizar:
+
+```python
+import matplotlib.pyplot as plt
+
+plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+plt.axis("off")
+plt.show()
+```
+:::
+
+## Convención de Código del Curso
+
+- Los nombres de variables, funciones, clases y archivos se escriben en **inglés**.
+- Los comentarios y textos didácticos se presentan en **español**.
+- Usa siempre `cv2.imread`, `cv2.cvtColor` y `cv2.imshow` sabiendo que OpenCV trabaja en **BGR**, no en RGB.
+- Fija semillas aleatorias cuando compares experimentos:
+
+```python
+import random
+import numpy as np
+import torch
+
+seed = 42
+random.seed(seed)
+np.random.seed(seed)
+torch.manual_seed(seed)
+```
+
+## Preguntas de Comprensión
+
+::: {.callout-question collapse="true"}
+## ⭐ Pregunta 1
+
+¿Por qué OpenCV usa **BGR** en lugar de RGB y qué consecuencias prácticas tiene al pasar imágenes a modelos entrenados con librerías como PIL?
+
+**Pista**: piensa en cómo se cargan imágenes con `cv2.imread` y con `PIL.Image.open`.
+
+**Respuesta**: OpenCV mantiene el orden BGR por razones históricas y de rendimiento. Los modelos entrenados con PIL/ImageNet esperan **RGB**. Si pasas una imagen BGR directamente al modelo, los colores se interpretan al revés y la precisión cae. Debes convertirla con `cv2.cvtColor(img, cv2.COLOR_BGR2RGB)`.
+:::
+
+::: {.callout-question collapse="true"}
+## ⭐ Pregunta 2
+
+En Colab, ¿cómo activas la GPU y cómo verificas que PyTorch realmente la está usando? ¿Qué evidencia exacta devuelve cada comprobación?
+
+**Respuesta**: Se activa desde `Entorno de ejecución` → `Cambiar tipo de entorno de ejecución` → `GPU (T4)`. Se verifica con `torch.cuda.is_available()` (devuelve `True`) y `torch.cuda.get_device_name(0)` (devuelve, por ejemplo, `Tesla T4`). Además, `torch.tensor([1.0]).to("cuda").device` devuelve `device(type='cuda', index=0)`.
+:::
+
+## Desafío de Ingeniería (Anti-IA)
+
+::: {.anti-ia-challenge}
+**CASO REAL**: Tu equipo tiene máquinas con Windows, macOS Apple Silicon y Linux con GPU NVIDIA. Necesitan un entorno reproducible para los laboratorios del curso.
+
+Tu misión: propón una estrategia de entorno por sistema operativo que **evite conflictos de versiones** y explique cómo verificarías la instalación en cada uno. No copies un `requirements.txt` de internet sin justificar cada dependencia.
+
+**Premio**: la instalación limpia y reproducible será tu base para todo el curso.
+:::
+
+## Ejercicios
+
+1. Configura Google Colab e instala Ultralytics. Ejecuta la verificación de versión y guarda una captura del resultado.
+2. Crea un entorno local con `venv` y verifica OpenCV, PyTorch y Ultralytics.
+3. Genera una imagen sintética de 300×300 con un rectángulo rojo y guárdala como `test.png` con `cv2.imwrite`.

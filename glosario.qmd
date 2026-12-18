@@ -1,0 +1,128 @@
+# Glosario de Términos (Computer Vision) {#sec-glosario}
+
+Glosario técnico con referencias cruzadas a las sesiones donde se cubre cada concepto en profundidad.
+
+## A
+
+- **Activación (función de activación)**: Función no lineal (`ReLU`, `sigmoid`, `softmax`) aplicada a la salida de una neurona para introducir no linealidad en la red. → Ver: [Sesión 3](modulos/modulo2/sesion3.qmd)
+- **Anchor box (ancla)**: Caja de referencia de tamaño y proporción predefinidos que un detector usa para localizar objetos en una celda de la cuadrícula. → Ver: [Sesión 6](modulos/modulo3/sesion6.qmd)
+- **Attention (atención)**: Mecanismo que pondera la importancia relativa de cada token (o parche de imagen) respecto a los demás mediante consultas, llaves y valores. → Ver: [Sesión 11](modulos/modulo5/sesion11.qmd)
+- **Aumento de datos (Data Augmentation)**: Técnicas de transformación (rotación, recorte, cambio de brillo, mixup) aplicadas en entrenamiento para ampliar la diversidad del dataset y reducir el sobreajuste. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+
+## B
+
+- **Backpropagation (retropropagación)**: Algoritmo que aplica la regla de la cadena para calcular el gradiente de la pérdida respecto a cada peso de la red, desde la salida hacia la entrada. → Ver: [Sesión 3](modulos/modulo2/sesion3.qmd)
+- **Batch (lote)**: Subconjunto de ejemplos que se procesa junto en una iteración de entrenamiento. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **Bounding box (caja delimitadora)**: Rectángulo que encierra un objeto detectado, representado por `(x, y, w, h)` o `(x1, y1, x2, y2)` y una clase con su confianza. → Ver: [Sesión 6](modulos/modulo3/sesion6.qmd)
+
+## C
+
+- **Canny (detector de bordes)**: Algoritmo de cuatro etapas (suavizado, gradiente, supresión de no-máximos, umbralización por histéresis) que produce bordes finos y bien localizados. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+- **CNN (Red Neuronal Convolucional)**: Arquitectura compuesta por capas convolucionales, de pooling y totalmente conectadas que aprende características jerárquicas de imágenes. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **Contorno**: Curva continua de puntos que delimita la frontera de un objeto en una imagen binaria. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+- **Convolución**: Operación que desliza un kernel sobre la imagen calculando productos punto a punto y sumas para producir un mapa de características. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **Cross-entropy (entropía cruzada)**: Función de pérdida estándar para clasificación que penaliza la probabilidad asignada a la clase correcta. → Ver: [Sesión 3](modulos/modulo2/sesion3.qmd)
+
+## D
+
+- **Descriptor (feature descriptor)**: Representación numérica (ORB, SIFT, HOG) de un keypoint que permite comparar y emparejar características entre imágenes. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+- **Dice (coeficiente de Dice)**: Métrica de solapamiento para segmentación, `2|A∩B| / (|A|+|B|)`, especialmente útil cuando las clases están desbalanceadas. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
+- **Dropout**: Técnica de regularización que desactiva aleatoriamente neuronas durante el entrenamiento para evitar sobreajuste. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+
+## E
+
+- **Época (epoch)**: Pasada completa sobre todo el dataset de entrenamiento. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **Embedding**: Representación vectorial densa y de baja dimensión de un dato (parche, texto, clase) que captura similitud semántica. → Ver: [Sesión 11](modulos/modulo5/sesion11.qmd)
+- **Erosion (erosión)**: Operación morfológica que reduce el área de los objetos blancos para eliminar ruido pequeño o separar objetos conectados. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+
+## F
+
+- **Feature matching**: Proceso de emparejar descriptores entre dos imágenes mediante búsqueda por distancia (fuerza bruta o FLANN) y filtrado de buenos matches. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+- **Feature map (mapa de características)**: Salida de una operación convolucional que indica en qué regiones de la imagen se activa un filtro. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **Fine-tuning**: Ajuste de los pesos de un modelo preentrenado (todas las capas o las últimas) sobre un dataset nuevo y específico. → Ver: [Sesión 5](modulos/modulo2/sesion5.qmd)
+- **FLOPs**: Operaciones de punto flotante; unidad para medir el costo computacional de una arquitectura. → Ver: [Sesión 5](modulos/modulo2/sesion5.qmd)
+
+## G
+
+- **Gradiente descendente (Gradient Descent)**: Algoritmo iterativo que actualiza los parámetros en la dirección negativa del gradiente de la pérdida. → Ver: [Sesión 3](modulos/modulo2/sesion3.qmd)
+- **Gray (escala de grises)**: Imagen de un solo canal donde cada píxel representa intensidad luminosa (por convención `0.299R + 0.587G + 0.114B`). → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+
+## H
+
+- **Hough (transformada de Hough)**: Técnica que mapea píxeles de bordes a un espacio de parámetros para detectar rectas o círculos. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+- **HSV (Hue, Saturation, Value)**: Espacio de color que separa el tono (H) de la saturación y el brillo, útil para segmentar por color bajo cambios de iluminación. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+
+## I
+
+- **IoU (Intersection over Union)**: Métrica de solapamiento entre dos cajas o máscaras: área de la intersección dividida por el área de la unión. → Ver: [Sesión 6](modulos/modulo3/sesion6.qmd)
+- **Inferencia**: Ejecución de un modelo ya entrenado para producir predicciones sobre datos nuevos. → Ver: [Sesión 7](modulos/modulo3/sesion7.qmd)
+
+## K
+
+- **Kernel (filtro)**: Matriz pequeña (p. ej. `3×3`) de pesos que se aplica mediante convolución o correlación cruzada. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+- **Keypoint (punto clave)**: Punto de interés de una imagen (esquina, mancha, borde) que es estable ante cambios de escala, rotación o iluminación. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+
+## L
+
+- **Learning rate (tasa de aprendizaje)**: Hiperparámetro que controla el tamaño del paso en cada actualización de gradiente descendente. → Ver: [Sesión 3](modulos/modulo2/sesion3.qmd)
+- **Loss (función de pérdida)**: Medida cuantitativa del error entre la predicción y la etiqueta real que se minimiza durante el entrenamiento. → Ver: [Sesión 3](modulos/modulo2/sesion3.qmd)
+
+## M
+
+- **mAP (mean Average Precision)**: Métrica principal de detección de objetos; promedio de la precisión media de cada clase para distintos umbrales de IoU. → Ver: [Sesión 6](modulos/modulo3/sesion6.qmd)
+- **Máscara (mask)**: Imagen binaria o multiclase que indica a qué píxeles pertenece un objeto o una clase. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
+- **MobileNet**: Familia de CNNs livianas basadas en convoluciones separables en profundidad, diseñadas para dispositivos con recursos limitados. → Ver: [Sesión 5](modulos/modulo2/sesion5.qmd)
+- **Morfología (operaciones morfológicas)**: Dilatación, erosión, apertura y cierre; transforman la forma de los objetos en imágenes binarias. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+- **MOT (Multi-Object Tracking)**: Seguimiento simultáneo de múltiples objetos a lo largo de los fotogramas de un video, preservando su identidad. → Ver: [Sesión 10](modulos/modulo4/sesion10.qmd)
+- **Multi-Head Attention**: Variante de atención que ejecuta varias operaciones de atención en paralelo ("cabezas") y concatena sus resultados. → Ver: [Sesión 11](modulos/modulo5/sesion11.qmd)
+
+## N
+
+- **NMS (Non-Maximum Suppression)**: Algoritmo que elimina cajas duplicadas solapadas conservando la de mayor confianza. → Ver: [Sesión 6](modulos/modulo3/sesion6.qmd)
+- **Normalización por lotes (Batch Normalization)**: Capa que normaliza las activaciones de un lote para estabilizar y acelerar el entrenamiento. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+
+## O
+
+- **Overfitting (sobreajuste)**: Fenómeno en el que el modelo memoriza el conjunto de entrenamiento y pierde capacidad de generalizar. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **OpenCV**: Biblioteca de código abierto (C++/Python) para procesamiento de imágenes y visión por computador. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+- **ORB (Oriented FAST and Rotated BRIEF)**: Detector y descriptor binario rápido y libre de licencias, alternativa práctica a SIFT. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+
+## P
+
+- **Padding**: Relleno de ceros (u otro valor) alrededor de la imagen antes de una convolución para controlar el tamaño de salida. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **Píxel**: Unidad mínima de una imagen digital; almacena uno o varios valores de intensidad según el número de canales. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+- **Pooling**: Operación de reducción espacial (máximo o promedio) que aporta invariancia a pequeñas traslaciones y reduce el costo computacional. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **Precision y Recall**: Precisión = TP / (TP + FP); exhaustividad (recall) = TP / (TP + FN). Base para las curvas PR y mAP. → Ver: [Sesión 6](modulos/modulo3/sesion6.qmd)
+- **Pruning / poda**: Eliminación de parámetros o canales poco relevantes para reducir el tamaño de un modelo. → Ver: [Sesión 5](modulos/modulo2/sesion5.qmd)
+
+## R
+
+- **R-CNN**: Familia de detectores de dos etapas (R-CNN → Fast R-CNN → Faster R-CNN) que primero proponen regiones y luego las clasifican. → Ver: [Sesión 6](modulos/modulo3/sesion6.qmd)
+- **Receptive field (campo receptivo)**: Región de la imagen de entrada que influye en una neurona o activación dada. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **ResNet**: Arquitectura con conexiones residuales (*skip connections*) que permite entrenar redes muy profundas sin degradación. → Ver: [Sesión 5](modulos/modulo2/sesion5.qmd)
+- **ROI (Region of Interest)**: Región específica de una imagen seleccionada para análisis o procesamiento detallado. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+
+## S
+
+- **Segmentación semántica**: Asignación de una clase a cada píxel de la imagen, sin distinguir instancias individuales. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
+- **Segmentación de instancias**: Identificación y delineación de cada objeto individual, distinguiendo objetos de la misma clase. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
+- **Self-attention**: Atención donde consultas, llaves y valores provienen de la misma secuencia; permite a cada token relacionarse con todos los demás. → Ver: [Sesión 11](modulos/modulo5/sesion11.qmd)
+- **SIFT (Scale-Invariant Feature Transform)**: Detector y descriptor invariante a escala y rotación; referencia clásica en feature matching. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+- **Softmax**: Función que convierte un vector de puntuaciones en una distribución de probabilidad. → Ver: [Sesión 3](modulos/modulo2/sesion3.qmd)
+- **Stride**: Desplazamiento del kernel en cada paso de una convolución; un stride mayor reduce la resolución de salida. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+
+## T
+
+- **Tracker**: Algoritmo que asigna y mantiene una identidad a cada objeto detectado a lo largo del tiempo (p. ej. SORT, ByteTrack). → Ver: [Sesión 10](modulos/modulo4/sesion10.qmd)
+- **Transfer Learning (aprendizaje por transferencia)**: Reutilizar un modelo entrenado en una tarea grande (ImageNet) como punto de partida para una tarea nueva. → Ver: [Sesión 5](modulos/modulo2/sesion5.qmd)
+- **Umbralización (thresholding)**: Conversión de una imagen en binaria comparando sus intensidades contra un umbral; puede ser global, de Otsu o adaptativa. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+- **U-Net**: Arquitectura encoder–decoder con conexiones de salto (*skip connections*) para segmentación de imágenes médicas y general. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
+
+## V
+
+- **Vision Transformer (ViT)**: Modelo que divide la imagen en parches, los proyecta a embeddings y los procesa con un Transformer estándar. → Ver: [Sesión 11](modulos/modulo5/sesion11.qmd)
+- **VQA (Visual Question Answering)**: Tarea multimodal que responde preguntas en lenguaje natural sobre el contenido de una imagen. → Ver: [Sesión 12](modulos/modulo5/sesion12.qmd)
+
+## W
+
+- **YOLO (You Only Look Once)**: Familia de detectores de una etapa que predicen cajas y clases en una sola pasada de la red. → Ver: [Sesión 7](modulos/modulo3/sesion7.qmd)

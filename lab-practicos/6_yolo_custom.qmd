@@ -1,0 +1,343 @@
+---
+title: "Lab 6 — Entrenamiento de YOLO con Datasets Personalizados"
+description: "Laboratorio de entrenamiento de YOLO11 con dataset propio: estructura YOLO, data.yaml, entrenamiento, curvas de pérdida, mAP y análisis de errores."
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+**Sesión relacionada**: [Sesión 8 — Entrenamiento de Modelos YOLO con Datasets Personalizados](../modulos/modulo3/sesion8.qmd)  
+**Sesiones de apoyo**: [Sesión 6](../modulos/modulo3/sesion6.qmd), [Sesión 7](../modulos/modulo3/sesion7.qmd)
+
+**Herramientas**: Python, Ultralytics, OpenCV, NumPy, Matplotlib, Pillow  
+**Tiempo estimado**: 4–6 horas  
+**Entorno**: Google Colab con GPU (recomendado). En CPU el entrenamiento funciona pero tarda 10–20× más.
+
+## Objetivos del laboratorio
+
+Al finalizar este laboratorio, serás capaz de:
+
+1. Construir un dataset en formato YOLO (imágenes + etiquetas `.txt` + `data.yaml`) a partir de datos propios o sintéticos.
+2. Entrenar `yolo11n` con `model.train()` y leer las métricas de validación (`mAP50`, `mAP50-95`, pérdidas).
+3. Interpretar las curvas de entrenamiento para diagnosticar sobreajuste y subajuste.
+4. Analizar errores con la matriz de confusión y la inspección visual de predicciones.
+5. Verificar la ausencia de *data leakage* entre splits mediante comparación de hashes e imágenes cercanas.
+
+## Prerrequisitos
+
+- Sesiones 6, 7 y 8 leídas.
+- Paquetes instalados:
+
+```bash
+pip install ultralytics opencv-python matplotlib numpy pillow
+```
+
+```python
+import ultralytics, torch
+print("ultralytics:", ultralytics.__version__)
+print("torch:", torch.__version__, "| cuda:", torch.cuda.is_available())
+```
+
+## Paso 1 — `coco8`: un dataset de juguete para entender el flujo
+
+Antes de entrenar con tus propios datos, entrena con `coco8`: 8 imágenes públicas en formato YOLO que Ultralytics descarga y prepara automáticamente.
+
+```python
+from ultralytics import YOLO
+from ultralytics.utils import ASSETS
+
+# Descarga y descomprime coco8.zip (~1 MB) en ASSETS
+model = YOLO("yolo11n.pt")
+results = model.train(
+    data="coco8.yaml",   # Ultralytics lo descarga si no existe
+    epochs=5,
+    imgsz=640,
+    batch=8,
+    device=0 if torch.cuda.is_available() else "cpu",
+    project="runs_coco8",
+    name="yolo11n_coco8",
+    exist_ok=True,
+    verbose=False,
+)
+print("métricas finales:", results.results_dict)
+```
+
+**Verificación**: el entrenamiento termina sin errores y crea `runs_coco8/yolo11n_coco8/weights/best.pt`. El `mAP50` de 5 épocas en `coco8` es bajo (dataset de juguete, 4 imágenes de val); lo importante es que el pipeline corre de principio a fin.
+
+**Pregunta guiada**: ¿por qué `coco8` tiene solo 8 imágenes y no sirve para medir calidad real? ¿Qué sí demuestra ejecutarlo?
+
+## Paso 2 — Anatomía del dataset YOLO
+
+Entiende exactamente qué espera Ultralytics antes de crear tus propios datos.
+
+```python
+from pathlib import Path
+import yaml
+
+root = Path("datasets/coco8")   # ajusta si tu versión lo ubica en otro lado
+# Localiza la carpeta real descargada
+for cand in [root, Path(ASSETS) / "coco8"]:
+    if cand.exists():
+        root = cand
+        break
+print("dataset root:", root)
+
+for split in ["train", "val"]:
+    imgs = sorted((root / "images" / split).glob("*"))
+    lbls = sorted((root / "labels" / split).glob("*.txt"))
+    print(split, "imágenes:", len(imgs), "etiquetas:", len(lbls))
+
+with open(root / "labels" / "train" / sorted(
+        (root / "labels" / "train").glob("*.txt"))[0].name) as f:
+    print("primeras líneas de etiqueta:")
+    for line in list(f)[:5]:
+        print(" ", line.strip())
+```
+
+**Verificación**: cada línea de etiqueta tiene el formato `clase cx cy w h` normalizado a `[0,1]` respecto al tamaño de la imagen. El número de `.txt` coincide con el de imágenes.
+
+**Pregunta guiada**: si una imagen es 640×480 y el objeto ocupa x∈[100,300], y∈[200,400], ¿qué valores `cx cy w h` escribirías? Calcula y comprueba contra un archivo real.
+
+## Paso 3 — Generar un dataset sintético propio
+
+Creamos un dataset controlado: tres clases de "lunas" y figuras sobre fondo con textura y ruido, con posiciones y tamaños variados. Al ser generado por nosotros, conocemos la verdad de base y podemos diseñar el split sin leakage.
+
+```python
+import random, math
+from PIL import Image, ImageDraw, ImageFilter
+
+CLASSES = ["moon", "star", "planet"]   # 0, 1, 2
+
+def draw_scene(rng, size=(416, 416)):
+    """Genera imagen RGB y lista de cajas (cls, x1, y1, x2, y2) en píxeles."""
+    img = Image.new("RGB", size, tuple(rng.randint(8, 38) for _ in range(3)))
+    d = ImageDraw.Draw(img)
+    # fondo con ruido suave
+    for _ in range(150):
+        x, y = rng.randint(0, size[0]-1), rng.randint(0, size[1]-1)
+        v = rng.randint(10, 60)
+        d.point((x, y), fill=(v, v, v))
+    boxes = []
+    for _ in range(rng.randint(1, 3)):
+        cls = rng.randint(0, 2)
+        r = rng.randint(28, 70)
+        cx = rng.randint(r+4, size[0]-r-4)
+        cy = rng.randint(r+4, size[1]-r-4)
+        color = (rng.randint(140, 255), rng.randint(140, 255), rng.randint(140, 255))
+        if cls == 0:   # luna: círculo con muesca
+            d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=color)
+            d.ellipse([cx-r+10, cy-r+8, cx+r+8, cy+r-8],
+                      fill=img.getpixel((cx-r-2, cy)))
+        elif cls == 1:  # estrella: polígono
+            pts = [(cx + int(r*0.9*math.cos(a)),
+                    cy + int(r*0.9*math.sin(a)))
+                   for a in [i * 4.0 for i in range(5)]]
+            d.polygon(pts, fill=color)
+        else:           # planeta: círculo con anillo
+            d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=color)
+            d.ellipse([cx-r-12, cy-5, cx+r+12, cy+5], outline=(200, 200, 0), width=3)
+        boxes.append((cls, cx-r, cy-r, cx+r, cy+r))
+    img = img.filter(ImageFilter.GaussianBlur(0.6))
+    return img, boxes
+
+def to_yolo(boxes, size=(416, 416)):
+    w, h = size
+    lines = []
+    for cls, x1, y1, x2, y2 in boxes:
+        x1, y1 = max(0, x1), max(0, y1)
+        x2, y2 = min(w, x2), min(h, y2)
+        cx, cy = (x1 + x2) / 2 / w, (y1 + y2) / 2 / h
+        bw, bh = (x2 - x1) / w, (y2 - y1) / h
+        lines.append(f"{cls} {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}")
+    return "\n".join(lines)
+```
+
+**Verificación**: prueba con una escena: `img, boxes = draw_scene(random.Random(0))`; `img.size == (416, 416)` y hay entre 1 y 3 cajas dentro de la imagen.
+
+**Pregunta guiada**: ¿por qué normalizar `cx cy w h` por el ancho y alto? ¿Qué pasaría si cambiaras la resolución de la imagen y reutilizaras las etiquetas sin recalcular?
+
+## Paso 4 — Escribir el dataset en disco y crear `data.yaml`
+
+```python
+from pathlib import Path
+import random, yaml
+
+def build_dataset(root="datasets/moon_dataset", n_train=120, n_val=40, seed=42):
+    root = Path(root)
+    for split in ["train", "val"]:
+        (root / "images" / split).mkdir(parents=True, exist_ok=True)
+        (root / "labels" / split).mkdir(parents=True, exist_ok=True)
+    rng = random.Random(seed)
+    for split, n in [("train", n_train), ("val", n_val)]:
+        for i in range(n):
+            img, boxes = draw_scene(rng)
+            name = f"{split}_{i:04d}"
+            img.save(root / "images" / split / f"{name}.jpg")
+            (root / "labels" / split / f"{name}.txt").write_text(to_yolo(boxes))
+    cfg = {
+        "path": str(root.resolve()),
+        "train": "images/train",
+        "val": "images/val",
+        "names": {i: c for i, c in enumerate(CLASSES)},
+    }
+    (root / "data.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
+    return root, cfg
+
+root, cfg = build_dataset()
+print(Path(root, "data.yaml").read_text())
+```
+
+**Verificación**: `images/train` tiene 120 `.jpg`, `labels/train` tiene 120 `.txt`, `images/val`/`labels/val` tienen 40 cada uno. `data.yaml` lista `moon`, `star`, `planet`.
+
+**Pregunta guiada**: abre una imagen y su `.txt`; dibuja las cajas a mano con las fórmulas inversas (`x1 = (cx - w/2)·W`, etc.) y compara visualmente. ¿Coinciden?
+
+## Paso 5 — Entrenar `yolo11n` en el dataset sintético
+
+```python
+model2 = YOLO("yolo11n.pt")
+res2 = model2.train(
+    data=str(Path(root, "data.yaml")),
+    epochs=30,
+    imgsz=416,
+    batch=16,
+    device=0 if torch.cuda.is_available() else "cpu",
+    project="runs_moon",
+    name="yolo11n_moon",
+    exist_ok=True,
+    patience=10,
+    verbose=False,
+)
+print("best:", res2.best)
+print("métricas:", {k: round(float(v), 4) for k, v in res2.results_dict.items()})
+```
+
+**Verificación**: se crea `runs_moon/yolo11n_moon/weights/best.pt` y `results.csv`. En este dataset sintético, un `yolo11n` afinado durante 30 épocas suele superar `mAP50 = 0.7` en validación. Si no lo alcanza, revisa `device`, `imgsz` y la integridad de etiquetas.
+
+**Pregunta guiada**: ¿por qué se usa `imgsz=416` y no 640? ¿Qué compromiso hace la resolución de entrada entre velocidad, mAP y objetos pequeños?
+
+## Paso 6 — Leer las curvas de entrenamiento (`results.csv`)
+
+```python
+import pandas as pd
+run_dir = Path("runs_moon/yolo11n_moon")
+df = pd.read_csv(run_dir / "results.csv")
+df.columns = [c.strip() for c in df.columns]
+print("columnas:", list(df.columns))
+
+# Selecciona métricas clave si están presentes
+for col in df.columns:
+    if any(k in col for k in ["mAP50(", "mAP50-95(", "train/box_loss", "val/box_loss"]):
+        print(f"{col:>22}: {df[col].iloc[-1]:.4f}")
+
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots(1, 2, figsize=(12, 4))
+ax[0].plot(df["epoch"], df["train/box_loss"], label="train box_loss")
+if "val/box_loss" in df:
+    ax[0].plot(df["epoch"], df["val/box_loss"], label="val box_loss")
+ax[0].set_xlabel("epoch"); ax[0].legend()
+
+mcol = [c for c in df.columns if "mAP50(" in c][0]
+ax[1].plot(df["epoch"], df[mcol], marker="o")
+ax[1].set_title("mAP@0.5 (val)"); ax[1].set_xlabel("epoch")
+plt.tight_layout(); plt.show()
+```
+
+**Verificación**: `df` tiene una fila por época. La pérdida de entrenamiento baja; si `val/box_loss` empieza a subir mientras `train/box_loss` sigue bajando, hay sobreajuste.
+
+**Pregunta guiada**: en este dataset sintético el error de validación no baja de cierto valor aunque entrenes más épocas. ¿Es sobreajuste o una limitación de los datos (objetos que se solapan, etiquetas ruidosas)? ¿Cómo lo distinguirías?
+
+## Paso 7 — Análisis de errores en validación
+
+```python
+val_root = Path(root, "images/val")
+val_imgs = sorted(val_root.glob("*.jpg"))
+
+# Predicciones sobre el set de validación (como un test)
+m = YOLO(run_dir / "weights/best.pt")
+preds = m.predict([str(p) for p in val_imgs[:6]], conf=0.25, verbose=False)
+
+fig, axes = plt.subplots(2, 3, figsize=(15, 10))
+for ax, p in zip(axes.ravel(), preds):
+    annotated = p.plot()[..., ::-1]  # BGR -> RGB
+    ax.imshow(annotated); ax.axis("off")
+    ax.set_title(Path(p.path).name)
+plt.tight_layout(); plt.show()
+```
+
+**Verificación**: las imágenes predichas muestran cajas con etiquetas de clase. Revisa manualmente 6: identifica al menos un error (clase confundida, objeto no detectado o caja desplazada) y anótalo.
+
+**Pregunta guiada**: las tres clases sintéticas se ven parecidas (círculos, anillos, polígonos). ¿Qué error de etiquetado introdujo `draw_scene` al usar la caja del círculo para la estrella? ¿Cómo arreglarías el generador?
+
+## Paso 8 — Verificar *data leakage* y duplicados cercanos
+
+Un split aleatorio de imágenes casi idénticas infla las métricas. Aquí lo comprobamos con hashes exactos y una medida de similitud entre miniaturas.
+
+```python
+import hashlib, numpy as np
+from PIL import Image
+
+def file_hash(p):
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+def thumb(p, size=32):
+    return np.asarray(Image.open(p).convert("L").resize((size, size)), dtype=np.float32) / 255.0
+
+def check_leakage(train_imgs, val_imgs, show=5):
+    train_h = {file_hash(p): p for p in train_imgs}
+    exact = [p for p in val_imgs if file_hash(p) in train_h]
+    print("duplicados exactos train/val:", len(exact))
+
+    # similitud mínima por val contra todo train (vectorizado por lotes)
+    T = np.stack([thumb(p).ravel() for p in train_imgs])
+    V = np.stack([thumb(p).ravel() for p in val_imgs])
+    # distancia L2 normalizada entre miniaturas
+    d = np.sqrt(((V[:, None, :] - T[None, :, :]) ** 2).sum(-1))
+    nearest = d.argmin(1)
+    worst = np.sort(d.min(1))
+    print("distancia mínima al train más cercano:",
+          f"min={worst[0]:.3f} p50={np.median(worst):.3f} max={worst[-1]:.3f}")
+
+    # Muestra los pares sospechosos (distancia muy pequeña)
+    order = np.argsort(d.min(1))[:show]
+    for i in order:
+        print(f"val {val_imgs[i].name}  ~  train {train_imgs[nearest[i]].name}  d={d[i, nearest[i]]:.3f}")
+
+check_leakage(sorted((Path(root) / "images/train").glob("*.jpg")),
+              sorted((Path(root) / "images/val").glob("*.jpg")))
+```
+
+**Verificación**: no debe haber duplicados exactos. En un dataset sintético generado con semillas independientes, la distancia mínima suele ser > 0.2; si es muy baja (< 0.05), hay escenas casi idénticas en ambos lados y el split debe rehacerse (por ejemplo, agrupando por semilla o por fondo).
+
+**Pregunta guiada**: ¿qué métrica de similitud usarías en un dataset real de cámaras de vigilancia (muchos frames del mismo escenario)? ¿Por qué el split aleatorio por imagen es problemático ahí?
+
+## Entregables y rúbrica
+
+Entrega `lab6_yolo_custom_<tunombre>.ipynb` con:
+
+1. **Pipeline `coco8`**: comandos, métricas finales y explicación de que el objetivo era validar el flujo, no la calidad.
+2. **Dataset propio**: al menos **80 imágenes**, **2 clases mínimo**, estructura `images/` + `labels/` + `data.yaml`, y una *datasheet* breve (origen, captura/etiquetado, limitaciones).
+3. **Entrenamiento**: run guardado con `results.csv`, curvas de pérdida y mAP, y diagnóstico de sobreajuste/subajuste.
+4. **Análisis de errores**: 6 ejemplos visuales de predicción con al menos un error catalogado por tipo (FP, FN, clase confundida, caja imprecisa).
+5. **Control de leakage**: resultado del chequeo de duplicados y descripción del esquema de split (por grupo/escena, no aleatorio por imagen).
+
+| Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
+|---|---|---|---|---|
+| Dataset y etiquetas | 30% | ≥80 imgs, ≥2 clases, formato válido, datasheet | Dataset pequeño o sin datasheet | Etiquetas inválidas o sin estructura |
+| Entrenamiento y curvas | 25% | Run reproducible, curvas, diagnóstico correcto | Entrena sin analizar curvas | No entrena o no guarda evidencia |
+| Análisis de errores | 25% | 6 ejemplos, errores clasificados, hipótesis de causa | Ejemplos sin clasificar | Sin análisis |
+| Control de leakage | 20% | Chequeo ejecutado con evidencia y split agrupado | Chequeo sin conclusión | Afirma "no hay leakage" sin comprobarlo |
+
+::: {.callout-important}
+## Honestidad técnica
+Si tu `mAP50` es bajo, repórtalo y analiza causas: pocas imágenes, etiquetas imprecisas, clases visualmente confundibles, o resolución insuficiente. Un resultado bajo **con análisis honesto** vale más que uno inflado por leakage no detectado.
+:::
+
+## Recursos adicionales
+
+- [Ultralytics: Train mode](https://docs.ultralytics.com/modes/train/)
+- [Ultralytics: Datasets — YOLO format](https://docs.ultralytics.com/datasets/detect/)
+- [Ultralytics: Tips for Model Training](https://docs.ultralytics.com/guides/model-training-tips/)
+- [COCO format vs YOLO format](https://docs.ultralytics.com/datasets/detect/coco/)
+- [FiftyOne / CVAT (etiquetado)](https://docs.voxel51.com/) (alternativas para anotación real)
+

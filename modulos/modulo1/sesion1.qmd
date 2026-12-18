@@ -1,0 +1,431 @@
+---
+title: "Fundamentos de Computer Vision y Procesamiento Inteligente de Imágenes"
+description: "Píxeles, canales de color, transformaciones geométricas, filtrado, umbralización y morfología con OpenCV"
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+```{=html}
+<div class="sesion-meta">
+  <span class="badge modulo">Módulo 1</span>
+  <span class="badge sesion">Sesión 1 de 12</span>
+  <span class="badge tiempo">⏱️ Tiempo estimado: 4 horas</span>
+  <span class="badge dificultad difficulty-easy">⭐ Nivel de dificultad</span>
+</div>
+```
+
+## Objetivos de aprendizaje
+
+Al finalizar esta sesión, el estudiante será capaz de:
+
+<div class="objetivo-aprendizaje">
+
+1. **Definir** los conceptos de píxel, resolución, canal y espacio de color, describiendo la representación de una imagen digital como arreglo NumPy con forma `(alto, ancho, canales)` y tipo `uint8`.
+2. **Explicar** las diferencias entre los modelos RGB, HSV y escala de grises, y **seleccionar** el más adecuado para una tarea de segmentación por color o de análisis de formas, justificando la elección.
+3. **Aplicar** transformaciones geométricas (traslación, rotación, escalado) y filtros espaciales (media, gaussiano, mediana, bilateral) con OpenCV, verificando dimensiones, tipos e interpolación del resultado.
+4. **Implementar** un pipeline de mejora de contraste, binarización y morfología que aísle objetos de interés en una imagen ruidosa, reportando el número de objetos detectados antes y después del procesamiento.
+5. **Analizar** el efecto del tipo de ruido y de los parámetros (tamaño de kernel, umbral, elemento estructurante) sobre la calidad de la segmentación, comparando resultados con métricas objetivas.
+
+</div>
+
+## Prerrequisitos
+
+<div class="prerrequisito">
+
+- **Python básico**: variables, listas, funciones y arreglos de NumPy (indexación y slicing).
+- **Álgebra lineal elemental**: vectores y matrices; multiplicación de matrices 2×2 y 3×3.
+- **Entorno configurado** según [Configuración del Entorno](../../SETUP.qmd): `numpy`, `opencv-python` (`cv2`), `matplotlib` y Jupyter/Colab.
+- **Sesión anterior**: esta es la primera sesión del curso; no se requieren conocimientos previos de visión por computador.
+
+</div>
+
+## Activación de conocimientos previos
+
+1. Cuando abres una fotografía en tu computador, ves personas y objetos. ¿Qué crees que "ve" realmente un programa que recibe esa fotografía como entrada?
+2. Una imagen de 1920 × 1080 píxeles a color con 8 bits por canal, ¿cuántos bytes ocupa en memoria si no está comprimida? ¿Cómo lo calculas?
+3. Si tuvieras que separar un objeto naranja de un fondo rojo mediante un umbral de color, ¿usarías los valores R, G y B por separado o buscarías otra representación? ¿Por qué?
+
+---
+
+## Contenido teórico
+
+### 1.1 ¿Qué es Computer Vision?
+
+**Computer Vision (CV)** es la disciplina que busca extraer información y tomar decisiones a partir de imágenes o video. A diferencia del procesamiento de imágenes clásico, que suele partir de una imagen y producir otra imagen, un sistema de visión parte de píxeles y llega a una **decisión** (¿qué hay?, ¿dónde?, ¿de qué clase?, ¿cómo se mueve?).
+
+Un pipeline típico de visión por computador tiene cinco etapas:
+
+| Etapa | Pregunta que responde | Ejemplo en este curso |
+|-------|----------------------|-----------------------|
+| **Adquisición** | ¿Cómo capturamos la señal? | Cámara, archivo de imagen, video |
+| **Preprocesamiento** | ¿Cómo limpiamos y normalizamos la señal? | Filtros, corrección geométrica, mejora de contraste |
+| **Extracción de características** | ¿Qué información relevante hay? | Bordes, contornos, keypoints, feature maps |
+| **Modelado** | ¿Cómo mapeamos características a decisiones? | Reglas, detectores clásicos, CNN, ViT |
+| **Decisión / Acción** | ¿Qué hacemos con el resultado? | Conteo, alarma, bounding box, máscara |
+
+En las próximas sesiones verás cómo las etapas 3 y 4 evolucionan desde operaciones diseñadas manualmente (bordes, SIFT) hasta representaciones aprendidas (CNN, YOLO, Transformers). Sin embargo, el **preprocesamiento** de esta sesión sigue siendo parte integral incluso de los sistemas más modernos: un detector de objetos del estado del arte también redimensiona, normaliza y aumenta imágenes.
+
+### 1.2 La imagen digital: píxeles, resolución y canales
+
+Una imagen digital es una matriz de **píxeles** (picture elements). En una imagen en escala de grises, cada píxel es un número que indica intensidad. En una imagen a color con canales de 8 bits, cada píxel es una terna de números (típicamente rojo, verde y azul) en el rango `[0, 255]`.
+
+En OpenCV una imagen es un `numpy.ndarray` de tipo `uint8` con forma:
+
+- Gris: `(H, W)` — alto × ancho.
+- Color: `(H, W, 3)` — alto × ancho × canales, almacenada en orden **BGR** (no RGB).
+
+```python
+import cv2
+import numpy as np
+
+img = np.zeros((120, 200, 3), dtype=np.uint8)  # 120 filas (alto), 200 columnas (ancho)
+print(img.shape, img.dtype)                     # (120, 200, 3) uint8
+print("Bytes:", img.size * img.itemsize)         # 120*200*3 = 72 000 bytes
+```
+
+**Resolución** es el número de píxeles en ancho × alto (por ejemplo, 1920 × 1080). Una imagen de 1920 × 1080 RGB de 8 bits ocupa $1920 \times 1080 \times 3 = 6\,220\,800$ bytes ≈ 5.9 MB en memoria. La memoria de un modelo de visión se calcula casi siempre con esta cuenta: *alto × ancho × canales × bytes por elemento*. Cuando un tensor se pasa a `float32`, cada elemento pasa de 1 byte a 4 bytes: multiplica por cuatro.
+
+Un detalle crítico de OpenCV: `cv2.imread()` devuelve **BGR**. Si mezclas OpenCV con Matplotlib o con modelos de PyTorch (que esperan RGB), obtendrás colores incorrectos sin ningún error visible. La conversión es explícita:
+
+```python
+rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+```
+
+### 1.3 Espacios de color: RGB, HSV y escala de grises
+
+El **espacio de color** es una forma de organizar la información de color. Cada espacio resalta algo distinto:
+
+| Espacio | Componentes | Útil cuando… | Limitación |
+|---------|-------------|--------------|------------|
+| **RGB / BGR** | R, G, B | Visualización, entrada directa a modelos entrenados | Iluminación y color están mezclados: umbralizar un objeto rojo es frágil con sombras |
+| **HSV** | H (tono), S (saturación), V (valor/brillo) | Segmentar por color, tolerar cambios de iluminación | H es circular: rojos aparecen cerca de 0 y de 179 |
+| **Gris** | Intensidad luminosa | Detección de bordes, formas, plantillas | Se pierde el color |
+
+En OpenCV, HSV usa 8 bits: `H` en `[0, 179]`, `S` y `V` en `[0, 255]`. La conversión a grises más usada (Recomendación ITU-R BT.601) es:
+
+<div class="formula-box">
+
+$$Y = 0{,}299\,R + 0{,}587\,G + 0{,}114\,B$$
+
+</div>
+
+Los coeficientes no son iguales porque el ojo humano es más sensible al verde que al azul. `cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)` implementa exactamente esta ponderación.
+
+**Ejemplo resuelto 1.** Para segmentar un post-it naranja sobre una mesa clara, usar HSV es más robusto que RGB: el tono (H) del naranja permanece relativamente estable cuando baja la luz, aunque baje la saturación y el brillo. Un rango típico para naranja es `H ∈ [5, 20]`, `S ∈ [100, 255]`, `V ∈ [100, 255]`.
+
+**Ejemplo resuelto 2.** Para contar piezas metálicas en una banda transportadora sin importar su color (todas son grises/plateadas), la escala de grises es suficiente y reduce el costo de cómputo tres veces.
+
+### 1.4 Transformaciones geométricas
+
+Las transformaciones geométricas mueven píxeles de posición. Se aplican con **matrices** y funciones de warping:
+
+- **Traslación** por $(t_x, t_y)$: matriz afín $\begin{bmatrix}1 & 0 & t_x\\0 & 1 & t_y\end{bmatrix}$.
+- **Escalado** por $(s_x, s_y)$: matriz $\begin{bmatrix}s_x & 0 & 0\\0 & s_y & 0\end{bmatrix}$.
+- **Rotación** de ángulo $\theta$ alrededor de un centro: `cv2.getRotationMatrix2D(center, angle, scale)`.
+- **Transformación afín** general (3 puntos no colineales) y **proyectiva/homografía** (4 puntos), que verás en la Sesión 2.
+
+Conceptos que debes dominar al aplicar un warp:
+
+1. **Interpolación**: al mapear a coordenadas no enteras, hay que estimar el valor del píxel. `INTER_NEAREST` (rápido, pixelado), `INTER_LINEAR` (equilibrado, el más común), `INTER_CUBIC`/`INTER_LANCZOS4` (más nítido, más lento), `INTER_AREA` (ideal para *reducir* tamaño).
+2. **Bordes**: ¿qué pasa con las zonas que quedan fuera de la imagen original? `borderMode` controla si se rellenan con negro (`BORDER_CONSTANT`), se reflejan (`BORDER_REFLECT`) o se replican (`BORDER_REPLICATE`).
+3. **Orden importante**: cuando combinas rotación y escala, la matriz debe componer las operaciones en el orden correcto; las multiplicaciones de matrices no son conmutativas.
+
+### 1.5 Filtrado, ruido y mejora de imágenes
+
+Un **filtro espacial** reemplaza cada píxel por una combinación de sus vecinos. La operación matemática es una **convolución** (en OpenCV, en realidad una correlación):
+
+<div class="formula-box">
+
+$$(I * K)(x, y) = \sum_{i=-r}^{r}\sum_{j=-r}^{r} I(x+i,\, y+j)\, K(i, j)$$
+
+</div>
+
+donde $K$ es el kernel (matriz pequeña, por ejemplo 3×3 o 5×5) y $r$ su radio.
+
+Filtros básicos:
+
+- **Media** (`cv2.blur`): kernel de unos normalizado. Rápido, difumina bordes.
+- **Gaussiano** (`cv2.GaussianBlur`): kernel con pesos gaussianos, más peso al centro. Es el suavizado estándar y el primer paso de Canny en la Sesión 2.
+- **Mediana** (`cv2.medianBlur`): reemplaza por la mediana del vecindario. Excelente contra ruido **sal y pimienta** porque los valores extremos no afectan la mediana.
+- **Bilateral** (`cv2.bilateralFilter`): suaviza mientras preserva bordes; más costoso.
+
+**Tipos de ruido comunes** (los generarás en la práctica):
+
+- **Gaussiano**: cada píxel suma un valor $\mathcal{N}(0, \sigma^2)$. Aparece por sensores con poca luz o ISO alto.
+- **Sal y pimienta**: una fracción de píxeles se fuerza a 0 o 255. Aparece en transmisión con errores.
+
+**Histograma y contraste.** El histograma cuenta cuántos píxeles hay de cada intensidad. Una imagen con bajo contraste tiene su histograma concentrado en un rango estrecho. La **ecualización clásica** (`cv2.equalizeHist`) redistribuye la intensidad mediante la CDF; la **ecualización adaptativa por regiones** (CLAHE, `cv2.createCLAHE`) evita amplificar ruido de forma global y suele dar mejores resultados en imágenes con iluminación desigual.
+
+### 1.6 Umbralización y morfología
+
+**Umbralización** convierte una imagen en gris en una máscara binaria:
+
+<div class="formula-box">
+
+$$B(x, y) = \begin{cases} 255 & \text{si } I(x, y) > T \\ 0 & \text{en caso contrario} \end{cases}$$
+
+</div>
+
+- **Umbral fijo** (`cv2.threshold`): tú eliges $T$. Frágil ante cambios de iluminación.
+- **Otsu** (`cv2.THRESH_OTSU`): elige automáticamente el $T$ que maximiza la varianza entre clases:
+
+<div class="formula-box">
+
+$$\sigma_B^2(T) = \omega_0(T)\,\omega_1(T)\,\left[\mu_0(T) - \mu_1(T)\right]^2$$
+
+</div>
+
+donde $\omega_i$ son las proporciones de píxeles y $\mu_i$ las medias de cada clase. Otsu funciona bien cuando el histograma es **bimodal**.
+- **Umbral adaptativo** (`cv2.adaptiveThreshold`): calcula un umbral local para cada vecindario; útil con iluminación no uniforme o texto sobre fondo con sombras.
+
+**Morfología matemática** opera sobre máscaras binarias usando un **elemento estructurante** (kernel de forma y tamaño, obtenido con `cv2.getStructuringElement`):
+
+| Operación | Efecto | Uso típico |
+|-----------|--------|------------|
+| **Erosión** | Encoge regiones blancas; elimina píxeles aislados | Quitar ruido pequeño |
+| **Dilatación** | Agranda regiones blancas; cierra huecos pequeños | Conectar componentes |
+| **Apertura** (erosión → dilatación) | Elimina objetos pequeños y ruido sin cambiar mucho el tamaño de objetos grandes | Limpiar máscara |
+| **Cierre** (dilatación → erosión) | Rellena agujeros y une componentes cercanos | Completar objetos |
+
+**Pipeline clásico de segmentación** que usarás toda la sesión y el laboratorio:
+
+```
+imagen → (suavizar) → (espacio de color/umbral) → máscara binaria → morfología → contornos/componentes → conteo/medición
+```
+
+**Error frecuente:** aplicar morfología con un kernel demasiado grande destruye los objetos pequeños que se querían conservar. El tamaño del elemento estructurante se elige en relación con el tamaño de los objetos (regla práctica: mucho menor que el diámetro del objeto más pequeño de interés).
+
+---
+
+## Práctica guiada (Laboratorio)
+
+El objetivo es construir, paso a paso, un pipeline que **cuente figuras** en una imagen sintética con ruido. Trabaja en celdas de Colab; ejecuta cada paso y observa los resultados.
+
+### Paso 1 — Crear una imagen sintética e inspeccionarla
+
+```python
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+print("OpenCV:", cv2.__version__, "| NumPy:", np.__version__)
+
+# Synthetic scene: dark background with simple shapes (BGR color)
+img = np.full((300, 420, 3), 30, dtype=np.uint8)
+cv2.circle(img, (90, 90), 45, (255, 255, 255), -1)
+cv2.rectangle(img, (200, 50), (330, 140), (255, 255, 255), -1)
+triangle = np.array([[90, 250], [40, 180], [140, 180]], dtype=np.int32)
+cv2.fillPoly(img, [triangle], (255, 255, 255))
+cv2.circle(img, (280, 230), 30, (255, 255, 255), -1)
+
+print("shape:", img.shape, "| dtype:", img.dtype)
+print("min/max:", img.min(), img.max(), "| bytes:", img.size * img.itemsize)
+
+rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+plt.imshow(rgb)
+plt.title("Escena sintética (RGB para mostrar)")
+plt.axis("off")
+plt.show()
+```
+
+**Observa:** aunque la imagen se creó con colores etiquetados como `(255, 255, 255)`, la variable `img` está en orden BGR; por eso se convierte a RGB antes de mostrarla con Matplotlib. Los colores aquí son grises/neutros, pero el hábito de convertir conviene desde el día uno.
+
+### Paso 2 — Espacios de color y canales
+
+```python
+gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+hsv  = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+
+fig, axes = plt.subplots(1, 4, figsize=(14, 3.5))
+axes[0].imshow(gray, cmap="gray"); axes[0].set_title("Gris")
+axes[1].imshow(hsv[:, :, 0], cmap="hsv"); axes[1].set_title("H (tono)")
+axes[2].imshow(hsv[:, :, 1], cmap="gray"); axes[2].set_title("S (saturación)")
+axes[3].imshow(hsv[:, :, 2], cmap="gray"); axes[3].set_title("V (valor)")
+for ax in axes: ax.axis("off")
+plt.show()
+
+# Color demo: create a bright red rectangle and compare RGB vs HSV thresholds
+color_img = np.zeros((120, 120, 3), dtype=np.uint8)
+color_img[:, :] = (40, 80, 200)          # BGR -> reddish-orange-ish pixel
+color_img[30:90, 30:90] = (0, 0, 255)     # pure red in BGR
+hsv_c = cv2.cvtColor(color_img, cv2.COLOR_BGR2HSV)
+print("Valor HSV del centro rojo (H, S, V):", hsv_c[60, 60])
+```
+
+**Observa:** el rojo puro tiene `H ≈ 0` (y también cerca de 179 por ser circular). Por eso los rangos de rojo suelen definirse con dos intervalos: `H ∈ [0, 10] ∪ [170, 179]`.
+
+### Paso 3 — Transformaciones geométricas
+
+```python
+h, w = img.shape[:2]
+
+# Translation: shift 30 px right, 20 px down
+M_trans = np.float32([[1, 0, 30], [0, 1, 20]])
+translated = cv2.warpAffine(img, M_trans, (w, h), borderMode=cv2.BORDER_REFLECT)
+
+# Rotation around image center (20 degrees counter-clockwise, scale 0.9)
+M_rot = cv2.getRotationMatrix2D((w / 2, h / 2), 20, 0.9)
+rotated = cv2.warpAffine(img, M_rot, (w, h), flags=cv2.INTER_LINEAR,
+                         borderMode=cv2.BORDER_CONSTANT, borderValue=(30, 30, 30))
+
+# Resize: shrink with INTER_AREA, enlarge with INTER_NEAREST vs INTER_CUBIC
+small = cv2.resize(img, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+near  = cv2.resize(small, (w, h), interpolation=cv2.INTER_NEAREST)
+cubic = cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC)
+
+fig, axes = plt.subplots(1, 4, figsize=(15, 3.2))
+for ax, im, title in zip(axes, [translated, rotated, near, cubic],
+                         ["Traslación", "Rotación + escala", "NEAREST", "CUBIC"]):
+    ax.imshow(cv2.cvtColor(im, cv2.COLOR_BGR2RGB)); ax.set_title(title); ax.axis("off")
+plt.show()
+```
+
+**Pregunta de reflexión:** ¿por qué `INTER_AREA` es preferible al reducir una imagen y `INTER_NEAREST` produce escalones al ampliar? Anota tu respuesta para la puesta en común.
+
+### Paso 4 — Ruido y filtros
+
+```python
+rng = np.random.default_rng(42)
+
+# 1) Gaussian noise (sigma = 25)
+noisy = np.clip(img.astype(np.float32) + rng.normal(0, 25, img.shape), 0, 255).astype(np.uint8)
+
+# 2) Salt & pepper noise on 4% of pixels
+sp = img.copy()
+mask = rng.random((h, w)) < 0.04
+ys, xs = np.where(mask)
+for y, x, ch in zip(ys, xs, rng.integers(0, 3, size=len(ys))):
+    sp[y, x, ch] = 0 if (y + x) % 2 == 0 else 255
+
+# Filters
+gauss   = cv2.GaussianBlur(noisy, (5, 5), sigmaX=1.5)
+median  = cv2.medianBlur(sp, 5)
+bilateral = cv2.bilateralFilter(noisy, d=9, sigmaColor=50, sigmaSpace=50)
+
+def mae(a, b):
+    """Mean absolute error between two images (uint8)."""
+    return float(np.mean(np.abs(a.astype(np.float32) - b.astype(np.float32))))
+
+print(f"Ruido gaussiano -> MAE sin filtrar {mae(gauss*0+noisy, img):.2f} | "
+      f"gauss {mae(gauss, img):.2f} | bilateral {mae(bilateral, img):.2f}")
+print(f"Sal y pimienta -> MAE sin filtrar {mae(sp, img):.2f} | mediana {mae(median, img):.2f}")
+```
+
+**Observa:** el filtro gaussiano reduce el MAE del ruido gaussiano, pero un filtro de mediana es muy superior contra sal y pimienta. **No existe el filtro universal**: la elección depende del modelo de ruido.
+
+### Paso 5 — Histograma y mejora de contraste
+
+```python
+# Simulate low-contrast version: compress intensities to [110, 160]
+low = (img.astype(np.float32) * 0.2 + 110).astype(np.uint8)
+eq  = cv2.equalizeHist(cv2.cvtColor(low, cv2.COLOR_BGR2GRAY))
+clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+cl = clahe.apply(cv2.cvtColor(low, cv2.COLOR_BGR2GRAY))
+
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.2))
+axes[0].imshow(cv2.cvtColor(low, cv2.COLOR_BGR2RGB)); axes[0].set_title("Bajo contraste")
+axes[1].imshow(eq, cmap="gray"); axes[1].set_title("Ecualización global")
+axes[2].imshow(cl, cmap="gray"); axes[2].set_title("CLAHE")
+for ax in axes: ax.axis("off")
+plt.show()
+```
+
+### Paso 6 — Umbralización Otsu + morfología + conteo
+
+```python
+# Add light Gaussian noise, then build a robust binary mask
+noisy_scene = np.clip(img.astype(np.float32) + rng.normal(0, 18, img.shape), 0, 255).astype(np.uint8)
+gray_noisy = cv2.cvtColor(noisy_scene, cv2.COLOR_BGR2GRAY)
+blurred = cv2.GaussianBlur(gray_noisy, (5, 5), 1.2)
+
+T, binary = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+print("Umbral Otsu:", T)
+
+kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+opened = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
+closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, kernel)
+
+contours_raw, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+contours_clean, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+def count_real(contours, min_area=300):
+    """Count contours whose area is above min_area (filters noise specks)."""
+    return sum(1 for c in contours if cv2.contourArea(c) >= min_area)
+
+print("Contornos antes de morfología:", len(contours_raw), "| objetos reales:", count_real(contours_raw))
+print("Contornos después de morfología:", len(contours_clean), "| objetos reales:", count_real(contours_clean))
+
+vis = cv2.cvtColor(closed, cv2.COLOR_GRAY2BGR)
+for c in contours_clean:
+    if cv2.contourArea(c) >= 300:
+        x, y, bw, bh = cv2.boundingRect(c)
+        cv2.rectangle(vis, (x, y), (x + bw, y + bh), (0, 255, 0), 2)
+plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)); plt.axis("off"); plt.show()
+```
+
+**Resultado esperado:** la imagen tiene **4 objetos** (dos círculos, un rectángulo y un triángulo). La morfología de apertura elimina los píxeles de ruido que sobrevivieron al umbral, y el filtro por área descarta componentes pequeños. Ajusta el tamaño del kernel a `(3, 3)` y `(11, 11)` y observa qué ocurre con el círculo pequeño: ese es el trade-off entre eliminar ruido y preservar objetos pequeños.
+
+---
+
+## Práctica independiente / Desafío Anti-IA
+
+<div class="anti-ia-challenge">
+
+Resuelve el siguiente problema **sin usar IA generativa** ni copiar código de referencia. El objetivo es consolidar la competencia de diseñar y depurar un pipeline de visión clásica.
+
+**Consigna.** Construye una función `segmentar_y_contar(img_bgr) -> dict` que reciba una escena sintética con figuras geométricas (círculos, cuadrados y triángulos de distintos tamaños) sobre fondo oscuro, con **ruido gaussiano y sal y pimienta simultáneos** y posibles huecos internos en las figuras. La función debe devolver `{"n_objetos": int, "n_circulos": int, "n_cuadrados": int, "n_triangulos": int}` usando **solo OpenCV clásico** (suavizado, umbralización, morfología, contornos y análisis de forma como `approxPolyDP` o circularidad). Requisitos:
+
+1. Genera tu propio conjunto de prueba con al menos **12 imágenes** que varíen entre sí: número de figuras (3 a 10), intensidad de ruido (σ entre 10 y 35), porcentaje de sal y pimienta (1% a 6%), y figuras con huecos.
+2. Tu pipeline debe alcanzar al menos **90% de exactitud** en el conteo total y en la clasificación por forma sobre tu conjunto.
+3. Entrega una tabla de resultados por imagen (ground truth vs. predicción), la identificación de al menos **dos casos de fallo** con su causa técnica y una propuesta de mejora concreta.
+4. Prohibido: modelos preentrenados, APIs de visión, redes neuronales o herramientas de IA generativa para escribir el código. Puedes consultar la documentación oficial de OpenCV.
+
+**Entregable:** cuaderno (`.ipynb`) con el generador, la función, la evaluación y el análisis de fallos; y un párrafo de conclusión sobre qué parámetro resultó más sensible.
+
+</div>
+
+---
+
+## Síntesis
+
+En esta sesión sentaste las bases de todo el curso:
+
+- Una imagen es un arreglo NumPy `(H, W, C)` de `uint8`; en OpenCV el orden de canales es **BGR**.
+- **RGB**, **HSV** y **gris** responden a preguntas distintas: color e iluminación mezclados, segmentación por color robusta, y análisis de formas, respectivamente.
+- Las transformaciones geométricas son matrices aplicadas con `warpAffine`; la **interpolación** y el manejo de bordes cambian el resultado.
+- Los filtros espaciales suavizan o preservan bordes; la elección depende del **modelo de ruido** (mediana para sal y pimienta, gaussiano para ruido gaussiano).
+- La umbralización de **Otsu** y la **morfología** convierten una imagen en una máscara limpia; los contornos permiten medir y contar objetos.
+
+La limitación de este enfoque es que las reglas (umbrales, kernels, áreas) las diseñamos nosotros y dependen fuertemente de las condiciones. En la **Sesión 2** darás el siguiente salto: en lugar de segmentar por color, extraerás **bordes, contornos, líneas y características locales** capaces de reconocer un objeto aunque cambie de escala, rotación o punto de vista.
+
+---
+
+## Autoevaluación formativa
+
+1. Una imagen a color de 640 × 480 píxeles con 3 canales de 8 bits se guarda sin compresión. ¿Cuántos bytes ocupa? ¿Y si se convierte a `float32`?
+2. ¿Por qué un filtro de mediana suele superar a un filtro gaussiano cuando la imagen tiene ruido de sal y pimienta?
+3. Explica con un ejemplo la diferencia entre **apertura** y **cierre** morfológicos. ¿Cuál usarías para eliminar puntos blancos aislados y cuál para rellenar agujeros dentro de un objeto?
+
+---
+
+## Referencias y lecturas sugeridas
+
+- Szeliski, R. (2022). *Computer Vision: Algorithms and Applications* (2nd ed.). Springer. Capítulos 1–3 (disponible en línea de forma gratuita).
+- González, R. C., & Woods, R. E. (2018). *Digital Image Processing* (4th ed.). Pearson. Capítulos 2–3 y 6 (fundamentos, espacios de color, morfología).
+- Bradski, G., & Kaehler, A. (2016). *Learning OpenCV 3*. O'Reilly Media.
+- OpenCV Documentation — Image Processing tutorials: <https://docs.opencv.org/4.x/d2/d96/tutorial_py_table_of_contents_imgproc.html>
+- OpenCV Documentation — Color conversions: <https://docs.opencv.org/4.x/de/d25/imgproc_color_conversions.html>
+
+```{=html}
+<div class="evaluacion-formativa">
+  <strong>Respuestas de autoevaluación:</strong>
+  <details>
+    <summary>Ver respuestas</summary>
+    1. En uint8: 640 × 480 × 3 × 1 byte = 921 600 bytes (≈ 0.88 MB). En float32: 921 600 × 4 = 3 686 400 bytes (≈ 3.52 MB).<br>
+    2. Porque la mediana es un estadístico de orden robusto a valores extremos: los píxeles 0 o 255 no desplazan el resultado más allá del valor central del vecindario. El gaussiano, al ser un promedio ponderado, reparte la energía de cada píxel extremo entre sus vecinos y deja manchas difusas.<br>
+    3. La apertura (erosión seguida de dilatación) elimina componentes pequeños y píxeles aislados; el cierre (dilatación seguida de erosión) rellena huecos y conecta regiones cercanas. Para puntos blancos aislados usa apertura; para agujeros internos usa cierre.
+  </details>
+</div>
+```

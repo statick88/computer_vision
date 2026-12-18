@@ -1,0 +1,120 @@
+project:
+  type: book
+  output-dir: docs
+
+book:
+  title: "Computer Vision - De Píxeles a IA Multimodal"
+  subtitle: "Especialización en Visión por Computador con OpenCV, PyTorch y YOLO"
+  author: "Diego Saavedra García"
+  date: "2026-12-17"
+  date-format: medium
+  favicon: favicon.ico
+
+  navbar:
+    search: true
+
+  sidebar:
+    collapse-level: 1
+
+  chapters:
+    - index.qmd
+    - part: "Introducción al Curso"
+      chapters:
+        - about.qmd
+        - SETUP.qmd
+        - glosario.qmd
+        - licencia.qmd
+    - part: "Módulo 1 - Fundamentos de Computer Vision"
+      chapters:
+        - modulos/modulo1/sesion1.qmd
+        - modulos/modulo1/sesion2.qmd
+    - part: "Módulo 2 - Deep Learning y CNNs"
+      chapters:
+        - modulos/modulo2/sesion3.qmd
+        - modulos/modulo2/sesion4.qmd
+        - modulos/modulo2/sesion5.qmd
+    - part: "Módulo 3 - Object Detection y YOLO"
+      chapters:
+        - modulos/modulo3/sesion6.qmd
+        - modulos/modulo3/sesion7.qmd
+        - modulos/modulo3/sesion8.qmd
+    - part: "Módulo 4 - Segmentación y Video Analytics"
+      chapters:
+        - modulos/modulo4/sesion9.qmd
+        - modulos/modulo4/sesion10.qmd
+    - part: "Módulo 5 - Vision Transformers e IA Multimodal"
+      chapters:
+        - modulos/modulo5/sesion11.qmd
+        - modulos/modulo5/sesion12.qmd
+    - part: "Laboratorios Prácticos"
+      chapters:
+        - lab-practicos/README.qmd
+        - lab-practicos/1_opencv_fundamentos.qmd
+        - lab-practicos/2_caracteristicas_matching.qmd
+        - lab-practicos/3_cnn_pytorch.qmd
+        - lab-practicos/4_transfer_learning.qmd
+        - lab-practicos/5_yolo_inferencia.qmd
+        - lab-practicos/6_yolo_custom.qmd
+        - lab-practicos/7_segmentacion_unet.qmd
+        - lab-practicos/8_tracking_video.qmd
+        - lab-practicos/9_vit_multimodal.qmd
+    - part: "Evaluación"
+      chapters:
+        - quizzes/README.qmd
+        - quizzes/quiz_modulo1.qmd
+        - quizzes/quiz_modulo2.qmd
+        - quizzes/quiz_modulo3.qmd
+        - quizzes/quiz_modulo4.qmd
+        - quizzes/quiz_modulo5.qmd
+        - quizzes/quiz_final.qmd
+        - evaluacion/proyecto_final.qmd
+
+format:
+  html:
+    theme: [solar, theme.scss]
+    css: css/styles.css
+    toc: true
+    number-sections: true
+    code-copy: true
+    code-fold: show
+    code-summary: "Ver Código"
+    code-tools: true
+    lightbox: true
+
+filters:
+  - include-code-files
+  - collapse-callout
+  - linkrot
+  - quizdown
+  - line-highlight
+  - details
+  - code-fullscreen
+  - fancy-text
+  - fontawesome
+  - highlight-text
+  - language-cell-decorator
+  - code-appendix
+  - badge
+  - qrcode
+  - custom-callout
+  - bsicons
+  - social-embeds
+  - wordcount
+
+# Plugin-specific options
+quizdown:
+  use-bootstrap-css: true
+wordcount:
+  output: auto
+lightbox:
+  effect: fade
+  loop: true
+linkrot:
+  warn: true
+extensions:
+  linkrot:
+    skip-patterns: ["^http://localhost(:[0-9]+)?(/.*)?$"]
+code-fullscreen:
+  button: true
+
+editor: visual

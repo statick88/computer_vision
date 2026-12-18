@@ -1,0 +1,109 @@
+/* Custom Styles for Computer Vision Course */
+
+:root {
+    --abacom-blue: #004a99;
+    --abacom-orange: #ff6600;
+}
+
+.quarto-title-block .quarto-title-banner {
+    background-color: var(--abacom-blue);
+}
+
+.sidebar nav[role=doc-toc] ul>li>a.active,
+.sidebar nav[role=doc-toc] ul>li>ul>li>a.active {
+    border-left: 2px solid var(--abacom-orange);
+    color: var(--abacom-orange) !important;
+}
+
+.callout.callout-style-default {
+    border-left: 5px solid var(--abacom-blue);
+}
+
+.callout-tip {
+    border-left-color: #28a745 !important;
+}
+
+.callout-warning {
+    border-left-color: var(--abacom-orange) !important;
+}
+
+/* Anti-IA Challenge Styling */
+.anti-ia-challenge {
+    background-color: rgba(255, 102, 0, 0.05);
+    border: 1px dashed var(--abacom-orange);
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 20px;
+}
+
+.anti-ia-challenge::before {
+    content: "🚀 DESAFÍO ANTI-IA";
+    font-weight: bold;
+    color: var(--abacom-orange);
+    display: block;
+    margin-bottom: 10px;
+}
+
+/* Pedagogical callouts */
+.objetivo-aprendizaje {
+    background-color: rgba(38, 139, 210, 0.06);
+    border-left: 4px solid #268bd2;
+    padding: 1rem;
+    border-radius: 6px;
+    margin: 1rem 0;
+}
+
+.prerrequisito {
+    background-color: rgba(133, 153, 0, 0.06);
+    border-left: 4px solid #859900;
+    padding: 1rem;
+    border-radius: 6px;
+    margin: 1rem 0;
+}
+
+.tiempo-estimado {
+    font-size: 0.85em;
+    color: #93a1a1;
+}
+
+.sesion-meta {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+
+.sesion-meta .badge {
+    font-size: 0.8em;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    background-color: #073642;
+    border: 1px solid #0a4a5e;
+    color: #93a1a1;
+}
+
+.evaluacion-formativa {
+    background-color: rgba(211, 54, 130, 0.06);
+    border-left: 4px solid #d33682;
+    padding: 1rem;
+    border-radius: 6px;
+    margin: 1rem 0;
+}
+
+.sintesis {
+    background-color: rgba(211, 54, 130, 0.04);
+    border: 1px dashed #d33682;
+    padding: 1rem;
+    border-radius: 6px;
+    margin: 1rem 0;
+}
+
+/* Neural network / math emphasis */
+.formula-box {
+    background-color: rgba(38, 139, 210, 0.08);
+    border-left: 4px solid #268bd2;
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    margin: 1rem 0;
+    overflow-x: auto;
+}

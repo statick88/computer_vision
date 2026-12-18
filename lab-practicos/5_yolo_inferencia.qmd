@@ -1,0 +1,279 @@
+---
+title: "Lab 5 — Inferencia con YOLO: Imagen, Video y Cámara"
+description: "Laboratorio de inferencia con Ultralytics YOLO: lectura de resultados, umbrales, filtrado de clases, procesamiento de video y análisis de latencia."
+date: "2026-12-17"
+categories: [computer-vision]
+image: ""
+draft: false
+---
+
+**Sesión relacionada**: [Sesión 7 — Detección en Tiempo Real con YOLO](../modulos/modulo3/sesion7.qmd)  
+**Sesiones de apoyo**: [Sesión 6 — Object Detection](../modulos/modulo3/sesion6.qmd)
+
+**Herramientas**: Python, Ultralytics, OpenCV, NumPy, Matplotlib  
+**Tiempo estimado**: 3–4 horas  
+**Entorno**: Google Colab (recomendado) o local. GPU opcional: `yolo11n` corre en CPU a velocidad usable.
+
+## Objetivos del laboratorio
+
+Al finalizar este laboratorio, serás capaz de:
+
+1. Ejecutar inferencia con un modelo YOLO preentrenado y leer la estructura de `Results`.
+2. Interpretar `boxes.xyxy`, `boxes.conf`, `boxes.cls` y los tiempos en `results.speed`.
+3. Ajustar umbrales de confianza e IoU y medir su efecto en el número y calidad de detecciones.
+4. Filtrar clases y aplicar NMS agnóstico para controlar qué detecta el modelo.
+5. Procesar video frame a frame midiendo latencia y verificar el presupuesto de tiempo real.
+
+## Prerrequisitos
+
+- Sesiones 6 y 7 leídas.
+- Paquetes instalados (Ultralytics descarga `yolo11n.pt`, ~5 MB, en la primera ejecución).
+
+```bash
+pip install ultralytics opencv-python matplotlib numpy
+```
+
+```python
+import cv2, numpy as np, matplotlib.pyplot as plt
+from ultralytics import YOLO
+import ultralytics
+print("ultralytics:", ultralytics.__version__)
+```
+
+## Paso 1 — Cargar el modelo e inspeccionarlo
+
+```python
+model = YOLO("yolo11n.pt")   # descarga automática la primera vez
+model.info()                  # capas, parámetros, GFLOPs
+print("clases:", len(model.names))
+print("primeras 10:", {k: model.names[k] for k in list(model.names)[:10]})
+```
+
+**Verificación**: `model.info()` reporta **~2.6M parámetros** y **~6.5 GFLOPs** a 640×640. `len(model.names)` es **80** (clases COCO).
+
+**Pregunta guiada**: con 2.6M de parámetros, ¿por qué `yolo11n` es más rápido que `resnet18` (11.2M) si hace una tarea más compleja? Piensa en la resolución de entrada y en la arquitectura.
+
+## Paso 2 — Primera inferencia y estructura de resultados
+
+```python
+import urllib.request, os
+
+URL = "https://ultralytics.com/images/bus.jpg"
+if not os.path.exists("bus.jpg"):
+    urllib.request.urlretrieve(URL, "bus.jpg")
+
+results = model("bus.jpg", verbose=False)
+r = results[0]
+
+print("tipo:", type(r).__name__)
+print("shape imagen:", r.orig_shape)
+print("n detecciones:", len(r.boxes))
+print("speed (ms):", r.speed)   # preprocess, inference, postprocess
+
+# Los cuatro tensores clave
+xyxy = r.boxes.xyxy.cpu().numpy()   # (N, 4) x1,y1,x2,y2
+conf = r.boxes.conf.cpu().numpy()   # (N,) confianza 0..1
+cls  = r.boxes.cls.cpu().numpy().astype(int)  # (N,) índice de clase
+print(xyxy.shape, conf.shape, cls.shape)
+```
+
+**Verificación**: en `bus.jpg` aparecen **4 detecciones** (personas y autobús). `speed` trae tres claves: `preprocess`, `inference`, `postprocess`.
+
+**Pregunta guiada**: ¿por qué `boxes.xyxy` está en píxeles de la imagen **original** y no en coordenadas del tensor de entrada 640×640? Relaciónalo con el *letterbox* de la sesión 7.
+
+## Paso 3 — Contar detecciones y dibujarlas a mano
+
+```python
+from collections import Counter
+
+names = model.names
+counts = Counter(names[c] for c in cls)
+print("conteo por clase:", dict(counts))
+
+def draw_detections(img_bgr, xyxy, conf, cls, names, min_conf=0.0):
+    """Dibuja cajas y etiquetas sobre una copia de la imagen (BGR)."""
+    out = img_bgr.copy()
+    for (x1, y1, x2, y2), c, k in zip(xyxy, conf, cls):
+        if c < min_conf:
+            continue
+        x1, y1, x2, y2 = map(int, (x1, y1, x2, y2))
+        color = (0, 200, 0) if k != 0 else (255, 120, 0)  # personas naranja
+        cv2.rectangle(out, (x1, y1), (x2, y2), color, 2)
+        label = f"{names[k]} {c:.2f}"
+        cv2.putText(out, label, (x1, max(y1 - 6, 12)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1, cv2.LINE_AA)
+    return out
+
+img = cv2.imread("bus.jpg")
+annotated = draw_detections(img, xyxy, conf, cls, names)
+cv2.imwrite("bus_annotated.jpg", annotated)
+
+plt.figure(figsize=(10, 7))
+plt.imshow(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB))
+plt.axis("off"); plt.show()
+```
+
+**Verificación**: la imagen muestra las mismas cajas que `r.plot()` (que usa el dibujo interno de Ultralytics). Compara ambas: tu función debe reproducir el resultado.
+
+**Pregunta guiada**: OpenCV trabaja en BGR y Matplotlib espera RGB. ¿Dónde exactamente convertiste, y qué habría pasado si no lo hacías? (Pista: los colores de la imagen, no las cajas.)
+
+## Paso 4 — Barrido de umbrales: confianza × IoU
+
+```python
+grid = []
+for conf_t in [0.1, 0.25, 0.5, 0.75]:
+    for iou_t in [0.3, 0.5, 0.7]:
+        res = model("bus.jpg", conf=conf_t, iou=iou_t, verbose=False)[0]
+        grid.append({
+            "conf": conf_t, "iou": iou_t,
+            "n": len(res.boxes),
+            "n_personas": int((res.boxes.cls == 0).sum()),
+        })
+
+print(f"{'conf':>5} {'iou':>5} {'total':>6} {'personas':>9}")
+for g in grid:
+    print(f"{g['conf']:>5} {g['iou']:>5} {g['n']:>6} {g['n_personas']:>9}")
+```
+
+**Verificación**: al subir `conf` el número de detecciones **baja** (se descartan cajas débiles). Al subir `iou` el número **sube o se mantiene** (NMS es menos agresivo y conserva cajas solapadas).
+
+**Pregunta guiada**: en un sistema de conteo de personas, ¿qué error es más caro: perder una persona (FN) o duplicarla (FP)? ¿Cómo ajustarías los dos umbrales según esa respuesta?
+
+## Paso 5 — Filtrar clases y NMS agnóstico
+
+```python
+# Solo personas (0) y autobús (5)
+res_filtered = model("bus.jpg", classes=[0, 5], verbose=False)[0]
+print("filtrado:", Counter(model.names[int(c)] for c in res_filtered.boxes.cls))
+
+# NMS agnóstico: une cajas de clases distintas que se solapan
+# (útil cuando el modelo duplica el mismo objeto con dos etiquetas)
+res_agn = model("bus.jpg", agnostic_nms=True, verbose=False)[0]
+print("agnóstico:", len(res_agn.boxes))
+```
+
+**Verificación**: el filtrado deja solo `person` y `bus` (sin semáforos ni señales de tránsito). En `bus.jpg` el NMS agnóstico suele dar el mismo número; su efecto se ve cuando dos clases compiten por el mismo objeto.
+
+**Pregunta guiada**: ¿en qué caso real el NMS agnóstico empeora el resultado? Piensa en una escena con una persona **encima** de una motocicleta.
+
+## Paso 6 — Video sintético: procesamiento frame a frame
+
+Para no depender de descargas grandes, generamos un video de 80 frames con objetos en movimiento.
+
+```python
+def make_video(path="demo.mp4", n_frames=80, size=(640, 360), fps=20):
+    """Genera un video sintético con círculos y rectángulos en movimiento."""
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    vw = cv2.VideoWriter(path, fourcc, fps, size)
+    w, h = size
+    for i in range(n_frames):
+        frame = np.full((h, w, 3), 30, dtype=np.uint8)
+        x = int(40 + (w - 160) * i / max(n_frames - 1, 1))
+        cv2.circle(frame, (x, h // 3), 40, (0, 180, 255), -1)
+        cv2.rectangle(frame, (w - x - 80, 2 * h // 3 - 30),
+                      (w - x, 2 * h // 3 + 30), (80, 200, 80), -1)
+        cv2.putText(frame, f"frame {i:03d}", (10, 24),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+        vw.write(frame)
+    vw.release()
+
+make_video()
+cap = cv2.VideoCapture("demo.mp4")
+print("frames:", int(cap.get(cv2.CAP_PROP_FRAME_COUNT)),
+      "fps:", cap.get(cv2.CAP_PROP_FPS))
+cap.release()
+```
+
+**Verificación**: `frames: 80 fps: 20.0`.
+
+## Paso 7 — Procesar el video y medir latencia real
+
+```python
+import time
+
+cap = cv2.VideoCapture("demo.mp4")
+writer = cv2.VideoWriter("demo_annotated.mp4",
+                         cv2.VideoWriter_fourcc(*"mp4v"), 20,
+                         (int(cap.get(3)), int(cap.get(4))))
+
+latencies, n_det = [], []
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    t0 = time.perf_counter()
+    res = model(frame, verbose=False, conf=0.25)[0]
+    latencies.append((time.perf_counter() - t0) * 1000)
+    n_det.append(len(res.boxes))
+    writer.write(res.plot())
+
+cap.release(); writer.release()
+
+lat = np.array(latencies)
+print(f"frames procesados: {len(lat)}")
+print(f"latencia media: {lat.mean():.1f} ms | p95: {np.percentile(lat, 95):.1f} ms")
+print(f"FPS efectivo: {1000/lat.mean():.1f}")
+print(f"detecciones por frame: {np.mean(n_det):.1f}")
+```
+
+**Verificación**: el FPS efectivo en CPU suele quedar entre **5 y 20**. Compara con `res.speed["inference"]` del Paso 2: la latencia end-to-end incluye lectura, pre/postproceso y dibujo, no solo el forward.
+
+**Pregunta guiada**: si el video fuente es de 20 FPS, ¿el sistema procesa en tiempo real? ¿Qué harías para alcanzarlo: modelo más pequeño, entrada más pequeña, saltar frames, o GPU?
+
+## Paso 8 — `stream=True` y cámara web
+
+```python
+# stream=True: generador, no carga todo en memoria
+for i, res in enumerate(model("demo.mp4", stream=True, verbose=False)):
+    if i == 0:
+        print("primer frame del stream:", len(res.boxes), "detecciones")
+    if i >= 4:
+        break
+
+# Cámara web (solo local; en Colab no hay cámara)
+# cap = cv2.VideoCapture(0)
+# while True:
+#     ok, frame = cap.read()
+#     if not ok: break
+#     res = model(frame, verbose=False, conf=0.4)[0]
+#     cv2.imshow("YOLO", res.plot())
+#     if cv2.waitKey(1) & 0xFF == ord("q"): break
+# cap.release(); cv2.destroyAllWindows()
+```
+
+**Verificación**: `stream=True` devuelve un generador; el primer elemento ya es un `Results` con detecciones. Sin `stream=True`, Ultralytics procesa todo el video antes de devolver la lista.
+
+**Pregunta guiada**: ¿por qué `stream=True` importa más en un video de 10 minutos que en uno de 80 frames? Piensa en memoria y en cuándo puedes empezar a mostrar resultados.
+
+## Entregables y rúbrica
+
+Entrega `lab5_yolo_<tunombre>.ipynb` con:
+
+1. **Exploración del modelo**: salida de `model.info()` y explicación de parámetros vs GFLOPs.
+2. **Anatomía de `Results`**: tabla con forma y significado de `xyxy`, `conf`, `cls`, `orig_shape` para la imagen de prueba.
+3. **Barrido de umbrales**: tabla completa `conf × iou → n`, gráfica del conteo y conclusión de qué umbrales usarías para conteo de personas.
+4. **Video**: `demo_annotated.mp4` generado, latencia media/p95 y FPS efectivo, con diagnóstico de si cumple 20 FPS.
+5. **Auditoría manual de errores**: elige 3 frames del video anotado, inspecciona visualmente las detecciones y documenta un falso positivo o falso negativo por frame (si no hay ninguno, documenta por qué el video sintético es un caso fácil).
+
+| Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
+|---|---|---|---|---|
+| Lectura de resultados | 30% | Explica cada tensor y su sistema de coordenadas | Lee los tensores sin interpretar | Copia sin entender |
+| Análisis de umbrales | 25% | Barrido completo, gráfica y recomendación justificada | Barrido sin conclusión | Sin barrido |
+| Pipeline de video | 25% | Procesa, anota, mide latencia y diagnostica tiempo real | Procesa sin medir | No procesa video |
+| Auditoría de errores | 20% | Inspecciona frames y clasifica FP/FN con evidencia | Revisa sin clasificar | Sin auditoría |
+
+::: {.callout-important}
+## Honestidad técnica
+Si tu FPS efectivo no alcanza el tiempo real, no cambies la definición de "tiempo real" ni omitas la latencia de lectura. Reporta el número medido, identifica el cuello de botella (preproceso, inferencia, postproceso o I/O) y propone una mitigación concreta.
+:::
+
+## Recursos adicionales
+
+- [Ultralytics: Predict mode](https://docs.ultralytics.com/modes/predict/)
+- [Ultralytics: `Results` reference](https://docs.ultralytics.com/reference/engine/results/)
+- [Ultralytics: YOLO11](https://docs.ultralytics.com/models/yolo11/)
+- [OpenCV: Video I/O](https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoCapture.html)
+- [Ultralytics: Track mode](https://docs.ultralytics.com/modes/track/) (puente a la Sesión 10)
+
+
+
