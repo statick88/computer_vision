@@ -10,11 +10,18 @@ book:
   date-format: medium
   favicon: favicon.ico
 
-  navbar:
-    search: true
+  page-navigation: true
 
   sidebar:
+    search: true
     collapse-level: 1
+
+  page-footer:
+    center:
+      - text: "Enfoque del curso"
+        href: about.qmd
+      - text: "Licencia"
+        href: licencia.qmd
 
   chapters:
     - index.qmd
