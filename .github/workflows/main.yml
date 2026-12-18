@@ -18,10 +18,10 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Check out the verified practice revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: statick88/computer_vision_practicas
           ref: 21bf74bceafcb5e214b42b7a857b318eba8d43fb
@@ -48,7 +48,7 @@ jobs:
         run: quarto render --to html --no-execute
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: docs
 
@@ -63,4 +63,4 @@ jobs:
       id-token: write
     steps:
       - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1
