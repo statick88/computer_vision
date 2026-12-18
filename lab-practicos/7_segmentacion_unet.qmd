@@ -218,15 +218,20 @@ def compute_confusion(model, loader, n_classes=4):
         for t, p in zip(y.ravel(), pred.ravel()):
             conf[t, p] += 1
     return conf
-```
 
-La función de métricas se muestra desde el mismo archivo que importa el notebook:
 
-```{.python include="../_practice-code/lab07-segmentacion-unet/metrics.py" snippet="metrics" filename="metrics.py"}
-```
-
-```python
-from metrics import metrics_from_confusion
+# start snippet metrics
+def metrics_from_confusion(conf, class_names, verbose=True):
+    conf = conf.float()
+    inter = conf.diag()
+    union = conf.sum(0) + conf.sum(1) - inter
+    iou = inter / union.clamp(min=1)
+    dice = 2 * inter / (conf.sum(0) + conf.sum(1)).clamp(min=1)
+    if verbose:
+        rows = [f"{i} {n:<10} IoU={iou[i]:.3f} Dice={dice[i]:.3f}" for i, n in enumerate(class_names)]
+        print("\n".join(rows))
+    return iou, iou.mean().item()
+# end snippet metrics
 
 # El mIoU sin entrenar es un punto de referencia, no un valor garantizado.
 iou0, miou0 = metrics_from_confusion(compute_confusion(model, val_dl), CLASSES)

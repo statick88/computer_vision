@@ -35,12 +35,7 @@ https://statick88.github.io/computer_vision/
 
 Requisitos: [Quarto](https://quarto.org) ≥ 1.9.
 
-El libro incluye fragmentos del [repositorio de prácticas](https://github.com/statick88/computer_vision_practicas). Antes de renderizar por primera vez, descarga la revisión que usa GitHub Actions:
-
-```bash
-git clone https://github.com/statick88/computer_vision_practicas.git _practice-code
-git -C _practice-code checkout --detach 21bf74bceafcb5e214b42b7a857b318eba8d43fb
-```
+El libro se puede renderizar sin clonar el [repositorio de prácticas](https://github.com/statick88/computer_vision_practicas). GitHub Actions compara el ejemplo de métricas con la revisión del notebook enlazado antes de publicar.
 
 ```bash
 # Vista previa con recarga en vivo

@@ -28,10 +28,13 @@ jobs:
           path: _practice-code
           persist-credentials: false
 
-      - name: Verify the included example
+      - name: Verify the example matches the pinned notebook
+        shell: bash
         run: |
           file=_practice-code/lab07-segmentacion-unet/metrics.py
           awk '/^# start snippet metrics$/ {start = NR} /^def metrics_from_confusion\(/ {body = NR} /^# end snippet metrics$/ {end = NR} END {exit !(start && start < body && body < end)}' "$file"
+          extract() { awk '/^# start snippet metrics$/ {copy=1; next} /^# end snippet metrics$/ {copy=0} copy' "$1"; }
+          diff -u <(extract "$file") <(extract lab-practicos/7_segmentacion_unet.qmd)
 
       - name: Set up Quarto
         run: |
