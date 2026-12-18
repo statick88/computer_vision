@@ -1,0 +1,63 @@
+# GitHub Actions workflow for Quarto to GitHub Pages deployment
+# Build and deploy the Quarto site on every push to main
+
+name: Publish Quarto Site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check out the verified practice revision
+        uses: actions/checkout@v4
+        with:
+          repository: statick88/computer_vision_practicas
+          ref: 21bf74bceafcb5e214b42b7a857b318eba8d43fb
+          path: _practice-code
+          persist-credentials: false
+
+      - name: Verify the included example
+        run: |
+          file=_practice-code/lab07-segmentacion-unet/metrics.py
+          awk '/^# start snippet metrics$/ {start = NR} /^def metrics_from_confusion\(/ {body = NR} /^# end snippet metrics$/ {end = NR} END {exit !(start && start < body && body < end)}' "$file"
+
+      - name: Set up Quarto
+        run: |
+          archive="$RUNNER_TEMP/quarto.tar.gz"
+          curl -fsSL https://github.com/quarto-dev/quarto-cli/releases/download/v1.9.37/quarto-1.9.37-linux-amd64.tar.gz -o "$archive"
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/quarto-1.9.37/bin/quarto"
+          printf '%s\n' "$RUNNER_TEMP/quarto-1.9.37/bin" >> "$GITHUB_PATH"
+
+      - name: Render Quarto project
+        run: quarto render --to html --no-execute
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build-deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4

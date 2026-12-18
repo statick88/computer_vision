@@ -12,8 +12,6 @@ Especialización en Visión por Computador construida con **Quarto**. 12 sesione
 ├── SETUP.qmd                # Configuración del entorno
 ├── glosario.qmd             # Glosario técnico con referencias cruzadas
 ├── licencia.qmd             # Licencia CC BY-NC-SA 4.0
-├── PEDAGOGIA_DIDACTICA.md   # Fundamentos pedagógicos del curso
-├── PLANTILLA_SESION.qmd     # Plantilla obligatoria de sesión
 ├── modulos/
 │   ├── modulo1/sesion1.qmd, sesion2.qmd
 │   ├── modulo2/sesion3.qmd, sesion4.qmd, sesion5.qmd
@@ -29,20 +27,27 @@ Especialización en Visión por Computador construida con **Quarto**. 12 sesione
 └── .github/workflows/       # GitHub Actions → GitHub Pages
 ```
 
-## Sitio publicado
+## GitHub Pages
 
-https://dsaavedra88.github.io/computer_vision/
+https://statick88.github.io/computer_vision/
 
 ## Desarrollo local
 
 Requisitos: [Quarto](https://quarto.org) ≥ 1.9.
+
+El libro incluye fragmentos del [repositorio de prácticas](https://github.com/statick88/computer_vision_practicas). Antes de renderizar por primera vez, descarga la revisión que usa GitHub Actions:
+
+```bash
+git clone https://github.com/statick88/computer_vision_practicas.git _practice-code
+git -C _practice-code checkout --detach 21bf74bceafcb5e214b42b7a857b318eba8d43fb
+```
 
 ```bash
 # Vista previa con recarga en vivo
 quarto preview
 
 # Renderizar el sitio a docs/
-quarto render
+quarto render --to html --no-execute
 ```
 
 El sitio generado queda en `docs/` y se publica automáticamente en GitHub Pages al hacer push a `main` mediante `.github/workflows/main.yml`.
@@ -50,7 +55,7 @@ El sitio generado queda en `docs/` y se publica automáticamente en GitHub Pages
 ## Convenciones de contenido
 
 - **Idioma**: páginas en español; identificadores de código y nombres de variables en inglés.
-- **Sesiones**: cada `sesionN.qmd` sigue `PLANTILLA_SESION.qmd` (objetivos de Bloom, prerrequisitos, activación, teoría, práctica guiada, desafío anti-IA, síntesis, autoevaluación, referencias).
+- **Sesiones**: cada `sesionN.qmd` sigue una estructura común (objetivos de Bloom, prerrequisitos, activación, teoría, práctica guiada, desafío anti-IA, síntesis, autoevaluación, referencias).
 - **Código**: ejemplos ejecutables en Google Colab; comentarios en inglés o español neutro.
 - **Cross-references**: usar `@sec-*` para referencias internas entre sesiones, labs y quizzes.
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`), sin atribución a IA.

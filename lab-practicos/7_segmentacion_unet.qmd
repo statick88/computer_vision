@@ -14,6 +14,8 @@ draft: false
 **Tiempo estimado**: 4–5 horas  
 **Entorno**: Google Colab (GPU) o local. En CPU, un dataset pequeño entrena en minutos.
 
+**Código del laboratorio**: [notebook e instrucciones de la versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). Mantén `metrics.py` en el mismo directorio que el notebook.
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
@@ -82,6 +84,7 @@ def make_sample(seed):
 
 ```python
 import matplotlib.pyplot as plt
+img, mask = make_sample(0)
 overlay = COLORS[mask]
 plt.imshow(np.hstack([cv2.cvtColor(img, cv2.COLOR_BGR2RGB), overlay]))
 plt.axis("off"); plt.show()
@@ -215,21 +218,17 @@ def compute_confusion(model, loader, n_classes=4):
         for t, p in zip(y.ravel(), pred.ravel()):
             conf[t, p] += 1
     return conf
+```
 
+La función de métricas se muestra desde el mismo archivo que importa el notebook:
 
-def metrics_from_confusion(conf, class_names, verbose=True):
-    conf = conf.float()
-    inter = conf.diag()
-    union = conf.sum(0) + conf.sum(1) - inter
-    iou = inter / union.clamp(min=1)
-    dice = 2 * inter / (conf.sum(0) + conf.sum(1)).clamp(min=1)
-    if verbose:
-        rows = [f"{i} {n:<10} IoU={iou[i]:.3f} Dice={dice[i]:.3f}" for i, n in enumerate(class_names)]
-        print("\n".join(rows))
-    return iou, iou.mean().item()
+```{.python include="../_practice-code/lab07-segmentacion-unet/metrics.py" snippet="metrics" filename="metrics.py"}
+```
 
+```python
+from metrics import metrics_from_confusion
 
-# Con el modelo SIN entrenar, el mIoU debe ser bajo (~0.2-0.4)
+# El mIoU sin entrenar es un punto de referencia, no un valor garantizado.
 iou0, miou0 = metrics_from_confusion(compute_confusion(model, val_dl), CLASSES)
 print(f"mIoU inicial (sin entrenar): {miou0:.3f}")
 ```

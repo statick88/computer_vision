@@ -36,7 +36,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 - **Sesión 6**: detección de objetos, IoU, NMS por clase, precision, recall y mAP.
 - **Sesión 3 y 4**: inferencia de un modelo entrenado y lectura de tensores de PyTorch.
 - **Sesión 1**: manejo de imágenes con OpenCV (`imread`, `resize`, `cvtColor`) y lectura de video con `VideoCapture`.
-- **Entorno**: Colab o local con `ultralytics` instalado (ver [SETUP](https://dsaavedra88.github.io/computer_vision/setup.html)).
+- **Entorno**: Colab o local con `ultralytics` instalado (ver [SETUP](../../SETUP.qmd)).
 
 </div>
 
