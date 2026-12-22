@@ -12,7 +12,13 @@ draft: false
 
 **Herramientas**: Python, PyTorch, torchvision, NumPy, Matplotlib  
 **Tiempo estimado**: 3–4 horas  
-**Entorno**: Google Colab con GPU (recomendado); en CPU el laboratorio es viable pero lento (~10× más)
+**Entorno**: Google Colab con GPU (recomendado); en CPU el laboratorio es viable, pero lento (~10× más)
+
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab04-transfer-learning/lab4_transfer_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
 ## Objetivos del laboratorio
 
@@ -43,7 +49,7 @@ print("device:", device)
 
 ## Paso 1 — Dataset: subconjunto de FashionMNIST
 
-Usamos tres clases visualmente distintas para que el transfer learning tenga señal clara: `0 = tshirt`, `1 = trouser`, `7 = sneaker`.
+Usamos tres clases visualmente distintas para que el transfer learning tenga una señal clara: `0 = tshirt`, `1 = trouser`, `7 = sneaker`.
 
 ```python
 import numpy as np
@@ -73,18 +79,20 @@ eval_tf = transforms.Compose([
     transforms.Normalize(MEAN, STD),
 ])
 
-def load_subset(train, transform, n_per_class):
-    raw = datasets.FashionMNIST(root="./data", train=train,
-                                download=True, transform=transform)
+def load_subset(train, transform, n_per_class, start=0):
+    raw = datasets.FashionMNIST(root="./data", train=train, download=True,
+                                transform=transform, target_transform=KEEP.__getitem__)
     idx = []
-    for original, new in KEEP.items():
-        found = [i for i, y in enumerate(raw.targets.tolist()) if y == original]
-        idx.extend(found[:n_per_class])
+    targets = raw.targets.tolist()
+    for original in KEEP:
+        found = [i for i, y in enumerate(targets) if y == original]
+        idx.extend(found[start:start + n_per_class])
     return Subset(raw, idx)
 
 train_ds = load_subset(True,  train_tf, 250)
-val_ds   = load_subset(True,  eval_tf, 40)
+val_ds   = load_subset(True,  eval_tf, 40, start=250)
 test_ds  = load_subset(False, eval_tf, 80)
+assert set(train_ds.indices).isdisjoint(val_ds.indices)
 
 train_dl = DataLoader(train_ds, batch_size=32, shuffle=True)
 val_dl   = DataLoader(val_ds,   batch_size=32)
@@ -92,7 +100,7 @@ test_dl  = DataLoader(test_ds,  batch_size=32)
 print("train/val/test:", len(train_ds), len(val_ds), len(test_ds))
 ```
 
-**Verificación**: `train/val/test: 750 120 240`. El conjunto de validación sale del split de entrenamiento de FashionMNIST (nunca del test) para no filtrar información.
+**Verificación**: `train/val/test: 750 120 240`. Por clase, se reservan las primeras 250 muestras del split de entrenamiento para entrenar y las 40 siguientes para validar, sin solapamiento. La prueba usa el split de test de FashionMNIST. Al cargar cada muestra, `KEEP` convierte las etiquetas originales `0`, `1` y `7` en `0`, `1` y `2`, que corresponden a las tres salidas del clasificador.
 
 ## Paso 2 — Congelar el backbone y reemplazar el clasificador
 
@@ -236,7 +244,7 @@ model, h_ft = fit_differential(model, train_dl, val_dl,
 print("test_acc (fine-tuning):", round(accuracy(model, test_dl), 4))
 ```
 
-**Verificación**: tras descongelar `layer4` los parámetros entrenables suben a **~8.4M** (de 11.2M totales). El test accuracy debe ser **≥** el del modelo congelado; si baja, el `lr_backbone` es demasiado alto.
+**Verificación**: tras descongelar `layer4`, los parámetros entrenables suben a **~8.4M** (de 11.2M totales). La test accuracy debe ser **≥** la del modelo congelado; si baja, el `lr_backbone` es demasiado alto.
 
 **Pregunta guiada**: compara `h_frozen["val_acc"]` y `h_ft["val_acc"]`. ¿El fine-tuning aportó algo con 750 imágenes? ¿Qué cambiaría con 7,500?
 

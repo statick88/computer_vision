@@ -13,6 +13,12 @@ draft: false
 **Tiempo estimado**: 2–3 horas  
 **Entorno**: local o Google Colab (no requiere GPU)
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab02-feature-matching/lab02_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
@@ -364,12 +370,14 @@ test_robustness(blurred(4.0), "blur σ=4")
 
 **Interpreta**: ¿a partir de qué escala o desenfoque se degrada? Explica con el concepto de octava en la pirámide de escala: SIFT busca extremos en múltiples escalas, pero un objeto demasiado pequeño pierde detalle de alta frecuencia.
 
+El *inlier ratio* indica qué fracción de las correspondencias es compatible con la homografía estimada según RANSAC. No mide la distancia entre la posición proyectada del objeto y una referencia de localización, ni expresa un error en píxeles.
+
 ## Entregables y rúbrica
 
 Entrega `lab2_caracteristicas_<tunombre>.ipynb` con:
 
 1. **Tabla comparativa de detectores**: `detector | keypoints | dim descriptor | matches buenos | inliers RANSAC | tiempo de cómputo`. SIFT, ORB y AKAZE sobre la misma pareja de imágenes.
-2. **Curva de robustez**: para el detector que elijas, gráfica inlier-ratio vs ángulo de rotación (0°–180°) y vs factor de escala (0.25–2.0). Dos gráficas, eje Y de 0 a 1.
+2. **Curva de robustez**: para el detector que elijas, grafica inlier-ratio vs ángulo de rotación (0°–180°) y vs factor de escala (0.25–2.0). Dos gráficas, eje Y de 0 a 1.
 3. **Pipeline de localización documentado**: `locate_object` con comentarios explicando qué hace RANSAC y por qué `findHomography` necesita al menos 4 puntos.
 4. **Aplicación propia**: aplica el pipeline a un objeto real (un libro, un logo, una caja) fotografiado en dos condiciones distintas (ángulo, luz). Reporta si funcionó y por qué.
 5. **Conclusión crítica** (6–10 líneas): cuándo usarías ORB en lugar de SIFT y por qué, considerando costo computacional y patentes.
@@ -377,7 +385,7 @@ Entrega `lab2_caracteristicas_<tunombre>.ipynb` con:
 | Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
 |---|---|---|---|---|
 | Comparación de detectores | 25% | Tabla completa con tiempos y análisis del trade-off | Tabla sin tiempos o sin análisis | Solo un detector probado |
-| Robustez cuantificada | 30% | Curvas rotación y escala con interpretación basada en teoría de escala | Una curva o sin interpretación | Sin curvas, solo observaciones cualitativas |
+| Robustez cuantificada | 30% | Curvas de rotación y escala con interpretación basada en teoría de escala | Una curva o sin interpretación | Sin curvas, solo observaciones cualitativas |
 | Pipeline de homografía | 25% | Funciona en objeto propio y explica RANSAC y el mínimo de 4 puntos | Funciona en la escena sintética únicamente | No funciona o no explica |
 | Conclusión y honestidad | 20% | Recomendación justificada con evidencia propia; fallos documentados | Recomendación genérica | Sin conclusión o sin evidencia |
 

@@ -13,11 +13,17 @@ draft: false
 **Tiempo estimado**: 2–3 horas  
 **Entorno**: local o Google Colab (no requiere GPU)
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/lab01_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
 
-1. Cargar, inspeccionar y guardar imágenes con OpenCV distinguiendo el orden de canales BGR de RGB.
+1. Cargar, inspeccionar y guardar imágenes con OpenCV distinguiendo el orden de canales BGR del orden RGB.
 2. Convertir entre espacios de color (RGB, HSV, escala de grises) y justificar cuál usar según la tarea.
 3. Aplicar transformaciones geométricas (escalado, rotación, traslación, volteo) con control de interpolación.
 4. Suavizar y realzar imágenes con filtros de convolución, y comparar sus efectos sobre el ruido.
@@ -63,7 +69,7 @@ Si no tienes una imagen a mano, genera una:
 
 ```python
 img_bgr = np.full((300, 400, 3), 240, dtype=np.uint8)
-cv2.circle(img_bgr, (120, 150), 60, (40, 90, 200), -1)      # BGR: azul
+cv2.circle(img_bgr, (120, 150), 60, (200, 90, 40), -1)      # BGR: azul
 cv2.rectangle(img_bgr, (240, 90), (360, 210), (40, 40, 200), -1)  # rojo
 cv2.imwrite("imagen.jpg", img_bgr)
 ```
@@ -180,12 +186,13 @@ print("nitidez realzada :", round(sharpness(sharpened), 1))
 ```python
 gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
 
-_, th_global = cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY)
-th_otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+# Figuras oscuras sobre fondo claro: marca las figuras con 255.
+_, th_global = cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY_INV)
+th_otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
 
 # Umbral adaptativo: robusto a iluminación no uniforme
 th_adapt = cv2.adaptiveThreshold(
-    gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 5
+    gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 5
 )
 
 kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
@@ -194,23 +201,21 @@ closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, kernel)    # rellena huecos
 
 # Contornos y propiedades
 contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+valid_contours = [c for c in contours if cv2.contourArea(c) >= 200]
 vis = cv2.cvtColor(closed, cv2.COLOR_GRAY2BGR)
-for c in contours:
-    area = cv2.contourArea(c)
-    if area < 200:            # filtra objetos pequeños
-        continue
+for c in valid_contours:
     x, y, w_, h_ = cv2.boundingRect(c)
     cv2.rectangle(vis, (x, y), (x + w_, y + h_), (0, 255, 0), 2)
 
-print("contornos detectados:", len(contours))
+print("contornos válidos:", len(valid_contours))
 plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)); plt.title("Objetos filtrados"); plt.axis("off"); plt.show()
 ```
 
-**Verificación**: compara `th_global`, `th_otsu` y `th_adapt`. ¿Cuál separa mejor los objetos del fondo en tu imagen y por qué?
+**Verificación**: compara `th_global`, `th_otsu` y `th_adapt` antes de aplicar morfología. Para la imagen sintética, el fondo debe aparecer negro. El conteo y las cajas mostrados corresponden solo a los contornos de Otsu que superan el filtro de área, después de la morfología. Si en tu imagen real los objetos son más claros que el fondo, ajusta la polaridad de los tres métodos antes de compararlos.
 
 ## Paso 6 — Medir la calidad de la segmentación
 
-Una segmentación sin métrica es una opinión. Si construyes una máscara de referencia (ground truth) manual o sintética, puedes medirla:
+Para medir la segmentación, compara cada máscara con una referencia (*ground truth*) que marque los objetos con `255` y el fondo con `0`. Este bloque construye la referencia de la imagen sintética del Paso 1. Si trabajaste con una imagen real, usa una referencia anotada para esa imagen, del mismo tamaño, o vuelve a ejecutar el Paso 5 con la imagen sintética antes de probar el bloque.
 
 ```python
 def iou_binaria(pred, gt):
@@ -236,7 +241,7 @@ for name, mask in [("global", th_global), ("otsu", th_otsu), ("adaptativo", th_a
     print(f"{name:12s} IoU={iou_binaria(mask, gt):.3f}  Dice={dice_binaria(mask, gt):.3f}")
 ```
 
-**Verificación**: el umbral que mejor separa visualmente también debe tener el IoU más alto. Si no coincide, revisa si tu ground truth incluye sombras o reflejos que el umbral no captura.
+**Verificación**: compara las tres máscaras sin morfología con la misma referencia y revisa si el orden por IoU coincide con tu impresión visual. Si discrepan, comprueba primero la polaridad y la alineación, y luego inspecciona bordes, sombras y regiones omitidas.
 
 ## Paso 7 — Pipeline completo
 
@@ -291,7 +296,7 @@ Entrega un notebook `lab1_opencv_<tunombre>.ipynb` con:
 | Pipeline funcional | 30% | Corre en dos imágenes distintas sin cambios manuales; maneja errores de ruta | Corre en una imagen; requiere ajustes manuales | No corre o falla con imágenes distintas |
 | Medición con métricas | 25% | IoU/Dice calculados correctamente y usados para elegir el método | Métricas presentes pero sin usarlas para decidir | Sin métricas o métricas mal implementadas |
 | Experimento de filtrado | 25% | Barrido sistemático ruido×filtro con evidencia cuantitativa y conclusión justificada | Barrido parcial o sin cuantificar | Solo prueba un filtro |
-| Documentación y honestidad | 20% | Cada paso explica el por qué; errores y limitaciones declarados | Explica el qué, no el por qué | Sin explicaciones o resultados sin evidencia |
+| Documentación y honestidad | 20% | Cada paso explica el porqué; errores y limitaciones declarados | Explica el qué, no el porqué | Sin explicaciones o resultados sin evidencia |
 
 ::: {.callout-important}
 ## Honestidad técnica

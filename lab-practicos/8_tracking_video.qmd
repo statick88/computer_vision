@@ -14,6 +14,12 @@ draft: false
 **Tiempo estimado**: 4 horas  
 **Entorno**: Google Colab o local. El Paso 6 usa un video de ejemplo en línea; en el resto no hace falta internet.
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab08-tracking-video/lab8_tracking_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
@@ -87,7 +93,16 @@ print("dets frame 0:", det_frames[0].round(2).tolist())
 
 ## Paso 2 — Asociación húngara por IoU
 
-El rastreador recibe las cajas de los *tracks* vigentes y las detecciones del fotograma. Construimos la matriz de IoU `(n_tracks, n_dets)`, resolvemos la asignación óptima con `linear_sum_assignment` sobre el costo `-IoU` y **descartamos** los pares por debajo de `iou_thresh`: el solver optimiza la suma global y puede emparejar cajas sin solapamiento si no filtramos después.
+El rastreador recibe las cajas de los *tracks* vigentes y las detecciones del fotograma. Construimos la matriz de IoU `(n_tracks, n_dets)` y usamos `linear_sum_assignment` con costo `-IoU` para **maximizar la suma de IoU sin aplicar el umbral**. Solo después descartamos los pares con IoU menor que `iou_thresh`, sin volver a asignar. Así pueden quedar menos pares válidos que en una asignación que priorice maximizar su número.
+
+Por ejemplo, si las filas son dos *tracks*, las columnas son dos detecciones y el umbral es 0.3:
+
+| IoU | Detección 1 | Detección 2 |
+|---|---:|---:|
+| Track 1 | 1 | 1/3 |
+| Track 2 | 1/3 | 0 |
+
+La diagonal suma 1 y gana frente a los pares cruzados, que suman 2/3. Al filtrar la diagonal queda un solo par válido; los dos pares cruzados superan el umbral.
 
 ```python
 def iou_matrix(a, b):
@@ -186,13 +201,13 @@ print("IDs reportados:", ids, "| total:", len(ids))
 print("Tracks creados (incluye no confirmados):", tracker.next_id)
 ```
 
-**Verificación**: en la corrida por defecto se reportan **5** IDs (`[0, 1, 2, 3, 4]`) y se crean **8** tracks: los 4 objetos reales más tracks nacidos de falsos positivos que nunca confirman (`min_hits=3`). Los dos primeros fotogramas no reportan nada (confirmación). El objeto 2 rebota en el borde derecho hacia el fotograma 73; `tid 2` venía prediciendo hacia la derecha y, al girar la detección, su IoU (0.53) queda por debajo de la de un track fantasma `tid 4` (0.74) que seguía vivo gracias a `max_age=15`, así que el húngaro le asigna la detección al fantasma: un ID switch real. Con `max_age=0` los tracks se eliminan al primer fallo y los IDs se recrean tras cada oclusión (ver Paso 4).
+**Verificación**: en la corrida por defecto se reportan **5** IDs (`[0, 1, 2, 3, 4]`) y se crean **8** tracks: los 4 objetos reales más tracks nacidos de falsos positivos que nunca confirman (`min_hits=3`). Los dos primeros fotogramas no reportan nada (confirmación). El objeto 2 rebota en el borde derecho hacia el fotograma 73; `tid 2` venía prediciendo hacia la derecha y, al girar la detección, su IoU (0.53) queda por debajo del valor de un track fantasma `tid 4` (0.74) que seguía vivo gracias a `max_age=15`, así que el húngaro le asigna la detección al fantasma: un ID switch real. Con `max_age=0` los tracks se eliminan al primer fallo y los IDs se recrean tras cada oclusión (ver Paso 4).
 
 **Pregunta guiada**: ¿por qué `step` no reporta los tracks con `misses > 0` aunque los siga manteniendo vivos? ¿Qué pasaría con el conteo de objetos si un track perdido siguiera reportándose en cada fotograma?
 
 ## Paso 4 — Evaluación con verdad de base: MOTA, FN, FP e ID switches
 
-Ahora comparamos los *tracks* reportados contra `gt_frames`. Emparejamos verdad y tracks con IoU ≥ 0.5 en cada fotograma (asociación húngara) y contamos: **FN** = objetos reales sin track reportado; **FP** = tracks reportados que no corresponden a ningún objeto; **IDSW** = un mismo `gt_id` pasa a estar asociado a un `tid` distinto del anterior. Luego aplicamos la fórmula de MOTA:
+Ahora comparamos los *tracks* reportados contra `gt_frames`. En cada fotograma usamos `associate` como en el Paso 2: primero maximizamos la suma de IoU y luego conservamos los pares con IoU ≥ 0.5. Con esos pares contamos: **FN** = objetos reales sin track emparejado; **FP** = tracks reportados sin objeto emparejado; **IDSW** = un mismo `gt_id` pasa a estar asociado a un `tid` distinto del anterior. Luego aplicamos la fórmula de MOTA:
 
 $$\text{MOTA} = 1 - \frac{FN + FP + IDSW}{GT}$$
 
@@ -233,7 +248,7 @@ for name, cfg in configs.items():
     print(f"{name:30s} {str(res):58s} ids_creados={n_created}")
 ```
 
-**Verificación**: tus filas deben coincidir con estas: `max_age=0, min_hits=1` → MOTA 0.738, FN 68, FP 4, IDSW 54, 61 IDs creados; `max_age=15, min_hits=1` → MOTA 0.844, FN 68, FP 4, IDSW 3, 8 creados; `max_age=15, min_hits=3` → MOTA 0.833, FN 77, FP 0, IDSW 3, 8 creados; `max_age=4, min_hits=3` → MOTA 0.831, FN 78, FP 0, IDSW 3, 9 creados; `iou_thresh=0.7` → MOTA 0.135, FN 386, FP 0, IDSW 29, 221 creados. `GT` es 480 en todas. Observa los tres trade-offs: mantener tracks vivos baja IDSW de 54 a 3; `min_hits=3` elimina los FP (4 → 0) a costa de 9 FN extra (8 de los dos primeros fotogramas y 1 en el relevo del objeto 2); y un umbral de IoU demasiado estricto rompe la asociación. La mejor MOTA no la da la configuración más estricta sino `max_age=15, min_hits=1`.
+**Verificación**: tus filas deben coincidir con estas: `max_age=0, min_hits=1` → MOTA 0.738, FN 68, FP 4, IDSW 54, 61 IDs creados; `max_age=15, min_hits=1` → MOTA 0.844, FN 68, FP 4, IDSW 3, 8 creados; `max_age=15, min_hits=3` → MOTA 0.833, FN 77, FP 0, IDSW 3, 8 creados; `max_age=4, min_hits=3` → MOTA 0.831, FN 78, FP 0, IDSW 3, 9 creados; `iou_thresh=0.7` → MOTA 0.135, FN 386, FP 0, IDSW 29, 221 creados. `GT` es 480 en todas. Observa los tres trade-offs: mantener tracks vivos baja IDSW de 54 a 3; `min_hits=3` elimina los FP (4 → 0) a costa de 9 FN extra (8 de los dos primeros fotogramas y 1 en el relevo del objeto 2); y un umbral de IoU demasiado estricto rompe la asociación. La mejor MOTA no la da la configuración más estricta, sino `max_age=15, min_hits=1`.
 
 **Pregunta guiada**: ¿por qué `min_hits=3` elimina falsos positivos aislados pero aumenta FN, y por qué `max_age` grande ayuda con oclusiones aunque retrasa la eliminación de tracks fantasma? ¿Qué configuración elegirías para conteo en tiempo real y cuál para análisis forense de video?
 
@@ -273,7 +288,7 @@ print("Objetos únicos contados:", len(counted), "de", len(gt_frames[0]))
 
 ## Paso 6 — ByteTrack con Ultralytics YOLO (en Colab)
 
-Nuestro `CentroidTracker` ignora la confianza del detector. **ByteTrack** (Zhang et al., 2022) la usa: primero asocia las cajas de *alta* confianza con los tracks existentes y, en una segunda ronda, intenta re-asociar las cajas de *baja* confianza (0.1–0.5) con tracks que quedaron sin pareja. Muchas de esas cajas son objetos parcialmente ocluidos, así que recuperar identidades sale casi gratis.
+Nuestro `CentroidTracker` ignora la confianza del detector. **ByteTrack** (Zhang et al., 2022) la usa: primero asocia las cajas de *alta* confianza con los tracks existentes y, en una segunda ronda, intenta reasociar las cajas de *baja* confianza (0.1–0.5) con tracks que quedaron sin pareja. Muchas de esas cajas son objetos parcialmente ocluidos, así que recuperar identidades sale casi gratis.
 
 En Colab (requiere internet; instala `lapx`/`lap` como dependencia del asociador):
 
@@ -332,7 +347,7 @@ print("ByteTrack IDs:", len(unique_ids), "| BoT-SORT IDs:", len(ids_botsort))
 
 **Verificación**: en `output` debes ver unos 150 fotogramas, entre 5 y 15 IDs únicos según el video, y las 3 primeras imágenes `track_01..03.jpg` con cajas, `id` y estelas. Compara `len(unique_ids)` con `len(ids_botsort)`: si BoT-SORT usa menos IDs, redujo fragmentaciones por movimiento de cámara o cambios de aspecto.
 
-**Pregunta guiada**: mira dos fotogramas donde un mismo ID desaparezca y aparezca otro. ¿Fue por una oclusión total, por salir del encuadre, o por un cambio de tamaño/ángulo? ¿Qué valor de `max_age` (archivo `bytetrack.yaml`) o qué señal de apariencia lo habría evitado?
+**Pregunta guiada**: mira dos fotogramas donde un mismo ID desaparezca y aparezca otro. ¿Fue por una oclusión total, por salir del encuadre o por un cambio de tamaño/ángulo? ¿Qué valor de `max_age` (archivo `bytetrack.yaml`) o qué señal de apariencia lo habría evitado?
 
 ## Práctica independiente / Desafío Anti-IA
 
@@ -348,7 +363,7 @@ print("ByteTrack IDs:", len(unique_ids), "| BoT-SORT IDs:", len(ids_botsort))
 
 </div>
 
-**Verificación**: el entregable incluye el código del tracker nuevo, la tabla de ≥3 configuraciones con las 5 métricas y el informe. Se comprueba que la etapa 2 realmente re-asocia cajas de baja confianza (por ejemplo, imprimiendo cuántas recuperaciones hubo por fotograma) y que `MOTA` se calcula con la fórmula `1 − (FN + FP + IDSW) / GT`.
+**Verificación**: el entregable incluye el código del tracker nuevo, la tabla de ≥3 configuraciones con las 5 métricas y el informe. Se comprueba que la etapa 2 realmente reasocia cajas de baja confianza (por ejemplo, imprimiendo cuántas recuperaciones hubo por fotograma) y que `MOTA` se calcula con la fórmula `1 − (FN + FP + IDSW) / GT`.
 
 **Pregunta guiada**: ¿en qué se diferencia tu «ByteLikeTracker» del ByteTrack original y qué te falta para igualarlo? (pista: movimiento afinado, supresión de cajas duplicadas, gestión de tracks no confirmados durante la segunda etapa).
 
@@ -366,7 +381,7 @@ Entrega `lab8_tracking_<tunombre>.ipynb` con:
 
 | Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
 |---|---|---|---|---|
-| Asociación y tracker | 30% | IoU + húngaro correctos; confirmación y `max_age` bien implementados | Asocia pero falla en algún caso límite | No asocia por IoU o no tracker estable |
+| Asociación y tracker | 30% | IoU + húngaro correctos; confirmación y `max_age` bien implementados | Asocia pero falla en algún caso límite | No asocia por IoU o no hay un tracker estable |
 | Métricas MOT | 25% | MOTA/FN/FP/IDSW/GT correctos y tabla completa | Alguna métrica mal definida | Sin cuantificar o sin GT |
 | Conteo y trayectorias | 25% | Cruce por identidad, dirección y sesgo declarados | Cuenta sin declarar limitaciones | Conteo erróneo o sin explicación |
 | Anti-IA y ByteTrack | 20% | Tracker propio con 2 etapas, ≥3 configs, informe y ByteTrack | Falta una etapa o el barrido | No implementa el desafío |

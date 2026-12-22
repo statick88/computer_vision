@@ -12,7 +12,13 @@ draft: false
 
 **Herramientas**: Python, Ultralytics, OpenCV, NumPy, Matplotlib, Pillow  
 **Tiempo estimado**: 4–6 horas  
-**Entorno**: Google Colab con GPU (recomendado). En CPU el entrenamiento funciona pero tarda 10–20× más.
+**Entorno**: Google Colab con GPU (recomendado). En CPU el entrenamiento funciona, pero tarda 10–20× más.
+
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab06-custom-yolo/lab6_yolo_custom_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
 ## Objetivos del laboratorio
 
@@ -155,7 +161,7 @@ def to_yolo(boxes, size=(416, 416)):
 
 **Verificación**: prueba con una escena: `img, boxes = draw_scene(random.Random(0))`; `img.size == (416, 416)` y hay entre 1 y 3 cajas dentro de la imagen.
 
-**Pregunta guiada**: ¿por qué normalizar `cx cy w h` por el ancho y alto? ¿Qué pasaría si cambiaras la resolución de la imagen y reutilizaras las etiquetas sin recalcular?
+**Pregunta guiada**: ¿por qué normalizar `cx cy w h` por el ancho y el alto? ¿Qué pasaría si cambiaras la resolución de la imagen y reutilizaras las etiquetas sin recalcular?
 
 ## Paso 4 — Escribir el dataset en disco y crear `data.yaml`
 
@@ -212,7 +218,7 @@ print("best:", res2.best)
 print("métricas:", {k: round(float(v), 4) for k, v in res2.results_dict.items()})
 ```
 
-**Verificación**: se crea `runs_moon/yolo11n_moon/weights/best.pt` y `results.csv`. En este dataset sintético, un `yolo11n` afinado durante 30 épocas suele superar `mAP50 = 0.7` en validación. Si no lo alcanza, revisa `device`, `imgsz` y la integridad de etiquetas.
+**Verificación**: se crean `runs_moon/yolo11n_moon/weights/best.pt` y `results.csv`. En este dataset sintético, un `yolo11n` afinado durante 30 épocas suele superar `mAP50 = 0.7` en validación. Si no lo alcanza, revisa `device`, `imgsz` y la integridad de etiquetas.
 
 **Pregunta guiada**: ¿por qué se usa `imgsz=416` y no 640? ¿Qué compromiso hace la resolución de entrada entre velocidad, mAP y objetos pequeños?
 
@@ -253,7 +259,7 @@ plt.tight_layout(); plt.show()
 val_root = Path(root, "images/val")
 val_imgs = sorted(val_root.glob("*.jpg"))
 
-# Predicciones sobre el set de validación (como un test)
+# Predicciones sobre el conjunto de validación
 m = YOLO(run_dir / "weights/best.pt")
 preds = m.predict([str(p) for p in val_imgs[:6]], conf=0.25, verbose=False)
 
@@ -265,13 +271,13 @@ for ax, p in zip(axes.ravel(), preds):
 plt.tight_layout(); plt.show()
 ```
 
-**Verificación**: las imágenes predichas muestran cajas con etiquetas de clase. Revisa manualmente 6: identifica al menos un error (clase confundida, objeto no detectado o caja desplazada) y anótalo.
+**Verificación**: revisa las cajas y las clases de las seis predicciones. Identifica al menos un error (clase confundida, objeto no detectado o caja desplazada) y anótalo. Estas imágenes sirven para diagnosticar y ajustar el modelo con datos de validación; no constituyen un conjunto de prueba independiente.
 
 **Pregunta guiada**: las tres clases sintéticas se ven parecidas (círculos, anillos, polígonos). ¿Qué error de etiquetado introdujo `draw_scene` al usar la caja del círculo para la estrella? ¿Cómo arreglarías el generador?
 
 ## Paso 8 — Verificar *data leakage* y duplicados cercanos
 
-Un split aleatorio de imágenes casi idénticas infla las métricas. Aquí lo comprobamos con hashes exactos y una medida de similitud entre miniaturas.
+Un split aleatorio de imágenes casi idénticas puede inflar las métricas. Aquí buscamos duplicados exactos con hashes y candidatos a duplicados con la distancia L2 entre miniaturas. Se escalan los píxeles a `[0, 1]`, no la distancia: con miniaturas de 32 × 32, dos idénticas dan `0`, y una negra frente a una blanca da `32`. Mantén el tamaño fijo y revisa visualmente los pares cercanos antes de considerarlos duplicados.
 
 ```python
 import hashlib, numpy as np
@@ -291,7 +297,7 @@ def check_leakage(train_imgs, val_imgs, show=5):
     # similitud mínima por val contra todo train (vectorizado por lotes)
     T = np.stack([thumb(p).ravel() for p in train_imgs])
     V = np.stack([thumb(p).ravel() for p in val_imgs])
-    # distancia L2 normalizada entre miniaturas
+    # distancia L2 entre miniaturas con valores de píxel en [0, 1]
     d = np.sqrt(((V[:, None, :] - T[None, :, :]) ** 2).sum(-1))
     nearest = d.argmin(1)
     worst = np.sort(d.min(1))
@@ -316,7 +322,7 @@ check_leakage(sorted((Path(root) / "images/train").glob("*.jpg")),
 Entrega `lab6_yolo_custom_<tunombre>.ipynb` con:
 
 1. **Pipeline `coco8`**: comandos, métricas finales y explicación de que el objetivo era validar el flujo, no la calidad.
-2. **Dataset propio**: al menos **80 imágenes**, **2 clases mínimo**, estructura `images/` + `labels/` + `data.yaml`, y una *datasheet* breve (origen, captura/etiquetado, limitaciones).
+2. **Dataset propio**: al menos **80 imágenes**, **2 clases mínimo**, estructura `images/` + `labels/` + `data.yaml` y una *datasheet* breve (origen, captura/etiquetado, limitaciones).
 3. **Entrenamiento**: run guardado con `results.csv`, curvas de pérdida y mAP, y diagnóstico de sobreajuste/subajuste.
 4. **Análisis de errores**: 6 ejemplos visuales de predicción con al menos un error catalogado por tipo (FP, FN, clase confundida, caja imprecisa).
 5. **Control de leakage**: resultado del chequeo de duplicados y descripción del esquema de split (por grupo/escena, no aleatorio por imagen).
@@ -330,7 +336,7 @@ Entrega `lab6_yolo_custom_<tunombre>.ipynb` con:
 
 ::: {.callout-important}
 ## Honestidad técnica
-Si tu `mAP50` es bajo, repórtalo y analiza causas: pocas imágenes, etiquetas imprecisas, clases visualmente confundibles, o resolución insuficiente. Un resultado bajo **con análisis honesto** vale más que uno inflado por leakage no detectado.
+Si tu `mAP50` es bajo, repórtalo y analiza causas: pocas imágenes, etiquetas imprecisas, clases visualmente confundibles o resolución insuficiente. Un resultado bajo **con análisis honesto** vale más que uno inflado por leakage no detectado.
 :::
 
 ## Recursos adicionales

@@ -14,13 +14,19 @@ draft: false
 **Tiempo estimado**: 3–4 horas  
 **Entorno**: Google Colab (recomendado) o local. GPU opcional: `yolo11n` corre en CPU a velocidad usable.
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab05-yolo-inference/lab5_yolo_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
 
 1. Ejecutar inferencia con un modelo YOLO preentrenado y leer la estructura de `Results`.
 2. Interpretar `boxes.xyxy`, `boxes.conf`, `boxes.cls` y los tiempos en `results.speed`.
-3. Ajustar umbrales de confianza e IoU y medir su efecto en el número y calidad de detecciones.
+3. Ajustar umbrales de confianza e IoU y medir su efecto en el número y la calidad de las detecciones.
 4. Filtrar clases y aplicar NMS agnóstico para controlar qué detecta el modelo.
 5. Procesar video frame a frame midiendo latencia y verificar el presupuesto de tiempo real.
 
@@ -115,7 +121,7 @@ plt.axis("off"); plt.show()
 
 **Verificación**: la imagen muestra las mismas cajas que `r.plot()` (que usa el dibujo interno de Ultralytics). Compara ambas: tu función debe reproducir el resultado.
 
-**Pregunta guiada**: OpenCV trabaja en BGR y Matplotlib espera RGB. ¿Dónde exactamente convertiste, y qué habría pasado si no lo hacías? (Pista: los colores de la imagen, no las cajas.)
+**Pregunta guiada**: OpenCV trabaja en BGR y Matplotlib espera RGB. ¿Dónde exactamente convertiste y qué habría pasado si no lo hubieras hecho? (Pista: los colores de la imagen, no las cajas.)
 
 ## Paso 4 — Barrido de umbrales: confianza × IoU
 
@@ -135,7 +141,7 @@ for g in grid:
     print(f"{g['conf']:>5} {g['iou']:>5} {g['n']:>6} {g['n_personas']:>9}")
 ```
 
-**Verificación**: al subir `conf` el número de detecciones **baja** (se descartan cajas débiles). Al subir `iou` el número **sube o se mantiene** (NMS es menos agresivo y conserva cajas solapadas).
+**Verificación**: al subir `conf` el número de detecciones **baja** (se descartan cajas débiles). Al subir `iou`, el número **sube o se mantiene** (NMS es menos agresivo y conserva cajas solapadas).
 
 **Pregunta guiada**: en un sistema de conteo de personas, ¿qué error es más caro: perder una persona (FN) o duplicarla (FP)? ¿Cómo ajustarías los dos umbrales según esa respuesta?
 
@@ -198,14 +204,14 @@ writer = cv2.VideoWriter("demo_annotated.mp4",
 
 latencies, n_det = [], []
 while True:
+    t0 = time.perf_counter()
     ok, frame = cap.read()
     if not ok:
         break
-    t0 = time.perf_counter()
     res = model(frame, verbose=False, conf=0.25)[0]
+    writer.write(res.plot())
     latencies.append((time.perf_counter() - t0) * 1000)
     n_det.append(len(res.boxes))
-    writer.write(res.plot())
 
 cap.release(); writer.release()
 
@@ -216,9 +222,9 @@ print(f"FPS efectivo: {1000/lat.mean():.1f}")
 print(f"detecciones por frame: {np.mean(n_det):.1f}")
 ```
 
-**Verificación**: el FPS efectivo en CPU suele quedar entre **5 y 20**. Compara con `res.speed["inference"]` del Paso 2: la latencia end-to-end incluye lectura, pre/postproceso y dibujo, no solo el forward.
+**Verificación**: se registra una latencia por fotograma procesado, desde `cap.read()` hasta el retorno de `writer.write()`. Incluye lectura, llamada a YOLO (preprocesamiento, inferencia y posprocesamiento), dibujo y llamada de escritura. No incluye la apertura del video, el cierre del codificador ni la lectura fallida al final. Compara esta medición con `res.speed["inference"]` del Paso 2, que solo informa el tiempo de inferencia. A 20 FPS dispones de 50 ms por fotograma: usa la media para estimar el rendimiento sostenido y el p95 para detectar demoras puntuales.
 
-**Pregunta guiada**: si el video fuente es de 20 FPS, ¿el sistema procesa en tiempo real? ¿Qué harías para alcanzarlo: modelo más pequeño, entrada más pequeña, saltar frames, o GPU?
+**Pregunta guiada**: si el video fuente es de 20 FPS, ¿el sistema procesa en tiempo real? ¿Qué harías para alcanzarlo: modelo más pequeño, entrada más pequeña, saltar frames o GPU?
 
 ## Paso 8 — `stream=True` y cámara web
 

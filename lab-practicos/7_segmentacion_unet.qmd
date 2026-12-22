@@ -16,6 +16,12 @@ draft: false
 
 **Código del laboratorio**: [notebook e instrucciones de la versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). Mantén `metrics.py` en el mismo directorio que el notebook.
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Cuaderno del laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet/lab07.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
@@ -204,7 +210,7 @@ perfect = F.one_hot(yb.to(device), 4).permute(0, 3, 1, 2).float() * 20
 print("dice_loss perfecta:", multiclass_dice_loss(perfect, yb.to(device)).item())  # ~0
 ```
 
-**Pregunta guiada**: el fondo ocupa ~90% de los píxeles. ¿Por qué la `CrossEntropy` sola tiende a predecir todo fondo, y qué aporta `Dice` ponderando las clases minoritarias?
+**Pregunta guiada**: el fondo ocupa el ~90% de los píxeles. ¿Por qué la `CrossEntropy` sola tiende a predecir todo fondo y qué aporta `Dice` ponderando las clases minoritarias?
 
 ## Paso 5 — Métricas por clase: IoU, Dice y mIoU
 
@@ -238,7 +244,7 @@ iou0, miou0 = metrics_from_confusion(compute_confusion(model, val_dl), CLASSES)
 print(f"mIoU inicial (sin entrenar): {miou0:.3f}")
 ```
 
-**Verificación**: obtienes una tabla de 4 filas (fondo + 3 clases) y `mIoU` inicial bajo. En un modelo perfecto cada fila de la matriz de confusión tiene todo en la diagonal (IoU=1).
+**Verificación**: obtienes una tabla de 4 filas (fondo + 3 clases) y un `mIoU` inicial bajo. En un modelo perfecto cada fila de la matriz de confusión tiene todo en la diagonal (IoU=1).
 
 **Pregunta guiada**: `mIoU` promedia las 4 clases por igual. ¿Qué clase domina el promedio si el modelo falla en `triangulo` (la más pequeña)? ¿Qué métrica adicional reportarías? (pista: frecuencia de cada clase)
 
@@ -343,7 +349,7 @@ for name, kw in {"V0": dict(base=16), "V1": dict(base=32), "V2": dict(base=16, d
 
 **Verificación**: una tabla con media ± desviación de mIoU (y opcionalmente IoU por clase y Dice) para V0, V1 y V2 en 3 semillas. Una mejora es creíble solo si la diferencia supera la variabilidad entre semillas.
 
-**Pregunta guiada**: V1 tiene ~4× parámetros. Si mejora 0.02 de mIoU, ¿vale el costo de inferencia? ¿Qué reportarías junto a la precisión para decidir? (conecta con latencia/FPS de la Sesión 5 y la balance precisión-costo)
+**Pregunta guiada**: V1 tiene ~4× parámetros. Si mejora 0.02 de mIoU, ¿vale el costo de inferencia? ¿Qué reportarías junto a la precisión para decidir? (conecta con latencia/FPS de la Sesión 5 y el balance precisión-costo)
 
 ## Entregables y rúbrica
 
@@ -365,7 +371,7 @@ Entrega `lab7_segmentacion_<tunombre>.ipynb` con:
 
 ::: {.callout-important}
 ## Honestidad técnica
-Si tu mIoU es menor de lo esperado, repórtalo y analiza: ¿dataset demasiado difícil (figuras solapadas), épocas insuficientes, o una pérdida mal ponderada? Un mIoU de 0.70 bien analizado vale más que un 0.90 sin saber por qué.
+Si tu mIoU es menor de lo esperado, repórtalo y analiza: ¿dataset demasiado difícil (figuras solapadas), épocas insuficientes o una pérdida mal ponderada? Un mIoU de 0.70 bien analizado vale más que un 0.90 sin saber por qué.
 :::
 
 ## Recursos adicionales

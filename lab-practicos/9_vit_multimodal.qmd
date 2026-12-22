@@ -14,6 +14,12 @@ format:
 
 # Laboratorio 9: Vision Transformers y IA Multimodal
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab09-vit-multimodal/lab9_multimodal_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Información General
 
 | Aspecto | Detalle |
@@ -21,7 +27,7 @@ format:
 | **Módulo** | 5: Vision Transformers e IA Multimodal |
 | **Sesiones** | 11-12 |
 | **Duración estimada** | 4 horas (2 sesiones × 2h) |
-| **Nivel Bloom objetivo** | Analizar, Evaluar, Crear |
+| **Nivel de Bloom objetivo** | Analizar, Evaluar, Crear |
 | **Prerrequisitos** | Labs 1-8 completados, PyTorch/TensorFlow intermedio, Transformers (HuggingFace) |
 
 ---
@@ -114,7 +120,7 @@ print(f"Input: {dummy_img.shape} -> Patches: {patches.shape}")
 
 ### 1.2 Positional Embeddings y Class Token
 
-ViT necesita información posicional (no hay convolución) y un token `[CLS]` para clasificación.
+ViT necesita información posicional (no hay convolución) y un token `[CLS]` para la clasificación.
 
 ```python
 class ViTEmbeddings(nn.Module):
@@ -201,7 +207,7 @@ class MultiHeadSelfAttention(nn.Module):
 ::: {.callout-note}
 **Visualización de Atención**: El tensor `attn` tiene forma `(B, num_heads, N, N)`. Para visualizar:
 - `attn[0, head, 0, 1:]` = atención del token `[CLS]` hacia cada parche (útil para heatmaps)
-- Promediar sobre heads: `attn.mean(dim=1)` da mapa de atención agregado
+- Promediar sobre heads: `attn.mean(dim=1)` da un mapa de atención agregado
 :::
 
 ### 1.4 Transformer Encoder Block (Pre-LN)
@@ -593,7 +599,7 @@ for epoch in range(2):
 
 ### 4.1 Arquitectura CLIP
 
-CLIP entrena un encoder de imagen (ViT/ResNet) y un encoder de texto (Transformer) conjuntamente con **contraste loss**: maximizar similitud coseno de pares (imagen, texto) correctos vs incorrectos en un batch.
+CLIP entrena un encoder de imagen (ViT/ResNet) y un encoder de texto (Transformer) conjuntamente con **contraste loss**: maximizar la similitud coseno de pares (imagen, texto) correctos vs incorrectos en un batch.
 
 ```python
 from transformers import CLIPModel, CLIPProcessor, CLIPTokenizer
@@ -683,6 +689,8 @@ def clip_image_text_retrieval(images, queries, top_k=5):
 ```
 
 ### 4.3 Métricas de Retrieval: Recall@K, mAP
+
+**Denominador del ejemplo:** se promedia sobre todas las consultas. Si una consulta no tiene imágenes relevantes anotadas, aporta cero a Recall@1, Recall@5, Recall@10 y mAP; no se excluye. Por ejemplo, con dos consultas, una que recupera su único relevante en primer lugar y otra sin relevantes, las cuatro métricas valen `0.5`. La función requiere al menos una consulta: un lote vacío no tiene promedio definido.
 
 ```python
 from sklearn.metrics import average_precision_score
@@ -889,7 +897,7 @@ if __name__ == "__main__":
 ```
 
 > **Ejercicio 6.1**: Extiende la demo para:
-> 1. Guardar/cargar base de datos en disco (pickle/FAISS)
+> 1. Guardar/cargar la base de datos en disco (pickle/FAISS)
 > 2. Añadir filtro por similitud mínima (threshold slider)
 > 3. Implementar "búsqueda por imagen" (image-to-image retrieval con CLIP)
 > 4. Añadir métricas de evaluación si tienes ground truth
@@ -903,7 +911,7 @@ if __name__ == "__main__":
 | # | Entregable | Formato | Descripción |
 |---|------------|---------|-------------|
 | 1 | **Notebook completo** | `.ipynb` o `.py` | Código ejecutable: ViT from scratch, attention viz, CLIP, BLIP, Gradio demo |
-| 2 | **Informe técnico** | PDF (2-3 páginas) | Análisis de atención (heatmaps), comparativa ViT vs CNN, métricas retrieval |
+| 2 | **Informe técnico** | PDF (2-3 páginas) | Análisis de atención (heatmaps), comparativa ViT vs CNN, métricas de retrieval |
 | 3 | **Demo funcional** | Video (2-3 min) o link Gradio/Streamlit | Grabación interactiva de la app funcionando |
 | 4 | **Código fuente** | Repo GitHub | Estructura modular: `models/`, `viz/`, `demo/`, `notebooks/` |
 
@@ -911,8 +919,8 @@ if __name__ == "__main__":
 
 | Criterio | Excelente (90-100) | Bueno (70-89) | Aceptable (50-69) | Insuficiente (<50) |
 |----------|---------------------|---------------|-------------------|---------------------|
-| **ViT Implementation** (25 pts) | Implementa ViT completo desde cero (patch embed, MHSA, encoder, head) con shapes correctos | ViT funcional con librería (timm/HF), comprende componentes | Usa modelo preentrenado sin entender arquitectura | No implementa ni usa ViT correctamente |
-| **Attention Visualization** (20 pts) | Extrae y visualiza mapas de atención CLS→patches + Attention Rollout con overlays correctos | Visualiza atención básica (última capa, promedio heads) | Muestra heatmaps pero sin interpretación | Sin visualización de atención |
+| **ViT Implementation** (25 pts) | Implementa ViT completo desde cero (patch embed, MHSA, encoder, head) con shapes correctas | ViT funcional con librería (timm/HF), comprende componentes | Usa modelo preentrenado sin entender arquitectura | No implementa ni usa ViT correctamente |
+| **Attention Visualization** (20 pts) | Extrae y visualiza mapas de atención CLS→patches + Attention Rollout con overlays correctos | Visualiza atención básica (última capa, promedio de heads) | Muestra heatmaps pero sin interpretación | Sin visualización de atención |
 | **CLIP Pipeline** (25 pts) | Implementa zero-shot classification, image-text retrieval, métricas Recall@K/mAP | Zero-shot + retrieval básicos funcionando | Solo zero-shot classification | No usa CLIP correctamente |
 | **BLIP Integration** (15 pts) | VQA + Captioning funcionando en demo interactiva | Uno de los dos (VQA o Captioning) funcionando | Carga modelo pero no genera outputs | No integra BLIP |
 | **Demo Interactiva** (15 pts) | Gradio/Streamlit completa: DB build, search, VQA, caption, UI pulida | Demo funcional con 3/4 componentes | Demo parcial (1-2 componentes) | Sin demo o no funcional |

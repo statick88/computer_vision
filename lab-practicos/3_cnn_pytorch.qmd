@@ -14,6 +14,12 @@ draft: false
 **Tiempo estimado**: 3–4 horas  
 **Entorno**: Google Colab con GPU (recomendado) o CPU local
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab03-cnn-pytorch/lab3_cnn_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
@@ -177,10 +183,11 @@ print(f"parámetros: {n_params:,}")
 ```python
 import copy
 
-def fit(model, train_dl, val_dl, epochs=20, lr=1e-3, patience=4, device="cpu"):
+def fit(model, train_dl, val_dl, epochs=20, lr=1e-3, patience=4,
+        device="cpu", weight_decay=0.0):
     model = model.to(device)
     criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
 
     history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
     best_loss = float("inf")
@@ -294,7 +301,7 @@ print("matriz de confusión (filas=real, columnas=predicho):")
 print(cm)
 ```
 
-**Pregunta guiada**: si el test supera el 98%, ¿el laboratorio está resuelto? No: un dataset sintético sin ambigüedad real no demuestra generalización. ¿Qué tres cambios harían el problema genuinamente difícil? (p. ej. rotaciones arbitrarias, oclusiones, ruido de fondo).
+**Pregunta guiada**: si el test supera el 98%, ¿el laboratorio está resuelto? No: un dataset sintético sin ambigüedad real no demuestra generalización. ¿Qué tres cambios harían el problema genuinamente difícil? (Por ejemplo, rotaciones arbitrarias, oclusiones, ruido de fondo.)
 
 ## Paso 7 — Experimento de regularización
 
@@ -315,23 +322,13 @@ for name, model_kwargs, fit_kwargs in configs:
     m, h = fit(m, train_dl, val_dl, epochs=20, lr=1e-3,
                device=device, **fit_kwargs)
 
-    # weight_decay no está en fit(): lo aplicamos vía optimizer manual
-    # (ver nota abajo)
     p, l = evaluate(m, test_dl, device)
     gap = max(h["train_acc"]) - max(h["val_acc"])
     results.append((name, max(h["val_acc"]), (p == l).mean(), gap))
     print(f"{name:14s} val={max(h['val_acc']):.3f} test={(p == l).mean():.3f} gap={gap:+.3f}")
 ```
 
-`weight_decay` se pasa al optimizador, no al modelo. Ajusta `fit` para aceptar `weight_decay`:
-
-```python
-def fit(model, train_dl, val_dl, epochs=20, lr=1e-3, patience=4,
-        device="cpu", weight_decay=0.0):
-    ...
-    optimizer = torch.optim.Adam(model.parameters(), lr=lr,
-                                 weight_decay=weight_decay)
-```
+`fit` ya recibe `weight_decay` y lo pasa a Adam, no al modelo. Si la configuración no especifica este argumento, se usa `0.0`.
 
 **Verificación**: `dropout 0.3` debe reducir el gap train-val, y con 1800 muestras sintéticas fáciles el efecto sobre test será pequeño. Si el gap no cambia, revisa que `Dropout` esté realmente en `classifier` y que `model.train()` se ejecute.
 
@@ -384,7 +381,7 @@ Entrega `lab3_cnn_<tunombre>.ipynb` con:
 
 | Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
 |---|---|---|---|---|
-| Diseño justificado | 30% | Cada decisión (kernel, padding, pooling, clasificador) tiene razón técnica | Justifica la mayoría | Copia el código sin explicar |
+| Diseño justificado | 30% | Cada decisión (kernel, padding, pooling, clasificador) tiene una razón técnica | Justifica la mayoría | Copia el código sin explicar |
 | Entrenamiento correcto | 25% | Early stopping funciona, mejor modelo restaurado, curvas claras | Entrena pero sin early stopping o sin restaurar | No converge o no evalúa |
 | Experimento controlado | 25% | Una variable por vez, misma semilla, tabla comparativa y conclusión | Experimento sin control completo | Sin experimento o sin conclusión |
 | Análisis de errores | 20% | Matriz + ejemplos inspeccionados + hipótesis verificables | Matriz sin inspección visual | Sin análisis |
