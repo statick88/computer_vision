@@ -15,12 +15,12 @@ format:
 
 ## 1. Objetivo General
 
-Diseñar, implementar, evaluar y documentar una **solución completa de Visión por Computador** que integre conocimientos de los 5 módulos del curso, desde fundamentos clásicos hasta IA Multimodal, siguiendo **buenas prácticas de MLOps** y **documentación reproducible**.
+Diseñar, implementar, evaluar y documentar una **solución completa de Visión por Computador** que integre conocimientos de los 5 módulos del curso, desde los fundamentos clásicos hasta la IA multimodal, siguiendo **buenas prácticas de MLOps** y **documentación reproducible**.
 
 > **Duración**: 4 semanas (Sesiones 9-12 + trabajo autónomo)  
-> **Modalidad**: Individual o parejas (máx. 2)  
+> **Modalidad**: Individual o en parejas (máx. 2)\
 > **Entrega**: Repositorio GitHub + Video demo (5 min) + Informe técnico (PDF)  
-> **Peso en nota final**: 40%
+> **Peso en la nota final**: 40%
 
 ---
 
@@ -29,10 +29,10 @@ Diseñar, implementar, evaluar y documentar una **solución completa de Visión 
 | # | Temática | Módulos Core | Descripción Breve |
 |---|----------|--------------|-------------------|
 | **A** | **Inspección Industrial Automatizada** | 1, 2, 3, 4 | Detección + segmentación + tracking de defectos en línea de producción (metal, textil, PCB, comida) |
-| **B** | **Análisis de Video Inteligente (Smart City / Retail)** | 1, 3, 4, 5 | Conteo, heatmaps, detección anomalías, búsqueda por texto (CLIP) en cámaras urbano/comercial |
-| **C** | **Asistencia Médica / Ciencias de la Vida** | 2, 3, 4, 5 | Segmentación órganos/lesiones, clasificación patologías, VQA reportes radiológicos (BLIP) |
-| **D** | **Robótica / Navegación Autónoma** | 1, 2, 3, 4 | Detección obstáculos, segmentación drivable area, tracking dinámico, SLAM visual |
-| **E** | **E-commerce / Moda Multimodal** | 2, 3, 5 | Búsqueda visual por texto, virtual try-on (segmentación), captioning automático productos |
+| **B** | **Análisis de Video Inteligente (Smart City / Retail)** | 1, 3, 4, 5 | Conteo, heatmaps, detección de anomalías, búsqueda por texto (CLIP) en cámaras de entornos urbanos/comerciales |
+| **C** | **Asistencia Médica / Ciencias de la Vida** | 2, 3, 4, 5 | Segmentación de órganos/lesiones, clasificación de patologías, VQA de reportes radiológicos (BLIP) |
+| **D** | **Robótica / Navegación Autónoma** | 1, 2, 3, 4 | Detección de obstáculos, segmentación de drivable area, tracking dinámico, SLAM visual |
+| **E** | **E-commerce / Moda Multimodal** | 2, 3, 5 | Búsqueda visual por texto, virtual try-on (segmentación), captioning automático de productos |
 | **F** | **Propuesta Libre** | 1-5 | Tema propio aprobado por docente (entregar proposal 1 pág. en Semana 9) |
 
 ---
@@ -101,7 +101,7 @@ Contenido obligatorio:
 1. **Problema y impacto** (30 seg)
 2. **Arquitectura y datos** (60 seg)
 3. **Demo en vivo** (2:30 min) — inferencia real, no solo screenshots
-4. **Resultados cuantitativos** (60 seg) — métricas, comparativa baseline
+4. **Resultados cuantitativos** (60 seg) — métricas, comparativa con el baseline
 5. **Limitaciones y trabajo futuro** (30 seg)
 
 Formato: MP4, 1080p, subido a YouTube (no listado) o Google Drive + link en README.
@@ -209,20 +209,20 @@ Basado en **Gebru et al. "Datasheets for Datasets" (2021)**:
 |-----------|----------|------------------|-------------|-----------------|---------------------|-----|
 | **1. Problema & Datos** (15 pts) | Definición clara del problema, métrica de éxito, stakeholders | ✅ Problema real, métrica cuantificable, users definidos | ✅ Problema claro, métrica definida | ⚠️ Problema vago, métrica implícita | ❌ Sin problema claro | 15 |
 | | Calidad y documentación de datos (EDA, datasheet, splits, licencias) | ✅ EDA exhaustivo, datasheet completo, splits estratificados, licencia clara | ✅ EDA bueno, datasheet parcial | ⚠️ EDA básico, sin datasheet | ❌ Sin EDA, datos opacos | |
-| **2. Metodología & Experimentación** (20 pts) | Baseline reproducibles + comparación justa (same data, splits, seeds) | ✅ Múltiples baselines (clásico, CNN, SOTA), seeds fijos, logging completo | ✅ 1-2 baselines, logging básico | ⚠️ Solo modelo final, sin baseline | ❌ Sin experimentación sistemática | 20 |
+| **2. Metodología & Experimentación** (20 pts) | Baselines reproducibles + comparación justa (same data, splits, seeds) | ✅ Múltiples baselines (clásico, CNN, SOTA), seeds fijos, logging completo | ✅ 1-2 baselines, logging básico | ⚠️ Solo modelo final, sin baseline | ❌ Sin experimentación sistemática | 20 |
 | | Hiperparámetros: búsqueda, justificación, config versionada | ✅ Optuna/sweep documentado, configs en YAML, seeds | ✅ Config fija razonable | ⚠️ Hardcoded en notebooks | ❌ Sin config management | |
-| | Manejo de desbalance / OOD / edge cases | ✅ Estrategia explícita (loss, sampling, augment), análisis subgrupos | ✅ Alguna técnica aplicada | ⚠️ Ignorado | ❌ No abordado | |
+| | Manejo de desbalance / OOD / edge cases | ✅ Estrategia explícita (loss, sampling, augment), análisis de subgrupos | ✅ Alguna técnica aplicada | ⚠️ Ignorado | ❌ No abordado | |
 | **3. Implementación & Código** (20 pts) | Arquitectura modular, limpia, tipada, documentada (src/ layout) | ✅ Clean architecture, type hints, docstrings, imports absolutos | ✅ Modular, legible | ⚠️ Todo en notebooks, spaghetti code | ❌ Código inentendible | 20 |
 | | Reproducibilidad: seeds, requirements pinned, CI, tests | ✅ `pip install -r requirements` → corre; CI passing; tests >80% coverage | ✅ Requirements + manual run ok | ⚠️ Solo works en mi máquina | ❌ No reproduce | |
-| | Uso de librerías estándar (Lightning, timm, HF, Albumentations, etc.) | ✅ Aprovecha ecosistema, no reinventa rueda | ✅ Uso correcto librerías | ⚠️ Reimplementa cosas estándar | ❌ Todo custom sin razón | |
-| **4. Evaluación & Análisis** (15 pts) | Métricas adecuadas al problema (mAP, IoU, MOTA, Recall@K, CLIPScore, etc.) | ✅ Métricas correctas + intervalos confianza + análisis estadístico | ✅ Métricas correctas reportadas | ⚠️ Solo accuracy/loss | ❌ Métricas incorrectas/ausentes | 15 |
-| | Error analysis cualitativo + cuantitativo (confusion, failure modes, subgroups) | ✅ Failure modes categorizados, visualizaciones, bias audit | ✅ Algunos ejemplos de errores | ⚠️ Solo métricas agregadas | ❌ Sin análisis errores | |
-| | Comparativa con baseline / SOTA / paper original | ✅ Tabla comparativa, discusión gaps, reproducibilidad paper | ✅ Comparación básica | ⚠️ Sin comparación | ❌ Sin contexto | |
-| **5. Despliegue & Demo** (15 pts) | Export ONNX/TensorRT/TFLite + benchmark latencia/throughput/memoria | ✅ Export verificado, benchmark en hardware objetivo, optimización (FP16/INT8) | ✅ Export ONNX funcional | ⚠️ Solo PyTorch inference | ❌ Sin export / no funciona | 15 |
-| | Demo interactiva funcional (Gradio/Streamlit/FastAPI) + Docker | ✅ Demo pulida, manejo errores, Dockerfile, deploy instructions | ✅ Demo funcional local | ⚠️ Demo frágil / solo notebook | ❌ Sin demo | |
+| | Uso de librerías estándar (Lightning, timm, HF, Albumentations, etc.) | ✅ Aprovecha el ecosistema, no reinventa la rueda | ✅ Uso correcto de librerías | ⚠️ Reimplementa cosas estándar | ❌ Todo custom sin razón | |
+| **4. Evaluación & Análisis** (15 pts) | Métricas adecuadas al problema (mAP, IoU, MOTA, Recall@K, CLIPScore, etc.) | ✅ Métricas correctas + intervalos de confianza + análisis estadístico | ✅ Métricas correctas reportadas | ⚠️ Solo accuracy/loss | ❌ Métricas incorrectas/ausentes | 15 |
+| | Error analysis cualitativo + cuantitativo (confusion, failure modes, subgroups) | ✅ Failure modes categorizados, visualizaciones, bias audit | ✅ Algunos ejemplos de errores | ⚠️ Solo métricas agregadas | ❌ Sin análisis de errores | |
+| | Comparativa con baseline / SOTA / paper original | ✅ Tabla comparativa, discusión de gaps, reproducibilidad del paper | ✅ Comparación básica | ⚠️ Sin comparación | ❌ Sin contexto | |
+| **5. Despliegue & Demo** (15 pts) | Export ONNX/TensorRT/TFLite + benchmark de latencia/throughput/memoria | ✅ Export verificado, benchmark en hardware objetivo, optimización (FP16/INT8) | ✅ Export ONNX funcional | ⚠️ Solo PyTorch inference | ❌ Sin export / no funciona | 15 |
+| | Demo interactiva funcional (Gradio/Streamlit/FastAPI) + Docker | ✅ Demo pulida, manejo de errores, Dockerfile, deploy instructions | ✅ Demo funcional local | ⚠️ Demo frágil / solo notebook | ❌ Sin demo | |
 | | Model Card + Datasheet completos y honestos | ✅ Completos, limitaciones transparentes, ética abordada | ✅ Presentes pero incompletos | ⚠️ Plantilla vacía | ❌ Ausentes | |
 | **6. Comunicación & Ética** (15 pts) | README profesional: instalación, uso, resultados, licencia, badges | ✅ Completo, badges (CI, license, stars), screenshots, video link | ✅ Informativo básico | ⚠️ Mínimo | ❌ Vacío / inexistente | 15 |
-| | Video demo 5 min: problema, arquitectura, demo vivo, resultados, limitaciones | ✅ Claro, profesional, demo real, honesto | ✅ Cumple requisitos | ⚠️ Parcial / solo slides | ❌ Sin video | |
+| | Video demo 5 min: problema, arquitectura, demo en vivo, resultados, limitaciones | ✅ Claro, profesional, demo real, honesto | ✅ Cumple requisitos | ⚠️ Parcial / solo slides | ❌ Sin video | |
 | | Análisis ético: bias, privacidad, impacto ambiental, riesgos, mitigaciones | ✅ Profundo, subgrupos auditados, Model Card honesto | ✅ Mencionado superficialmente | ⚠️ Solo mención genérica | ❌ Ausente | |
 
 **TOTAL: 100 puntos**
@@ -242,7 +242,7 @@ Basado en **Gebru et al. "Datasheets for Datasets" (2021)**:
 | 60-69 | **7 / C** | Aprobado justo — requiere refactor significativo |
 | <60 | **<7 / F** | No aprobado — reentrega obligatoria |
 
-> **Nota**: Para aprobar el curso se requiere **≥ 70 pts en proyecto final** Y **promedio quizzes ≥ 60**.
+> **Nota**: Para aprobar el curso se requiere **≥ 70 pts en el proyecto final** Y **un promedio de quizzes ≥ 60**.
 
 ---
 
@@ -256,7 +256,7 @@ Basado en **Gebru et al. "Datasheets for Datasets" (2021)**:
 | **12** (Semana 13) | **Despliegue + Demo + Docs** | `src/deployment/`, `app.py`, `Dockerfile`, `model_card.md`, `datasheet.md` | Code review pareja |
 | **13** (Semana 14) | **Entrega Final** | **Repo completo + Video + Informe PDF** | Evaluación final |
 
-> **Penalización por retraso**: -5 pts/día hábil después de deadline final.
+> **Penalización por retraso**: -5 pts/día hábil después del deadline final.
 
 ---
 
@@ -275,14 +275,14 @@ Basado en **Gebru et al. "Datasheets for Datasets" (2021)**:
 - [ ] CI passing (lint: ruff/black, tests: pytest, build: docker)
 - [ ] 3+ notebooks ejecutables en orden (EDA → Train → Eval)
 - [ ] Baseline clásico (OpenCV/sklearn) + 2+ modelos DL comparados
-- [ ] Métricas correctas reportadas con intervalos confianza (bootstrap)
-- [ ] Error analysis: matriz confusión, failure modes, bias audit
-- [ ] Export ONNX verificado + benchmark latencia en hardware objetivo
+- [ ] Métricas correctas reportadas con intervalos de confianza (bootstrap)
+- [ ] Error analysis: matriz de confusión, failure modes, bias audit
+- [ ] Export ONNX verificado + benchmark de latencia en hardware objetivo
 - [ ] Demo Gradio/Streamlit/FastAPI funcional + Dockerfile
 - [ ] Model Card + Datasheet completos y honestos
 - [ ] Video demo 5 min subido + link en README
 - [ ] Licencia clara (MIT/Apache-2.0/CC-BY-NC-4.0)
-- [ ] Informe PDF (máx. 10 pág): intro, métodos, resultados, discusión, conclusiones
+- [ ] Informe PDF (máx. 10 pág.): intro, métodos, resultados, discusión, conclusiones
 
 ### 7.3 Herramientas Recomendadas
 
@@ -315,14 +315,14 @@ Basado en **Gebru et al. "Datasheets for Datasets" (2021)**:
 **P: ¿Puedo usar modelos preentrenados sin fine-tuning (zero-shot)?**  
 R: Sí, pero debes **evaluar rigurosamente** y comparar vs fine-tuned. Zero-shot puro rara vez alcanza producción sin adaptación.
 
-**P: ¿Qué si no tengo GPU potente para entrenar?**  
-R: Usa **Google Colab Pro / Kaggle Kernels / Lightning Studios / RunPod / vast.ai**. Documenta hardware usado en Model Card.
+**P: ¿Qué pasa si no tengo una GPU potente para entrenar?**\
+R: Usa **Google Colab Pro / Kaggle Kernels / Lightning Studios / RunPod / vast.ai**. Documenta el hardware usado en la Model Card.
 
 **P: ¿Puedo usar dataset público sin modificar?**  
-R: Sí, pero debes hacer **EDA completo**, documentar en Datasheet, y crear **splits reproducibles** (seed fijo, estratificado).
+R: Sí, pero debes hacer **EDA completo**, documentar en la Datasheet y crear **splits reproducibles** (seed fijo, estratificado).
 
 **P: ¿El video demo debe ser grabado en una toma?**  
-R: No, se permite edición. Pero **la inferencia mostrada debe ser real** (no video pre-renderizado de resultados).
+R: No, se permite edición. Pero **la inferencia mostrada debe ser real** (no un video prerenderizado de resultados).
 
 **P: ¿Qué nivel de documentación de código se espera?**  
 R: **Type hints** en funciones públicas, **docstrings** estilo Google/NumPy en clases/módulos principales, **README** con ejemplo de uso.
@@ -334,17 +334,17 @@ R: **Máximo 2**. Excepciones requieren autorización escrita del docente con ju
 
 ## 10. Contacto y Soporte
 
-- **Consultas proyecto**: Canal #proyecto-final en Slack/Discord del curso
+- **Consultas del proyecto**: Canal #proyecto-final en Slack/Discord del curso
 - **Office hours**: Jueves 16-18h (presencial/virtual) — reservar en Calendly
-- **Revisión código**: PRs en repo del curso con label `project-review`
+- **Revisión de código**: PRs en repo del curso con label `project-review`
 - **Emergencias**: Email docente con asunto `[CV-PROYECTO] Urgente: ...`
 
 ---
 
 ::: {.callout-warning}
-**Plagio y Autoría**: El trabajo debe ser **original**. Uso de código externo **requiere atribución explícita** en README y comentarios (licencia compatible). Detección de plagio (copia de otro alumno, repo público sin atribución, LLM sin verificación) → **0 en proyecto + reporte académico**.
+**Plagio y Autoría**: El trabajo debe ser **original**. El uso de código externo **requiere atribución explícita** en README y comentarios (licencia compatible). Detección de plagio (copia de otro alumno, repo público sin atribución, LLM sin verificación) → **0 en proyecto + reporte académico**.
 :::
 
 ::: {.callout-tip}
-**Tip de éxito**: Empieza **simple** (baseline clásico → CNN simple → SOTA). Itera rápido. Documenta **todo** desde día 1. Un proyecto simple **bien hecho y documentado** supera a uno complejo **roto y opaco**.
+**Tip de éxito**: Empieza **simple** (baseline clásico → CNN simple → SOTA). Itera rápido. Documenta **todo** desde el día 1. Un proyecto simple **bien hecho y documentado** supera a uno complejo **roto y opaco**.
 :::
