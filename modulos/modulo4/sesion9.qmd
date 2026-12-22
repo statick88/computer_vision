@@ -1,5 +1,5 @@
 ---
-title: "Segmentación Semántica e Instancias"
+title: "Segmentación Semántica y Segmentación de Instancias"
 description: "De cajas a máscaras: segmentación semántica, de instancias y panóptica; pérdidas por píxel (CE y Dice), U-Net con conexiones de salto, DeepLab, Mask R-CNN y modelos fundacionales como SAM"
 date: "2026-12-17"
 categories: [computer-vision]
@@ -16,13 +16,21 @@ draft: false
 </div>
 ```
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/segmentation_submission.ipynb)
+- [Ejemplo resuelto en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb)
+- [L07 · Segmentación semántica con U-Net](../../lab-practicos/7_segmentacion_unet.qmd#cuadernos-en-colab)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
 
 <div class="objetivo-aprendizaje">
 
-1. **Diferenciar** segmentación semántica, de instancias y panóptica, y **elegir** el tipo adecuado para un problema dado.
+1. **Diferenciar** la segmentación semántica, la de instancias y la panóptica, y **elegir** el tipo adecuado para un problema dado.
 2. **Explicar** por qué la segmentación se entrena con pérdidas por píxel y **derivar** la contribución de cada término (entropía cruzada ponderada y Dice) en presencia de desbalance de clases.
 3. **Implementar** una U-Net pequeña en PyTorch para segmentación multiclase sobre datos sintéticos y **entrenarla** con un bucle controlado.
 4. **Calcular e interpretar** IoU y Dice por clase (incluida la clase fondo) y **distinguir** métricas por píxel de métricas por objeto.
@@ -58,7 +66,7 @@ La detección localiza *dónde* hay un objeto con una caja; la segmentación res
 
 | Tipo | Pregunta que responde | Salida | Ejemplo de uso |
 |------|-----------------------|--------|----------------|
-| **Semántica** | ¿A qué clase pertenece cada píxel? | Máscara del tamaño de la imagen con un id de clase por píxel | Segmentación de carretera, suelo, edificios; tumores vs tejido sano |
+| **Semántica** | ¿A qué clase pertenece cada píxel? | Máscara del tamaño de la imagen con un id de clase por píxel | Segmentación de carretera, suelo, edificios; tumores vs. tejido sano |
 | **De instancias** | ¿A qué **objeto individual** pertenece cada píxel? | Máscara binaria por instancia + clase + id | Conteo de células, cajas en una estantería, vehículos individuales |
 | **Panóptica** | Ambas: cosas contables (instancias) y regiones no contables (semántica) | Cada píxel con etiqueta de clase e id de instancia | Escenas urbanas completas en conducción autónoma |
 
@@ -74,7 +82,7 @@ $$\mathcal{L}_{\text{CE}} = -\frac{1}{HW}\sum_{i=1}^{HW} \omega_{y_i}\,\log p_{i
 
 </div>
 
-donde $p_{i,c}$ es la probabilidad softmax del píxel $i$ en la clase $c$ y $\omega_c$ es un peso por clase (frecuentemente inverso a su frecuencia). Sin ponderar, el 95 % de píxeles de fondo hace que la red prefiera predecir fondo casi siempre.
+donde $p_{i,c}$ es la probabilidad softmax del píxel $i$ en la clase $c$ y $\omega_c$ es un peso por clase (frecuentemente inverso a su frecuencia). Sin ponderar, el 95 % de los píxeles de fondo hace que la red prefiera predecir fondo casi siempre.
 
 El **coeficiente de Dice** mide solapamiento entre la máscara predicha $P$ y la verdadera $G$:
 
@@ -96,12 +104,12 @@ La **U-Net** (Ronneberger et al., 2015) nació para segmentación biomédica con
 
 <div class="formula-box">
 
-Para una entrada divisible por $2^k$ (p. ej. $96 \times 96$ con $k=2$):
+Para una entrada divisible por $2^k$ (p. ej., $96 \times 96$ con $k=2$):
 $$H_{\text{out}} = H_{\text{in}} \cdot 2^k \text{ (ida y vuelta)} \;\Rightarrow\; H = W \text{ moderados y múltiplos de } 2^k.$$
 
 </div>
 
-Una U-Net pequeña con `base = 16` canales y dos niveles de *pooling* tiene unos pocos cientos de miles de parámetros: suficiente para entender el flujo y entrenar en CPU.
+Una U-Net pequeña con `base = 16` canales y dos niveles de *pooling* tiene unos pocos cientos de miles de parámetros: suficientes para entender el flujo y entrenar en CPU.
 
 ### 9.4 DeepLab: convoluciones dilatadas y ASPP
 
@@ -113,7 +121,7 @@ Campo receptivo efectivo de una convolución $k \times k$ con dilatación $r$: $
 
 </div>
 
-El módulo **ASPP** (*Atrous Spatial Pyramid Pooling*) aplica en paralelo convoluciones con varias tasas (p. ej. $r = 1, 6, 12, 18$) más un *pooling* global, y concatena las respuestas. Es útil cuando la escala de los objetos varía mucho. Versiones modernas: DeepLabv3+ añade un decodificador ligero.
+El módulo **ASPP** (*Atrous Spatial Pyramid Pooling*) aplica en paralelo convoluciones con varias tasas (p. ej., $r = 1, 6, 12, 18$) más un *pooling* global y concatena las respuestas. Es útil cuando la escala de los objetos varía mucho. Versiones modernas: DeepLabv3+ añade un decodificador ligero.
 
 ### 9.5 Mask R-CNN: instancias sobre detección
 
@@ -145,10 +153,10 @@ Para cada clase $c$ se comparan los píxeles verdaderos y predichos:
 Se reporta **por clase** y en promedio (macro), porque la clase minoritaria es la que suele importar. Además:
 
 - **Semántica**: mIoU (*mean IoU*) por clase, a menudo con dos variantes: incluyendo fondo o solo clases de objeto.
-- **Instancias**: se evalúa con máscaras emparejadas a IoU ≥ 0.5 (y umbrales 0.75) usando AP/mAP, análogo a detección.
+- **Instancias**: se evalúa con máscaras emparejadas a IoU ≥ 0.5 (y umbrales 0.75) usando AP/mAP, de forma análoga a la detección.
 - **Error de borde**: un desplazamiento de 2 píxeles en un contorno largo penaliza mucho el IoU; para áreas pequeñas, ese efecto es proporcionalmente mayor.
 
-**Análisis de errores**: separa confusión entre clases (¿qué par se confunde?), falsos negativos (objetos omitidos), falsos positivos (manchas de fondo) y errores de borde (máscara existe pero no coincide). La matriz de confusión a nivel de píxel ayuda a cuantificar la primera.
+**Análisis de errores**: separa confusión entre clases (¿qué par se confunde?), falsos negativos (objetos omitidos), falsos positivos (manchas de fondo) y errores de borde (la máscara existe, pero no coincide). La matriz de confusión a nivel de píxel ayuda a cuantificar la primera.
 
 ### 9.8 Aplicaciones y criterios de elección
 
@@ -169,9 +177,9 @@ Criterios para elegir herramienta:
 
 ## Práctica guiada (Laboratorio)
 
-Construirás una U-Net pequeña que segmenta **círculos** (clase 1) y **cuadrados** (clase 2) sobre fondo (clase 0) en imágenes sintéticas de $96 \times 96$, y la evaluarás con IoU y Dice por clase. Todo corre en CPU.
+Construirás una U-Net pequeña que segmenta **círculos** (clase 1) y **cuadrados** (clase 2) sobre fondo (clase 0) en imágenes sintéticas de $96 \times 96$ y la evaluarás con IoU y Dice por clase. Todo corre en CPU.
 
-### Paso 1 — Dataset sintético de máscaras
+### Paso 1 — Dataset sintético de máscaras {#ejemplo-s09}
 
 ```python
 import numpy as np
@@ -290,7 +298,11 @@ xb, yb = next(iter(train_dl))
 print("Pérdida inicial:", round(float(total_loss(model(xb), yb)), 4))
 ```
 
-### Paso 4 — Entrenamiento
+### Paso 4 — Entrenamiento y evaluación
+
+En este ejemplo, la matriz de confusión acumula todos los píxeles de validación **antes** de calcular las métricas. Si una clase no aparece en ninguna máscara de referencia ni predicha, su unión es cero: su IoU y Dice se muestran como **N/D** (no definido) y la clase se omite del promedio. Si aparece solo en la referencia o solo en la predicción, la unión es positiva: su IoU y Dice valen **0** y la clase sí cuenta en el promedio cuando corresponde.
+
+El mIoU macro da el mismo peso a cada clase con IoU definido. Reportamos dos variantes: **con fondo**, que puede incluir la clase 0, y **sin fondo**, que promedia solo las clases de objeto (1 y 2). Si no queda ninguna clase elegible, esa variante se muestra como **N/D**, no como 0.
 
 ```python
 def train_one_epoch(model, loader, opt):
@@ -307,32 +319,49 @@ def train_one_epoch(model, loader, opt):
 
 @torch.no_grad()
 def evaluate(model, loader, num_classes=3):
-    """Devuelve IoU y Dice por clase + matriz de confusión de píxeles."""
+    """Devuelve IoU y Dice por clase (None si no se definen) y la matriz de confusión."""
     model.eval()
     conf = torch.zeros(num_classes, num_classes, dtype=torch.long)
     for xb, yb in loader:
         pred = model(xb).argmax(dim=1)                      # (B, H, W)
         for t, p in zip(yb.view(-1), pred.view(-1)):
             conf[int(t), int(p)] += 1
-    tp = conf.diag().float()
-    fp = conf.sum(0).float() - tp
-    fn = conf.sum(1).float() - tp
-    iou = (tp / (tp + fp + fn + 1e-6)).tolist()
-    dice = (2 * tp / (2 * tp + fp + fn + 1e-6)).tolist()
+    tp = conf.diag()
+    fp = conf.sum(0) - tp
+    fn = conf.sum(1) - tp
+    iou, dice = [], []
+    for tp_c, fp_c, fn_c in zip(tp.tolist(), fp.tolist(), fn.tolist()):
+        union = tp_c + fp_c + fn_c
+        iou.append(tp_c / union if union else None)
+        dice.append(2 * tp_c / (tp_c + union) if union else None)
     return iou, dice, conf
+
+
+def macro_iou(iou, include_background=True):
+    classes = iou if include_background else iou[1:]  # clase 0: fondo
+    eligible = [value for value in classes if value is not None]
+    return sum(eligible) / len(eligible) if eligible else None
+
+
+def format_metric(value):
+    return "N/D" if value is None else f"{value:.3f}"
+
 
 opt = torch.optim.Adam(model.parameters(), lr=1e-3)
 history = []
 for epoch in range(1, 9):
     tl = train_one_epoch(model, train_dl, opt)
     iou, dice, _ = evaluate(model, val_dl)
-    history.append((epoch, tl, sum(iou) / len(iou)))
-    print(f"Época {epoch} | loss {tl:.4f} | mIoU val {sum(iou)/len(iou):.3f}")
+    miou_with_bg = macro_iou(iou, include_background=True)
+    miou_without_bg = macro_iou(iou, include_background=False)
+    history.append((epoch, tl, miou_with_bg))
+    print(f"Época {epoch} | loss {tl:.4f} | mIoU val con fondo: {format_metric(miou_with_bg)}"
+          f" | mIoU val sin fondo: {format_metric(miou_without_bg)}")
 
 iou, dice, conf = evaluate(model, val_dl)
 names = ["fondo", "círculo", "cuadrado"]
-for c in range(3):
-    print(f"{names[c]:9s} IoU={iou[c]:.3f} Dice={dice[c]:.3f}")
+for c, name in enumerate(names):
+    print(f"Clase {c} ({name}): IoU={format_metric(iou[c])} Dice={format_metric(dice[c])}")
 print("Matriz de confusión (filas=verdad, columnas=pred):\n", conf.numpy())
 ```
 
@@ -362,7 +391,7 @@ show_preds(model, val_ds)
 
 1. ¿Qué clase tiene el IoU más bajo y por qué sospechas que ocurre (tamaño, forma, borde)?
 2. Si eliminaras `weight` de `CrossEntropyLoss`, ¿qué esperarías que pasara con el recall de las clases 1 y 2? Diseña el experimento mental y luego compruébalo.
-3. La matriz de confusión suma filas = píxeles verdaderos de esa clase. ¿En qué dirección leerías la confusión entre círculo y cuadrado?
+3. En la matriz de confusión, la suma de cada fila da el número de píxeles verdaderos de esa clase. ¿En qué dirección leerías la confusión entre círculo y cuadrado?
 4. ¿Por qué el decodificador no puede reconstruir bien las máscaras sin las conexiones de salto? Menciona una consecuencia visual concreta de quitar `torch.cat`.
 
 ---
@@ -373,10 +402,10 @@ show_preds(model, val_ds)
 
 **Consigna.** Modifica la U-Net del laboratorio y **compara cuantitativamente al menos dos versiones** con un protocolo controlado. Debes entregar código propio, métricas y un análisis que explique las diferencias, no solo una tabla.
 
-1. **Elige una modificación estructural o de entrenamiento** y justifícala: (a) quitar las *skip connections*; (b) cambiar la pérdida (solo CE vs solo Dice vs CE+Dice); (c) cambiar pesos de clase; (d) añadir un nivel de *pooling* adicional; (e) añadir un *attention gate* o bloque residual; (f) cambiar `base` de 16 a 8 o 32.
+1. **Elige una modificación estructural o de entrenamiento** y justifícala: (a) quitar las *skip connections*; (b) cambiar la pérdida (solo CE vs. solo Dice vs. CE+Dice); (c) cambiar pesos de clase; (d) añadir un nivel de *pooling* adicional; (e) añadir un *attention gate* o bloque residual; (f) cambiar `base` de 16 a 8 o 32.
 2. **Protocolo controlado**: mismo split, mismas semillas (fija `torch.manual_seed`, `np.random.seed`, `random.seed`), mismo número de épocas y optimizador. Corre **3 semillas** por configuración y reporta media ± desviación estándar.
-3. **Métricas**: IoU y Dice por clase en validación, mIoU incluyendo y excluyendo fondo, y al menos una métrica de error de borde o de área (p. ej. diferencia media de área entre máscara predicha y verdadera).
-4. **Análisis**: muestra 3 casos donde la versión modificada falle peor que la original y 2 donde mejore; describe el patrón. Explica la diferencia observada en términos del mecanismo (p. ej. "sin skip, el decodificador pierde bordes tras dos *pooling*").
+3. **Métricas**: IoU y Dice por clase en validación, mIoU incluyendo y excluyendo fondo, y al menos una métrica de error de borde o de área (p. ej., diferencia media de área entre máscara predicha y verdadera).
+4. **Análisis**: muestra 3 casos en los que la versión modificada dé peores resultados que la original y 2 en los que mejore; describe el patrón. Explica la diferencia observada en términos del mecanismo (p. ej., "sin skip, el decodificador pierde bordes tras dos *pooling*").
 5. **Conclusión**: decide qué versión usarías en un problema real con esa forma de datos y bajo qué costo (parámetros, tiempo por época).
 
 **Entregable:** cuaderno con implementación de la U-Net modificada, tabla comparativa (media ± std), gráficas de entrenamiento y análisis visual de errores. **Prohibido:** reportar solo el mejor resultado sin su variabilidad, comparar configuraciones con distinto número de épocas/splits sin declararlo, o copiar una U-Net de un tutorial sin poder explicar cada bloque. Si usas un asistente de IA, decláralo y demuestra con tus palabras por qué `torch.cat` en la U-Net concatena canales y no píxeles.
@@ -388,7 +417,7 @@ show_preds(model, val_ds)
 ## Síntesis
 
 - La **segmentación semántica** etiqueta cada píxel por clase; la **de instancias** separa objetos individuales; la **panóptica** combina ambas.
-- Las pérdidas por píxel importan: **CE ponderada** sufre menos con desbalance cuando se pondera por clase, **Dice** optimiza solapamiento; combinarlas suele ser mejor que cada una por separado.
+- Las pérdidas por píxel importan: **CE ponderada** sufre menos con desbalance cuando se pondera por clase; **Dice** optimiza solapamiento; combinarlas suele ser mejor que cada una por separado.
 - **U-Net** resuelve el conflicto resolución/semántica con codificador, decodificador y conexiones de salto; **DeepLab** usa convoluciones dilatadas y ASPP; **Mask R-CNN** añade máscaras por instancia sobre detección; **SAM/MobileSAM** segmentan con *prompts* en modo cero-shot pero no nombran clases.
 - Se evalúa con **IoU y Dice por clase**, mIoU y, en instancias, mAP de máscaras; la precisión por píxel puede engañar con desbalance.
 - El análisis de errores debe separar confusión entre clases, falsos negativos, falsos positivos y errores de borde.
