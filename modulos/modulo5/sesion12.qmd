@@ -1,5 +1,5 @@
 ---
-title: "IA Multimodal y Aplicaciones Avanzadas"
+title: "IA Multimodal y Aplicaciones Avanzadas de Computer Vision"
 description: "Aprendizaje contrastivo y CLIP, clasificación zero-shot, image captioning, VQA, modelos de lenguaje multimodales (LMM), extracción documental con OCR y validación, integración con IA generativa y casos empresariales con criterios de riesgo y gobierno"
 date: "2026-12-17"
 categories: [computer-vision]
@@ -16,6 +16,14 @@ draft: false
 </div>
 ```
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session12-multimodal/multimodal_submission.ipynb)
+- [Ejemplo resuelto en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session12-multimodal/field_validation_example.ipynb)
+- [L09 · Vision Transformers e IA multimodal](../../lab-practicos/9_vit_multimodal.qmd#cuadernos-en-colab)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -26,7 +34,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 2. **Diferenciar** image captioning, VQA y Modelos de Lenguaje Multimodales (LMM), e **identificar** sus componentes (codificador visual, proyector, LLM) y limitaciones.
 3. **Diseñar** un pipeline de extracción documental que combine OCR, análisis de layout, reglas de validación y métricas por campo.
 4. **Integrar** modelos de visión con IA generativa (RAG multimodal, *structured outputs*, herramientas) **evaluando** críticamente alucinaciones, sesgo, privacidad y coste.
-5. **Proponer** un caso de negocio realista seleccionando enfoque (modelo abierto, API gestionada o solución híbrida) con métricas de éxito, riesgos y plan de gobierno.
+5. **Proponer** un caso de negocio realista seleccionando un enfoque (modelo abierto, API gestionada o solución híbrida) con métricas de éxito, riesgos y plan de gobierno.
 
 </div>
 
@@ -36,7 +44,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 - **Sesión 5**: transfer learning y benchmark de modelos preentrenados.
 - **Sesión 11**: arquitectura Transformer, atención y ViT.
-- **Sesión 8 y 9**: métricas de evaluación, análisis de errores y datasets.
+- **Sesiones 8 y 9**: métricas de evaluación, análisis de errores y datasets.
 - **Programación**: PyTorch básico, `transformers` / `open_clip` (se instalan en el laboratorio), Python y expresiones regulares.
 
 </div>
@@ -89,18 +97,18 @@ Es una clasificación de $N$ clases donde la etiqueta correcta de la imagen $i$ 
 3. Codifica la imagen con la torre visual.
 4. Calcula similitudes coseno; la clase con mayor similitud es la predicción (equivalente a un `softmax` con temperatura).
 
-Las **plantillas** importan: `"a photo of a {class}"` funciona mejor que solo `{class}` porque se parece a las descripciones que vio en entrenamiento; plantillas por dominio (`"a satellite photo of {class}"`, `"a medical radiograph of {class}"`) mejoran la precisión. **Limitaciones**: falla en conteo exacto, orientación fina, texto en la imagen, clases muy específicas (razas, productos, variedades) y puede heredar sesgos sociales de los datos de web.
+Las **plantillas** importan: `"a photo of a {class}"` funciona mejor que solo `{class}` porque se parece a las descripciones que vio en entrenamiento; plantillas por dominio (`"a satellite photo of {class}"`, `"a medical radiograph of {class}"`) mejoran la precisión. **Limitaciones**: falla en conteo exacto, orientación fina, texto en la imagen, clases muy específicas (razas, productos, variedades) y puede heredar sesgos sociales de los datos de la web.
 
 ### 12.3 Image captioning y VQA
 
-**Image captioning**: generar una descripción en lenguaje natural de la imagen. Arquitectura clásica: codificador visual (CNN/ViT) + decodificador de texto (Transformer) entrenado para predecir la siguiente palabra. Modelos modernos: **BLIP/BLIP-2** (que puede usar un *querying transformer* Q-Former para conectar imagen con un LLM congelado) y **CoCa**.
+**Image captioning**: generar una descripción en lenguaje natural de la imagen. Arquitectura clásica: codificador visual (CNN/ViT) + decodificador de texto (Transformer) entrenado para predecir la siguiente palabra. Modelos modernos: **BLIP/BLIP-2** (que puede usar un *querying transformer* Q-Former para conectar la imagen con un LLM congelado) y **CoCa**.
 
 Métricas típicas (comparan la frase generada con varias referencias humanas):
 
 - **BLEU**: solapamiento de n-gramas.
 - **METEOR**: incluye sinónimos y raíces.
 - **CIDEr**: mide consenso con referencias ponderando n-gramas relevantes.
-- **SPICE**: evalúa gráfico semántico (objetos, acciones, relaciones).
+- **SPICE**: evalúa un gráfico semántico (objetos, acciones, relaciones).
 Ninguna mide perfectamente la **verdad** de la descripción; un caption puede ser fluido y falso a la vez.
 
 **VQA**: responder una pregunta sobre la imagen. Modelos tipo BLIP-VQA atienden la pregunta y la imagen y generan una respuesta corta. La evaluación suele ser *accuracy* contra respuestas humanas (o exact-match normalizado). Los **sesgos** son conocidos: responder "sí" o "blanco" con frecuencia alta, o depender del contexto de la pregunta más que de la imagen.
@@ -124,7 +132,7 @@ Los documentos (facturas, formularios, recibos, cédulas) son un caso empresaria
 
 1. **Detección y rectificación** del documento (contorno más grande, transformación de perspectiva — sesión 2).
 2. **OCR** (reconocimiento óptico de caracteres):
-   - **Tesseract** (`pytesseract`): clásico, rápido, depende de `--psm` y preprocesamiento (binarización, corrección de inclinación). Bueno en documentos limpios; sufre con manuscrito, sellos y fotografías.
+   - **Tesseract** (`pytesseract`): clásico, rápido, depende de `--psm` y del preprocesamiento (binarización, corrección de inclinación). Bueno en documentos limpios; sufre con texto manuscrito, sellos y fotografías.
    - **TrOCR** (Microsoft): Transformer encoder-decoder (ViT + decodificador) entrenado para leer líneas de texto; mejor con texto difícil o manuscrito.
    - **Modelos de documento** (LayoutLMv3, Donut): combinan **texto + layout + imagen**; Donut hace lectura *end-to-end* imagen → JSON sin OCR separado.
 3. **Análisis de layout** y extracción de campos: dividir en regiones (encabezado, tabla de ítems, totales) o pedir campos al modelo.
@@ -134,7 +142,7 @@ Los documentos (facturas, formularios, recibos, cédulas) son un caso empresaria
    - **Confianza por palabra** (`image_to_data` de Tesseract): si la confianza de un campo crítico es baja, envía a revisión humana.
    - **Consistencia entre fuentes**: comparar el NIT del encabezado con el del pie.
 
-**Métricas por campo** (no solo accuracy global): *exact match* por campo (un campo es correcto solo si el valor normalizado coincide exactamente), **precisión por campo** (de los extraídos, cuántos son correctos), **recall** (de los existentes, cuántos se extrajeron) y **tasa de derivación a humano**. Un modelo con 98 % de caracteres correctos puede fallar 20 % de los totales si un error de un dígito cae en el campo total.
+**Métricas por campo** (no solo accuracy global): *exact match* por campo (un campo es correcto solo si el valor normalizado coincide exactamente), **precisión por campo** (de los extraídos, cuántos son correctos), **recall** (de los existentes, cuántos se extrajeron) y **tasa de derivación a revisión humana**. Un modelo con 98 % de caracteres correctos puede fallar 20 % de los totales si un error de un dígito cae en el campo total.
 
 ### 12.6 Integración con IA generativa
 
@@ -153,10 +161,10 @@ Buenas prácticas: pedir **JSON con esquema**, validar con `jsonschema`, **citar
 
 - **Alucinaciones**: un LMM puede inventar un total o un objeto. Mitigación: *grounding* (extraer con OCR/detector y usar el LMM para interpretar, no para inventar datos), esquemas y verificaciones.
 - **Sesgo**: sesgos de género, raza, edad u orientación heredados de datos web y de las etiquetas del texto.
-- **Privacidad**: documentos y fotos pueden contener datos personales; usar modelos locales o acuerdos de tratamiento de datos (DPA), anonimizar y limitar retención.
+- **Privacidad**: documentos y fotos pueden contener datos personales; usar modelos locales o acuerdos de tratamiento de datos (DPA), anonimizar y limitar la retención.
 - **Coste y latencia**: un ViT-B tarda milisegundos; un LMM de API puede tardar segundos y cobrar por token de entrada (una imagen de alta resolución consume muchos tokens).
 - **Evaluación**: conjunto fijo etiquetado, métricas por tarea (exact match, F1 de campo, accuracy de VQA), análisis de errores por subgrupo y **pruebas de regresión** al cambiar de modelo o de *prompt*.
-- **Gobierno**: registrar qué modelo, versión, datos y prompt se usó; definir responsable humano para decisiones sensibles (crédito, salud, derecho).
+- **Gobierno**: registrar qué modelo, versión, datos y prompt se usaron; definir un responsable humano para decisiones sensibles (crédito, salud, derecho).
 
 ### 12.8 Casos empresariales
 
@@ -175,7 +183,7 @@ Buenas prácticas: pedir **JSON con esquema**, validar con `jsonschema`, **citar
 
 ## Práctica guiada (Laboratorio)
 
-**Objetivo**: usar **CLIP** para clasificación *zero-shot* y recuperación imagen-texto, generar descripciones con **BLIP** y construir el módulo de **validación de campos** de un pipeline documental. Los pasos 1–4 corren en CPU; los pasos 5–6 usan modelos de Hugging Face (descarga ~1 GB en total).
+**Objetivo**: usar **CLIP** para clasificación *zero-shot* y recuperación imagen-texto, generar descripciones con **BLIP** y construir el módulo de **validación de campos** de un pipeline documental. Los ejemplos de CLIP y BLIP cargan pesos preentrenados. El paso 6 usa solo Python y datos de ejemplo: no carga ningún modelo ni descarga pesos.
 
 ### Paso 1 — Cargar CLIP y preparar imágenes sintéticas
 
@@ -312,15 +320,15 @@ def caption(img, prompt=None, max_new_tokens=25):
     return blip_proc.decode(ids[0], skip_special_tokens=True)
 
 for c, img in zip(classes, images):
-    print(f"[{c}] condicional :", caption(img))
-    print(f"[{c}] con prompt  :", caption(img, prompt="this is a drawing of"))
+    print(f"[{c}] sin prompt:", caption(img))
+    print(f"[{c}] con prompt:", caption(img, prompt="this is a drawing of"))
 ```
 
-**Interpretación**: el modo condicional (`prompt="this is a drawing of"`) sesga la salida; el incondicional describe libremente. Los captions pueden ser fluidos y **falsos** a la vez (p. ej. confundir un triángulo con un círculo), así que se evalúan con un conjunto etiquetado, no "a ojo".
+**Interpretación**: el modo condicional (`prompt="this is a drawing of"`) sesga la salida; el incondicional describe libremente. Los captions pueden ser fluidos y **falsos** a la vez (p. ej., confundir un triángulo con un círculo), así que se evalúan con un conjunto etiquetado, no "a ojo".
 
-### Paso 6 — Validación de campos extraídos y métricas por campo
+### Paso 6 — Validación de campos extraídos y métricas por campo {#ejemplo-s12}
 
-El OCR devuelve texto sucio; la validación es lo que convierte una salida en un dato confiable. Normaliza, valida reglas y mide **por campo**:
+Este paso empieza con campos ya extraídos y separados en tres diccionarios `RAW`. No lee imágenes ni ejecuta OCR: comprueba únicamente la normalización, las reglas y la coincidencia exacta **por campo**. En el reto sí deberás extraer los datos de imágenes de facturas y evaluar el flujo completo desde esa entrada.
 
 ```python
 import re
@@ -352,7 +360,7 @@ def validate(inv, today="2026-12-17"):
     return errors
 ```
 
-Simula tres salidas de OCR (una correcta, una con un dígito cambiado en el total, una con un campo perdido) y mide exact match **por campo**:
+Simula tres salidas de OCR (una correcta, una con un dígito cambiado en el total y una con un campo perdido) y mide exact match **por campo**:
 
 ```python
 GOLD = [
@@ -382,7 +390,7 @@ Observa que el **exact match global** (~87 %) esconde que `iva` y `total` fallan
 
 1. En el paso 3, ¿cuánto mejoró el *prompt ensembling* sobre la plantilla simple? ¿Por qué el promedio de logits de varias plantillas es un truco barato y robusto?
 2. En el paso 5, BLIP confundió alguna forma. ¿Cómo construirías un benchmark de *captioning* con 50 imágenes y etiquetas para reportar éxito/fallo de forma objetiva?
-3. En el paso 6, ¿qué regla detectaría que el NIT de una factura es inválido si no conoces el dígito verificador? Propón una regla de negocio adicional (p. ej. duplicados) y cómo la implementarías.
+3. En el paso 6, ¿qué regla detectaría que el NIT de una factura es inválido si no conoces el dígito verificador? Propón una regla de negocio adicional (p. ej., duplicados) y cómo la implementarías.
 
 ---
 
@@ -394,15 +402,15 @@ Construye un **pipeline de extracción documental** de punta a punta que reciba 
 
 1. **Dataset**. Genera o consigue al menos **15 facturas** con ruido realista (rotación leve, sombreado, fondo gris, compresión JPEG) usando PIL/OpenCV, con su *ground truth* JSON al lado. Si usas facturas reales públicas, documenta la fuente y anonimiza datos personales.
 2. **Etapa 1 — OCR o detección**. Usa Tesseract, TrOCR, Donut, LayoutLMv3 o un LMM vía API. Documenta la decisión: costo, privacidad, latencia, precisión esperada y por qué es el *más simple que cumple la métrica* (ver teoría 12.8).
-3. **Etapa 2 — Extracción de campos**. Aplica expresiones regulares y, cuando el texto crudo no baste, usa la posición de las cajas (`image_to_data`) o un modelo de layout. Extrae al menos: `nit`, `fecha`, `subtotal`, `iva`, `total`.
-4. **Etapa 3 — Validación**. Implementa reglas de negocio: formato de NIT, fecha no futura, aritmética `subtotal + iva ≈ total`, y detección de duplicados por NIT+fecha+total. Cada factura debe salir etiquetada como `auto_ok`, `revisar` o `rechazada`, con los errores que dispararon cada estado.
-5. **Etapa 4 — Métricas por campo**. Reporta **exact match por campo**, **precisión y recall por campo** (tratando la extracción fallida como nulo) y **tasa de facturas que requieren revisión humana** (`revisar` + `rechazada`). No reportes solo el promedio global: un promedio de 90 % puede esconder un campo con 50 %.
+3. **Etapa 2 — Extracción de campos**. Aplica expresiones regulares y, cuando el texto crudo no baste, usa la posición de las cajas (`image_to_data`) o un modelo de layout. Extrae al menos estos campos: `nit`, `fecha`, `subtotal`, `iva`, `total`.
+4. **Etapa 3 — Validación**. Implementa reglas de negocio: formato de NIT, fecha no futura, aritmética `subtotal + iva ≈ total` y detección de duplicados por NIT+fecha+total. Cada factura debe salir etiquetada como `auto_ok`, `revisar` o `rechazada`, con los errores que dispararon cada estado.
+5. **Etapa 4 — Métricas por campo**. Reporta **exact match por campo**, **precisión y recall por campo** (tratando la extracción fallida como un valor nulo) y **tasa de facturas que requieren revisión humana** (`revisar` + `rechazada`). No reportes solo el promedio global: un promedio de 90 % puede esconder un campo con 50 %.
 6. **Análisis de errores**. Selecciona los **3 errores más frecuentes**, muestra el recorte de imagen que los originó y propón una acción concreta (nueva regla, preprocesamiento, cambio de motor OCR o umbral de confianza).
-7. **Informe breve** (una página): diagrama del pipeline, tabla de métricas por campo, análisis de errores y decisión argumentada de hasta dónde puede automatizarse sin humano.
+7. **Informe breve** (una página): diagrama del pipeline, tabla de métricas por campo, análisis de errores y decisión argumentada de hasta dónde puede automatizarse sin intervención humana.
 
 **Prohibido**: usar un servicio que devuelva el JSON completo "listo" sin que tú midas campo por campo o sin que documentes cómo validas su salida. La IA se permite como **herramienta profesional** (OCR, LLM o librerías) siempre que declares cuál usaste y por qué; el diseño del pipeline, las reglas y la evaluación son tuyos.
 
-**Se evalúa**: cobertura del dataset, correctitud de la extracción y validación, métricas por campo con nulos bien tratados, calidad del análisis de errores y claridad del informe.
+**Se evalúa**: cobertura del dataset, corrección de la extracción y la validación, métricas por campo con nulos bien tratados, calidad del análisis de errores y claridad del informe.
 
 </div>
 
@@ -410,9 +418,9 @@ Construye un **pipeline de extracción documental** de punta a punta que reciba 
 
 ## Síntesis
 
-Esta sesión cierra el recorrido llevándolo de la **percepción** (detectar, segmentar, seguir) a la **comprensión y acción**. Lo esencial:
+Esta sesión cierra el recorrido llevándolo de la **percepción** (detectar, segmentar, seguir) a la **comprensión y la acción**. Lo esencial:
 
-- **CLIP** alinea imagen y texto en un espacio común; permite clasificar *zero-shot* y recuperar por lenguaje sin entrenar un clasificador y conviene acompañarlo con plantillas de *prompt*.
+- **CLIP** alinea imagen y texto en un espacio común; permite clasificar *zero-shot* y recuperar por lenguaje sin entrenar un clasificador; conviene acompañarlo con plantillas de *prompt*.
 - **Captioning y VQA** generan lenguaje desde imágenes, pero las métricas de texto (BLEU, CIDEr) no equivalen a verdad: se complementan con evaluación humana y tareas de decisión.
 - Los **LMM** acercan el razonamiento visual al producto, pero alucinan; la salida libre se convierte en dato confiable solo con **JSON Schema**, citas de evidencia y reglas de validación.
 - La **extracción documental** es un caso emblemático: OCR ruidoso + layout + reglas de negocio + métricas **por campo** + revisión humana selectiva.

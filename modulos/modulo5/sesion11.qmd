@@ -1,5 +1,5 @@
 ---
-title: "Vision Transformers y Modelos Modernos"
+title: "Vision Transformers y Modelos Modernos de Visión Artificial"
 description: "Atención y self-attention, arquitectura Vision Transformer (ViT), patch embeddings, tokens [CLS], embeddings posicionales, comparación CNN vs ViT, modelos modernos (DeiT, Swin, ConvNeXt, DINOv2) y práctica con torchvision"
 date: "2026-12-17"
 categories: [computer-vision]
@@ -16,6 +16,14 @@ draft: false
 </div>
 ```
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session11-vision-transformer/vit_submission.ipynb)
+- [Ejemplo resuelto en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session11-vision-transformer/attention_example.ipynb)
+- [L09 · Vision Transformers e IA multimodal](../../lab-practicos/9_vit_multimodal.qmd#cuadernos-en-colab)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -25,7 +33,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 1. **Explicar** el mecanismo de *scaled dot-product attention* y **calcular** a mano la salida de *self-attention* para una secuencia pequeña de tokens.
 2. **Describir** la arquitectura Vision Transformer (ViT): división en *patches*, proyección lineal, embedding posicional, token `[CLS]` y bloque Transformer.
 3. **Implementar** *multi-head attention* y un *patch embedding* con `Conv2d` y **construir** un mini-ViT que procese una imagen y emita una predicción.
-4. **Comparar** CNN y ViT en sesgo inductivo, requisitos de datos, coste computacional ($O(n^2)$ en atención) y escenarios donde cada uno conviene.
+4. **Comparar** CNN y ViT en sesgo inductivo, requisitos de datos, coste computacional ($O(n^2)$ en atención) y escenarios en los que conviene cada uno.
 5. **Evaluar** modelos modernos (DeiT, Swin, ConvNeXt, DINOv2) y **usar** un ViT preentrenado de `torchvision` para inferencia y comparación de precisión/latencia frente a una CNN.
 
 </div>
@@ -35,7 +43,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 <div class="prerrequisito">
 
 - **Sesión 4**: convolución, feature maps, entrenamiento de CNN y regularización.
-- **Sesión 5**: transfer learning, `torchvision.models`, benchmark de precisión vs coste.
+- **Sesión 5**: transfer learning, `torchvision.models`, benchmark de precisión vs. coste.
 - **Sesión 3**: softmax, backpropagation y optimizadores.
 - **Programación**: PyTorch (tensores, `nn.Module`), NumPy y álgebra lineal básica (producto punto, matrices).
 
@@ -53,7 +61,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 ### 11.1 Del texto a la visión: el Transformer
 
-El Transformer nació para traducción (Vaswani et al., 2017) y se convirtió en la arquitectura dominante en NLP. Su mecanismo central es la **auto-atención** (*self-attention*): cada token de la secuencia genera tres vectores —**Query** ($Q$), **Key** ($K$) y **Value** ($V$)— y la salida de cada token es una suma ponderada de los *values* de todos los tokens, con pesos dados por la compatibilidad entre su *query* y las *keys*.
+El Transformer nació para traducción (Vaswani et al., 2017) y se convirtió en la arquitectura dominante en NLP. Su mecanismo central es la **autoatención** (*self-attention*): cada token de la secuencia genera tres vectores —**Query** ($Q$), **Key** ($K$) y **Value** ($V$)— y la salida de cada token es una suma ponderada de los *values* de todos los tokens, con pesos dados por la compatibilidad entre su *query* y las *keys*.
 
 <div class="formula-box">
 
@@ -70,11 +78,11 @@ donde $Q \in \mathbb{R}^{n \times d_k}$, $K \in \mathbb{R}^{n \times d_k}$, $V \
 - El softmax se aplica **por fila**: cada token distribuye su atención sumando 1 sobre todos los demás.
 - $V$ se pondera con esas probabilidades: la salida de cada token es una mezcla de la información de todos los tokens.
 
-**Complejidad**: la matriz $QK^{\top}$ es $n\times n$, por lo que tiempo y memoria son $O(n^2 d_k)$. En una imagen de $224\times224$ con parches de $16\times16$, $n=196$: la matriz es $196\times196$, manejable. Con parches de $8\times8$, $n=784$ y la matriz crece a $784^2\approx 614\,000$ entradas por cabeza y por capa.
+**Complejidad**: la matriz $QK^{\top}$ es $n\times n$, por lo que el tiempo y la memoria son $O(n^2 d_k)$. En una imagen de $224\times224$ con parches de $16\times16$, $n=196$: la matriz es $196\times196$, manejable. Con parches de $8\times8$, $n=784$ y la matriz crece a $784^2\approx 614\,000$ entradas por cabeza y por capa.
 
 ### 11.2 Multi-head attention
 
-Una sola cabeza de atención solo puede promediar relaciones de un tipo. **Multi-head attention** proyecta $Q,K,V$ a $h$ subespacios de dimensión $d_k = d/h$ (p. ej. $h=12$, $d=768$, $d_k=64$), aplica atención en paralelo en cada cabeza y concatena las salidas:
+Una sola cabeza de atención solo puede promediar relaciones de un tipo. **Multi-head attention** proyecta $Q,K,V$ a $h$ subespacios de dimensión $d_k = d/h$ (p. ej., $h=12$, $d=768$, $d_k=64$), aplica atención en paralelo en cada cabeza y concatena las salidas:
 
 <div class="formula-box">
 
@@ -92,10 +100,10 @@ Un bloque Transformer completo añade alrededor de la atención:
 
 ### 11.3 Vision Transformer (ViT)
 
-Dos años después de Vaswani, Dosovitskiy et al. (2020) mostraron que un Transformer **puro** (sin convoluciones) puede clasificar imágenes si se trocea en parches. El procedimiento (ViT-Base, imagen $224\times224\times3$, parche $16\times16$):
+Dos años después de Vaswani, Dosovitskiy et al. (2020) mostraron que un Transformer **puro** (sin convoluciones) puede clasificar imágenes si estas se trocean en parches. El procedimiento (ViT-Base, imagen $224\times224\times3$, parche $16\times16$):
 
-1. **Patch embedding**: se parte la imagen en $14\times14=196$ parches de $16\times16\times3=768$ valores; cada parche se aplana a un vector de 768 y se proyecta linealmente a dimensión $d=768$. Equivale a una convolución `Conv2d(3, 768, kernel_size=16, stride=16)`.
-2. **Token `[CLS]`**: se antepone un vector aprendido; al final de la red su salida representa a toda la imagen y se usa para clasificar.
+1. **Patch embedding**: se parte la imagen en $14\times14=196$ parches de $16\times16\times3=768$ valores; cada parche se aplana en un vector de 768 y se proyecta linealmente a dimensión $d=768$. Equivale a una convolución `Conv2d(3, 768, kernel_size=16, stride=16)`.
+2. **Token `[CLS]`**: se antepone un vector aprendido; al final de la red, su salida representa toda la imagen y se usa para clasificar.
 3. **Embeddings posicionales**: la atención es **permutación-invariante** (no sabe dónde está cada parche). Se suma un embedding aprendido (o senos/cosenos) a cada token para preservar la posición espacial.
 4. **$L$ bloques Transformer** (ViT-Base $L=12$): cada uno con LayerNorm → Multi-Head Self-Attention → residual → LayerNorm → MLP → residual.
 5. **Cabeza de clasificación**: LayerNorm + MLP lineal sobre el token `[CLS]` hacia las clases.
@@ -106,7 +114,7 @@ Secuencia de entrada: $z_0 = [\,x_{\mathrm{CLS}};\; x_{p}^{1}E;\; \dots;\; x_{p}
 
 </div>
 
-**Sesgo inductivo.** Una CNN asume localidad y traducción-equivarianza (el mismo filtro en todas las posiciones); una ViT no asume nada espacial salvo lo que aprenden los embeddings posicionales. Por eso ViT necesita **grandes volúmenes de datos** (ImageNet-21k, JFT-300M) o **destilación/regularización fuerte** para igualar a una CNN en ImageNet-1k; en cambio, con datos masivos o modelos preentrenados, la atención global captura relaciones de largo alcance y escala mejor.
+**Sesgo inductivo.** Una CNN asume localidad y traducción-equivarianza (el mismo filtro en todas las posiciones); un ViT no asume nada espacial salvo lo que aprenden los embeddings posicionales. Por eso ViT necesita **grandes volúmenes de datos** (ImageNet-21k, JFT-300M) o **destilación/regularización fuerte** para igualar a una CNN en ImageNet-1k; en cambio, con datos masivos o modelos preentrenados, la atención global captura relaciones de largo alcance y escala mejor.
 
 ### 11.4 CNN vs ViT: cuándo usar cada una
 
@@ -120,21 +128,21 @@ Secuencia de entrada: $z_0 = [\,x_{\mathrm{CLS}};\; x_{p}^{1}E;\; \dots;\; x_{p}
 | Interpretabilidad | Filtros y mapas de activación locales | Mapas de atención entre parches |
 | Robustez y textura vs forma | Más sesgada a textura local | Con preentrenamiento grande, más a forma |
 
-Regla práctica: si no tienes el preentrenamiento y los datos de un laboratorio grande, una **CNN o un ViT preentrenado** son la opción realista. Si partes de un ViT preentrenado (ImageNet-21k / CLIP / DINOv2), suele superar a la CNN con el mismo coste de fine-tuning.
+Regla práctica: si no tienes el preentrenamiento y los datos de un laboratorio grande, las opciones realistas son una **CNN o un ViT preentrenado**. Si partes de un ViT preentrenado (ImageNet-21k / CLIP / DINOv2), suele superar a la CNN con el mismo coste de fine-tuning.
 
 ### 11.5 Modelos modernos
 
 - **DeiT** (*Data-efficient image Transformers*, Touvron et al., 2020): entrena ViT en ImageNet-1k sin millones de imágenes usando **destilación** desde una CNN profesora y *data augmentation* fuerte (RandAugment, Mixup, CutMix, borrado aleatorio).
 - **Swin Transformer** (Liu et al., 2021): atención **en ventanas** locales con desplazamiento (*shifted windows*) y jerarquía de parches, recuperando el sesgo inductivo y la eficiencia para alta resolución (detección, segmentación).
 - **ConvNeXt** (Liu et al., 2022): rediseña ResNet con ideas del Transformer (kernels grandes, LayerNorm, GELU, menos normalización) y demuestra que una CNN modernizada compite con Swin/ViT.
-- **DINOv2** (Oquab et al., 2023): ViT auto-supervisado con destilación; sus características generalizan sin etiquetas y se usan como *backbone* congelado para segmentación, profundidad o recuperación.
+- **DINOv2** (Oquab et al., 2023): ViT autosupervisado con destilación; sus características generalizan sin etiquetas y se usan como *backbone* congelado para segmentación, profundidad o recuperación.
 - **Modelos fundacionales de visión** (CLIP, SigLIP): se estudian en la Sesión 12; se entrenan contrastando imagen y texto y habilitan clasificación *zero-shot*.
 
 Tendencia transversal: **preentrenamiento masivo + fine-tuning ligero** (head o LoRA/adaptadores), igual que en la Sesión 5 con CNN.
 
 ### 11.6 Inferencia con un ViT preentrenado
 
-`torchvision.models` incluye variantes ViT (p. ej. `vit_b_16`, `vit_b_32`) con pesos ImageNet-1k o ImageNet-21k. El preprocesado estándar es: redimensionar a 256, recorte central 224, convertir a tensor `[0,1]` y normalizar con media/desvío ImageNet.
+`torchvision.models` incluye variantes ViT (p. ej., `vit_b_16`, `vit_b_32`) con pesos ImageNet-1k o ImageNet-21k. El preprocesado estándar es: redimensionar a 256, hacer un recorte central de 224, convertir a un tensor `[0,1]` y normalizar con la media y el desvío de ImageNet.
 
 ```python
 from torchvision import models, transforms
@@ -151,9 +159,9 @@ Un detalle propio de ViT: `vit_b_16` expone `model.heads.head` (una capa lineal)
 
 ## Práctica guiada (Laboratorio)
 
-Implementarás desde cero *scaled dot-product attention*, *multi-head attention*, un *patch embedding* y un **mini-ViT** completo en PyTorch, verificarás sus dimensiones, y luego compararás un ViT preentrenado con una CNN en precisión y latencia. Todo lo que no requiere descargas corre en CPU en segundos.
+Implementarás desde cero *scaled dot-product attention*, *multi-head attention*, un *patch embedding* y un **mini-ViT** completo en PyTorch, verificarás sus dimensiones y luego compararás un ViT preentrenado con una CNN en precisión y latencia. Todo lo que no requiere descargas corre en CPU en segundos.
 
-### Paso 1 — Scaled dot-product attention a mano y en PyTorch
+### Paso 1 — Scaled dot-product attention a mano y en PyTorch {#ejemplo-s11}
 
 ```python
 import math
@@ -282,11 +290,11 @@ print("logits:", model(x).shape)        # (4, 3)
 print("parámetros:", sum(p.numel() for p in model.parameters()))
 ```
 
-Verifica tres invariantes: (a) la salida tiene forma `(B, num_classes)`; (b) si cambias el orden de dos parches de la imagen, la predicción **debería** cambiar porque `pos_embed` está sumado; compruébalo permutando parches; (c) si ejecutas `model(tokens)` dos veces con el mismo tensor obtienes el mismo resultado en modo `eval()`.
+Verifica tres invariantes: (a) la salida tiene forma `(B, num_classes)`; (b) si cambias el orden de dos parches de la imagen, la predicción **debería** cambiar porque `pos_embed` está sumado; compruébalo permutando parches; (c) si ejecutas `model(tokens)` dos veces con el mismo tensor, obtienes el mismo resultado en modo `eval()`.
 
 ### Paso 5 — Entrenamiento rápido sobre un dataset sintético de parches
 
-Para que el mini-ViT aprenda algo real en CPU, genera un dataset de 3 clases donde cada imagen de $32\times32$ tiene una forma en una cuadrícula $4\times4$: círculo (clase 0), cuadrado (clase 1) o triángulo (clase 2), con posición y color aleatorios.
+Para que el mini-ViT aprenda algo real en CPU, genera un dataset de 3 clases en el que cada imagen de $32\times32$ tiene una forma en una cuadrícula $4\times4$: círculo (clase 0), cuadrado (clase 1) o triángulo (clase 2), con posición y color aleatorios.
 
 ```python
 import numpy as np
@@ -342,17 +350,18 @@ for epoch in range(8):
     print(f"epoch {epoch+1}: val_acc={acc:.3f}")
 ```
 
-Compara la curva de validación con la CNN de la Sesión 4 (`ShapeCNN`) sobre el mismo dataset. Con datos sintéticos pequeños el mini-ViT suele necesitar **más épocas o más datos** que la CNN para alcanzar la misma precisión: esa es la manifestación práctica del menor sesgo inductivo. Si la brecha es grande, prueba `depth=1` o aumenta `n_per_class` a 1000: observa si la brecha se reduce o se invierte.
+Compara la curva de validación con la CNN de la Sesión 4 (`ShapeCNN`) sobre el mismo dataset. Con datos sintéticos pequeños, el mini-ViT suele necesitar **más épocas o más datos** que la CNN para alcanzar la misma precisión: esa es la manifestación práctica del menor sesgo inductivo. Si la brecha es grande, prueba `depth=1` o aumenta `n_per_class` a 1000: observa si la brecha se reduce o se invierte.
 
 ### Paso 6 — Comparar un ViT preentrenado con una CNN (precisión vs latencia)
 
 ```python
 import time
-from torchvision import models, transforms
+from PIL import Image
+from torchvision import models
 
-def benchmark(model, preprocess, n=20):
+def benchmark(model, preprocess, image, n=20):
     model.eval()
-    x = torch.randn(1, 3, 224, 224)
+    x = preprocess(image).unsqueeze(0)
     with torch.no_grad():
         for _ in range(3):  # warm-up
             model(x)
@@ -364,18 +373,19 @@ def benchmark(model, preprocess, n=20):
     return {"params_M": round(params, 1), "latency_ms": round(latency, 1),
             "logits": out.shape[-1]}
 
+image = Image.new("RGB", (512, 512), (128, 128, 128))
 results = {}
-for name, builder in [
-    ("resnet18", lambda: models.resnet18(weights=models.ResNet18_Weights.IMAGENET1K_V1)),
-    ("vit_b_16", lambda: models.vit_b_16(weights=models.ViT_B_16_Weights.IMAGENET1K_V1)),
-    ("vit_b_16_swag", lambda: models.vit_b_16(weights=models.ViT_B_16_Weights.IMAGENET1K_SWAG_E2E_V1)),
+for name, builder, weights in [
+    ("resnet18", models.resnet18, models.ResNet18_Weights.IMAGENET1K_V1),
+    ("vit_b_16", models.vit_b_16, models.ViT_B_16_Weights.IMAGENET1K_V1),
+    ("vit_b_16_swag", models.vit_b_16, models.ViT_B_16_Weights.IMAGENET1K_SWAG_E2E_V1),
 ]:
-    results[name] = benchmark(builder())
+    results[name] = benchmark(builder(weights=weights), weights.transforms(), image)
 for k, v in results.items():
     print(f"{k:15s} {v}")
 ```
 
-Con GPU (Colab) la diferencia de latencia se reduce mucho; con CPU el ViT-Base suele ser sustancialmente más lento que ResNet-18. **Lee las métricas oficiales**: en `torchvision.models.vit_b_16` consulta `weights.meta["_metrics"]` (accuracy@1, accuracy@5) y compárala con ResNet-18. Observa la relación: el ViT-Base tiene ~86 M de parámetros frente a ~11.7 M de ResNet-18, y `swag` (preentrenado con 3.5B imágenes y fine-tuning) supera al `IMAGENET1K_V1`. Documenta en una tabla: modelo, parámetros, latencia relativa (CPU) y accuracy@1.
+El cronómetro mide solo la inferencia en CPU: el preprocesamiento y el calentamiento quedan fuera. Todos los modelos parten de la misma imagen sintética, pero cada variante usa su resolución y normalización: 224 × 224 en las variantes V1 y 384 × 384 en SWAG E2E. Registra esa diferencia al comparar latencias. Para la exactitud, consulta `weights.meta["_metrics"]` (accuracy@1 y accuracy@5); una sola imagen sintética no mide precisión. Documenta modelo, resolución de entrada, parámetros, latencia relativa en CPU y accuracy@1 reportada.
 
 ---
 
@@ -385,12 +395,12 @@ Con GPU (Colab) la diferencia de latencia se reduce mucho; con CPU el ViT-Base s
 
 **Consigna**: implementa desde cero, en PyTorch/NumPy y **sin `nn.MultiheadAttention`, `nn.TransformerEncoder` ni `torchvision.models.vision_transformer`**, un ViT mínimo funcional y compáralo con una CNN bajo un protocolo controlado.
 
-1. **Atención multi-cabeza propia**: una clase `MultiHeadAttention` con proyecciones `qkv` y `proj` aprendidas, separación en cabezas, `softmax` por fila y división por $\sqrt{d_k}$. Verifica la forma de salida con un test unitario y, con $h=1$, comprueba que coincide (numéricamente, $\max|\,d\,|<10^{-5}$) con tu `scaled_dot_product_attention` manual.
+1. **Atención multicabeza propia**: una clase `MultiHeadAttention` con proyecciones `qkv` y `proj` aprendidas, separación en cabezas, `softmax` por fila y división por $\sqrt{d_k}$. Verifica la forma de salida con un test unitario y, con $h=1$, comprueba que coincide (numéricamente, $\max|\,d\,|<10^{-5}$) con tu `scaled_dot_product_attention` manual.
 2. **Patch embedding y mini-ViT propio**: implementa `PatchEmbedding` (con `Conv2d` o con *unfold* + `Linear`), token `[CLS]`, embedding posicional, bloques `LayerNorm → MHA → residual → LayerNorm → MLP → residual` y cabeza de clasificación. Justifica por qué sin `pos_embed` la clasificación de un dataset de formas en posiciones variables se degrada.
-3. **Experimento comparativo ViT vs CNN**: sobre un dataset de tu elección (las 3 formas sintéticas ampliadas, o FashionMNIST 3 clases de la Sesión 5) entrena:
+3. **Experimento comparativo ViT vs CNN**: sobre un dataset de tu elección (las 3 formas sintéticas ampliadas o FashionMNIST con 3 clases de la Sesión 5) entrena:
    - un **mini-ViT propio** (parámetros acotados: ≤ 500 k);
-   - una **CNN propia** (p. ej. `ShapeCNN` de la Sesión 4) con presupuesto similar de parámetros.
-   Usa **3 semillas**, mismo número de épocas y mismo optimizador. Reporta accuracy en validación (media ± desviación), parámetros, tiempo por época y latencia de inferencia (batch=1). Traza una **curva de accuracy vs tamaño de entrenamiento** (p. ej. 10 %, 25 %, 50 %, 100 % de los datos) para mostrar la brecha por ausencia de sesgo inductivo.
+   - una **CNN propia** (p. ej., `ShapeCNN` de la Sesión 4) con presupuesto similar de parámetros.
+   Usa **3 semillas**, mismo número de épocas y mismo optimizador. Reporta accuracy en validación (media ± desviación), parámetros, tiempo por época y latencia de inferencia (batch=1). Traza una **curva de accuracy vs tamaño de entrenamiento** (p. ej., 10 %, 25 %, 50 %, 100 % de los datos) para mostrar la brecha por ausencia de sesgo inductivo.
 4. **ViT preentrenado**: descarga un `vit_b_16` de `torchvision` y aplica fine-tuning de solo la cabeza (`model.heads.head`) en un subconjunto de 3 clases de un dataset real. Reporta accuracy y tiempo de entrenamiento frente a `resnet18` con el mismo protocolo de la Sesión 5.
 5. **Análisis** (máximo 1 página): explica con tus resultados numéricos la frase *"los ViT tienen menor sesgo inductivo y necesitan más datos o preentrenamiento"*. Incluye una tabla comparativa y al menos un gráfico. Comenta el coste $O(n^2)$ de la atención y qué pasaría si la imagen de entrada creciera a $512\times512$ con parches de $16\times16$.
 
@@ -404,11 +414,11 @@ Con GPU (Colab) la diferencia de latencia se reduce mucho; con CPU el ViT-Base s
 
 ## Síntesis
 
-- La **auto-atención** calcula pesos por compatibilidad $QK^{\top}/\sqrt{d_k}$ y mezcla los *values*: cada token ve a todos los demás, con coste $O(n^2)$ en el número de tokens.
+- La **autoatención** calcula pesos por compatibilidad $QK^{\top}/\sqrt{d_k}$ y mezcla los *values*: cada token ve a todos los demás, con coste $O(n^2)$ en el número de tokens.
 - **Multi-head attention** permite que varias cabezas capturen relaciones distintas en subespacios; el bloque Transformer completa la atención con **LayerNorm**, **residuales** y un **MLP** por token.
 - **ViT** transforma la imagen en una secuencia de *patches* proyectados linealmente (`Conv2d` de kernel = stride = tamaño de parche), antepone un token `[CLS]`, suma **embeddings posicionales** y apila bloques Transformer.
 - **CNN vs ViT**: la CNN tiene sesgo inductivo fuerte (localidad, pesos compartidos, jerarquía) y funciona con menos datos; el ViT tiene sesgo débil, brilla con preentrenamiento masivo y captura relaciones globales desde la primera capa.
-- **Modelos modernos**: DeiT (destilación), Swin (ventanas jerárquicas), ConvNeXt (CNN modernizada) y DINOv2 (auto-supervisión) muestran que la frontera CNN/Transformer es hoy de ingeniería y preentrenamiento, más que de una arquitectura única.
+- **Modelos modernos**: DeiT (destilación), Swin (ventanas jerárquicas), ConvNeXt (CNN modernizada) y DINOv2 (autosupervisión) muestran que la frontera CNN/Transformer es hoy de ingeniería y preentrenamiento, más que de una arquitectura única.
 
 En la última sesión (S12) uniremos visión y lenguaje: **CLIP**, *image captioning*, VQA, Modelos de Lenguaje Multimodales (LMM) y su aplicación a extracción documental y casos empresariales.
 
