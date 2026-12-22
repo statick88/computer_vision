@@ -36,7 +36,7 @@ YOLOv8 **elimina** anchors predefinidos (anchor-free) y predice directamente:
 
 A) Menos hiperparámetros (no clustering de anchors), mejor generalización a nuevas formas/aspect ratios  
 B) Entrenamiento 2x más rápido  
-C) Elimina necesidad de Non-Maximum Suppression (NMS)  
+C) Elimina la necesidad de Non-Maximum Suppression (NMS)\
 D) Funciona sin backbone  
 
 ---
@@ -49,11 +49,11 @@ La loss de YOLOv8 combina tres términos: `loss = λ_box * L_box + λ_cls * L_cl
   - Distancia entre centros
   - **Ratio de aspecto** y **tamaño** de las cajas
 - `L_cls`: **Binary Cross Entropy** (multi-label por clase)
-- `L_dfl`: **Distribution Focal Loss** — modela incertidumbre en regresión de caja
+- `L_dfl`: **Distribution Focal Loss** — modela la incertidumbre en la regresión de caja
 
 ¿Por qué **CIoU** converge más rápido que IoU estándar?
 
-A) IoU estándar tiene gradiente 0 cuando cajas no se superponen; CIoU añade término de distancia entre centros  
+A) IoU estándar tiene gradiente 0 cuando las cajas no se superponen; CIoU añade un término de distancia entre centros\
 B) CIoU usa menos parámetros  
 C) CIoU ignora ratio de aspecto  
 D) CIoU solo funciona con anchors  
@@ -82,7 +82,7 @@ D) 0
 
 Si un modelo tiene **mAP@0.5 = 0.85** pero **mAP@[0.5:0.95] = 0.45**, ¿qué indica?
 
-A) El modelo detecta objetos pero **localización imprecisa** (cajas sueltas)  
+A) El modelo detecta objetos, pero con **localización imprecisa** (cajas sueltas)\
 B) El modelo falla en clases pequeñas  
 C) El modelo tiene muchos falsos positivos  
 D) El dataset está desbalanceado  
@@ -97,7 +97,7 @@ Ventaja principal:
 
 A) Cada rama se especializa → **mejor convergencia y precisión**, especialmente en objetos pequeños  
 B) Reduce parámetros totales  
-C) Elimina necesidad de feature pyramid (FPN/PAN)  
+C) Elimina la necesidad de feature pyramid (FPN/PAN)\
 D) Permite entrenamiento sin labels de bounding box  
 
 ---
@@ -129,7 +129,7 @@ D) Convertir a FP32 obligatoriamente (no FP16/INT8)
 Tu modelo YOLOv8 falla detectando **objetos pequeños** (< 32×32 px). ¿Qué cambio en arquitectura/entrenamiento **NO** ayuda?
 
 A) Añadir nivel P2 (stride 4) en FPN/PAN para features de alta resolución  
-B) Usar **mosaic augmentation** (combinar 4 imágenes) → objetos aparecen más grandes relativos  
+B) Usar **mosaic augmentation** (combinar 4 imágenes) → los objetos aparecen relativamente más grandes\
 C) Aumentar `imgsz` de 640 a 1280 en entrenamiento e inferencia  
 D) Reducir número de capas del backbone (hacer red más shallow)  
 
@@ -148,7 +148,7 @@ D) `epochs=200, batch=8, imgsz=640, lr0=0.01, optimizer=Adam, cos_lr=True, mosai
 
 ## Pregunta 11 — Label Assignment (Bloom: Entender)
 
-YOLOv8 usa **Task-Aligned Assigner** (similitud a TOOD) para asignar ground truths a predicciones durante entrenamiento. ¿Qué métrica combina?
+YOLOv8 usa **Task-Aligned Assigner** (similitud a TOOD) para asignar ground truths a predicciones durante el entrenamiento. ¿Qué métrica combina?
 
 A) IoU + clasificación score → **alignment metric**  
 B) Solo IoU  
@@ -172,6 +172,9 @@ D) Tamaño del modelo
 
 ## Clave de Respuestas
 
+<details>
+<summary>Ver clave de respuestas</summary>
+
 | Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
 |----------|-----------|-----------------|-------------|
 | 1 | A | Sesión 5 | Entender |
@@ -187,6 +190,8 @@ D) Tamaño del modelo
 | 11 | A | Sesión 5 | Entender |
 | 12 | A | Sesión 6 | Evaluar |
 
+</details>
+
 ---
 
 ## Autoevaluación
@@ -198,5 +203,5 @@ D) Tamaño del modelo
 ---
 
 ::: {.callout-tip}
-**Para profundizar**: Revisa `lab-practicos/3_yolo_detection.qmd` ejercicios de training custom, export ONNX, y análisis de errores con FiftyOne.
+**Para profundizar**: Revisa en `lab-practicos/3_yolo_detection.qmd` los ejercicios de training custom, export ONNX y análisis de errores con FiftyOne.
 :::

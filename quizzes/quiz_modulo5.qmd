@@ -17,7 +17,7 @@ format:
 
 ## Pregunta 1 — Patch Embedding en ViT (Bloom: Entender)
 
-ViT divide imagen 224×224 en parches 16×16. ¿Cuántos parches (N) y cuál es la dimensión de secuencia de entrada al Transformer (incluyendo token `[CLS]`)?
+ViT divide una imagen de 224×224 en parches de 16×16. ¿Cuántos parches (N) hay y cuál es la dimensión de la secuencia de entrada al Transformer (incluido el token `[CLS]`)?
 
 A) N=196, secuencia=197  
 B) N=196, secuencia=196  
@@ -28,9 +28,9 @@ D) N=14, secuencia=15
 
 ## Pregunta 2 — Positional Embeddings (Bloom: Analizar)
 
-ViT usa **positional embeddings aprendidos** (learned). ¿Qué ocurre si en inferencia usas imagen **448×448** (doble resolución) con modelo entrenado en 224×224?
+ViT usa **positional embeddings aprendidos** (learned). ¿Qué ocurre si en inferencia usas una imagen de **448×448** (doble resolución) con un modelo entrenado en 224×224?
 
-A) Funciona perfecto — positional embeddings son invariantes a resolución  
+A) Funciona perfecto — los positional embeddings son invariantes a la resolución\
 B) **Falla** — positional embeddings tienen tamaño fijo (197, D); requiere interpolación posicional  
 C) Funciona pero precisa reentrenar desde cero  
 D) Solo afecta al token `[CLS]`  
@@ -39,7 +39,7 @@ D) Solo afecta al token `[CLS]`
 
 ## Pregunta 3 — Multi-Head Self-Attention (Bloom: Entender)
 
-En MHSA con `embed_dim=768`, `num_heads=12`: ¿cuál es `head_dim` y forma de Q, K, V por head?
+En MHSA con `embed_dim=768`, `num_heads=12`: ¿cuál es el valor de `head_dim` y cuál es la forma de Q, K, V por head?
 
 A) head_dim=64; Q,K,V: (B, 12, N, 64)  
 B) head_dim=768; Q,K,V: (B, 12, N, 768)  
@@ -68,7 +68,7 @@ D) `attn[0, :, :, :]` → (num_heads, N, N)
 ¿Por qué se suma **Identity (I)** y se divide por 2?
 
 A) Para que la matriz sea **doblemente estocástica** (filas y columnas suman 1)  
-B) Para **preservar información residual** (skip connection implícita) y evitar que atención se concentre solo en diagonal  
+B) Para **preservar información residual** (skip connection implícita) y evitar que la atención se concentre solo en la diagonal\
 C) Para normalizar entre 0 y 1  
 D) Para hacer la matriz simétrica  
 
@@ -78,7 +78,7 @@ D) Para hacer la matriz simétrica
 
 CLIP entrena con batch de N pares (imagen, texto). La loss es **simétrica**: Image-to-Text + Text-to-Image.
 
-Para un batch, se construye matriz de similitud `S = I @ T.T` (I: image features, T: text features, ambos normalizados).
+Para un batch, se construye una matriz de similitud `S = I @ T.T` (I: image features, T: text features, ambos normalizados).
 
 La loss **Image-to-Text** para imagen `i` es:
 
@@ -133,7 +133,7 @@ D) CNN + RNN
 
 ## Pregunta 10 — BLIP: CapFilt (Bootstrapping) (Bloom: Analizar)
 
-BLIP usa **CapFilt** (Caption Filtering and Generation) para limpiar datos ruidosos web:
+BLIP usa **CapFilt** (Caption Filtering and Generation) para limpiar datos ruidosos de la web:
 1. **Captioner** genera captions sintéticos
 2. **Filter** selecciona pares (imagen, texto) de alta calidad (score alto)
 
@@ -152,7 +152,7 @@ D) Número de sustantivos
 
 Ventaja principal vs ViT estándar (atención global):
 
-A) **Complejidad cuadrática O(N²) → lineal O(N)** respecto a número de parches → escalable a alta resolución  
+A) **Complejidad cuadrática O(N²) → lineal O(N)** respecto al número de parches → escalable a alta resolución\
 B) Elimina positional embeddings  
 C) No necesita `[CLS]` token  
 D) Entrena 10x más rápido en CPU  
@@ -161,9 +161,9 @@ D) Entrena 10x más rápido en CPU
 
 ## Pregunta 12 — Pipeline Multimodal Completo (Bloom: Crear)
 
-Diseñas sistema **búsqueda visual por texto** para e-commerce (1M productos, consultas en lenguaje natural: "vestido rojo floral manga larga").
+Diseñas un sistema de **búsqueda visual por texto** para e-commerce (1M productos, consultas en lenguaje natural: "vestido rojo floral manga larga").
 
-Pipeline **óptimo** balanceando precisión, latencia (<100ms), y escalabilidad:
+Pipeline **óptimo** balanceando precisión, latencia (<100ms) y escalabilidad:
 
 A) **CLIP (ViT-B/32) + FAISS (IVF-PQ)** → indexar 1M embeddings imagen, query: text encoder + búsqueda ANN → ~20ms  
 B) BLIP retrieval (cross-attention) para cada query → ~2s por query  
@@ -187,7 +187,7 @@ D) Solo positional embeddings
 
 ## Pregunta 14 — Evaluación de Alineación Imagen-Texto (Bloom: Evaluar)
 
-Generas captions con BLIP y evalúas calidad. Métricas **referencia-free** (sin ground truth):
+Generas captions con BLIP y evalúas su calidad. Métricas **sin referencia** (sin ground truth):
 
 A) **CLIPScore** (cosine similarity CLIP image-text) + **RefCLIPScore** (referencia)  
 B) BLEU, ROUGE, CIDEr (requieren ground truth)  
@@ -211,7 +211,7 @@ dynamic_axes = {
 }
 ```
 
-A) Correcto — batch dimension dinámica en todas las entradas/salidas  
+A) Correcto — dimensión del batch dinámica en todas las entradas/salidas\
 B) Incorrecto — `input_text` tiene forma fija (seq_len)  
 C) Incorrecto — solo `input_image` puede ser dinámico  
 D) Incorrecto — requiere `dynamic_axes` por cada head  
@@ -219,6 +219,9 @@ D) Incorrecto — requiere `dynamic_axes` por cada head
 ---
 
 ## Clave de Respuestas
+
+<details>
+<summary>Ver clave de respuestas</summary>
 
 | Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
 |----------|-----------|-----------------|-------------|
@@ -237,6 +240,8 @@ D) Incorrecto — requiere `dynamic_axes` por cada head
 | 13 | A | Sesión 11 | Aplicar |
 | 14 | A | Sesión 12 | Evaluar |
 | 15 | A | Sesión 12 | Aplicar |
+
+</details>
 
 ---
 

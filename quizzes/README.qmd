@@ -32,4 +32,4 @@ Las preguntas están etiquetadas con la sesión de origen. Si aciertas todo el q
 
 ## Recomendación de integridad académica
 
-Los quizzes son individuales. Puedes consultar documentación oficial para conceptos, pero las respuestas deben reflejar tu comprensión. El proyecto final permite herramientas profesionales (incluida IA generativa) siempre que **declares su uso** y puedas explicar y defender cada decisión técnica.
+Los quizzes son individuales. Puedes consultar documentación oficial para conceptos, pero las respuestas deben reflejar tu comprensión. El proyecto final permite herramientas profesionales (incluida la IA generativa) siempre que **declares su uso** y puedas explicar y defender cada decisión técnica.

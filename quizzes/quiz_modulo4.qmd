@@ -19,7 +19,7 @@ format:
 
 Diferencia clave entre **Segmentación Semántica** e **Segmentación de Instancias**:
 
-A) Semántica: cada píxel → clase; Instancias: cada píxel → (clase, ID instancia) — distingue objetos mismos clase  
+A) Semántica: cada píxel → clase; Instancias: cada píxel → (clase, ID instancia) — distingue objetos de la misma clase\
 B) Semántica usa U-Net; Instancias usa Mask R-CNN exclusivamente  
 C) Semántica es pixel-level; Instancias es box-level only  
 D) No hay diferencia, son sinónimos  
@@ -28,7 +28,7 @@ D) No hay diferencia, son sinónimos
 
 ## Pregunta 2 — Arquitectura U-Net (Bloom: Analizar)
 
-En U-Net, las **skip connections** (conexiones de salto) concatenan features del encoder al decoder en misma resolución. Su propósito principal:
+En U-Net, las **skip connections** (conexiones de salto) concatenan features del encoder al decoder en la misma resolución. Su propósito principal:
 
 A) Reducir parámetros  
 B) **Recuperar información espacial fina** (detalles, bordes) perdida en downsampling  
@@ -50,7 +50,7 @@ D) `BCELoss` sin pesos
 
 ## Pregunta 4 — Mask R-CNN (Bloom: Entender)
 
-Mask R-CNN extiende Faster R-CNN añadiendo una **rama de máscara** (branch) en paralelo a clasificación y regresión de caja.
+Mask R-CNN extiende Faster R-CNN añadiendo una **rama de máscara** (branch) en paralelo a la clasificación y la regresión de caja.
 
 La máscara se predice **por RoI** (Region of Interest) usando:
 
@@ -69,7 +69,7 @@ El **Image Encoder** (ViT-H/ViT-L/ViT-B) genera embeddings de imagen. El **Promp
 
 ¿Qué permite **zero-shot generalization** a objetos/dominios no vistos?
 
-A) Entrenamiento en 1B+ máscaras (SA-1B) con **prompt engineering** diverse  
+A) Entrenamiento en 1B+ máscaras (SA-1B) con **prompt engineering** diverso\
 B) Uso exclusivo de box prompts  
 C) Backbone ResNet en lugar de ViT  
 D) Fine-tuning obligatorio por dominio  
@@ -94,7 +94,7 @@ D) Son idénticas
 ## Pregunta 7 — Tracking: SORT vs DeepSORT (Bloom: Analizar)
 
 **SORT** (Simple Online Realtime Tracking) usa:
-- Kalman Filter (predicción movimiento)
+- Kalman Filter (predicción del movimiento)
 - Hungarian Algorithm (asociación detección-track por IoU)
 
 **DeepSORT** añade:
@@ -130,7 +130,7 @@ D) Baja velocidad
 Ventaja principal vs DeepSORT:
 
 A) **No requiere Re-ID features** (más rápido, menos GPU), usa solo motion + IoU  
-B) Mejor precisión en occlusiones severas  
+B) Mejor precisión en oclusiones severas\
 C) Funciona sin detector  
 D) Entrenamiento end-to-end  
 
@@ -151,7 +151,7 @@ D) Tamaño de máscara
 
 ## Pregunta 11 — Pipeline Segmentación Instancias en Video (Bloom: Crear)
 
-Diseñas sistema para **segmentar y trackear herramientas quirúrgicas** en video laparoscópico (10 clases, occlusiones frecuentes, 30 FPS requeridos).
+Diseñas un sistema para **segmentar y trackear herramientas quirúrgicas** en video laparoscópico (10 clases, oclusiones frecuentes, 30 FPS requeridos).
 
 Arquitectura **recomendada**:
 
@@ -166,7 +166,7 @@ D) U-Net + Optical Flow (Farneback) → 60 FPS, sin IDs persistentes
 
 Revisas predicciones de segmentación en video. Observas: **flickering** (parpadeo) de máscaras entre frames consecutivos (IoU frame-t-frame > 0.9 pero máscara "vibra").
 
-¿Qué post-procesamiento **mitiga** esto sin reentrenar?
+¿Qué posprocesamiento **mitiga** esto sin reentrenar?
 
 A) **Temporal smoothing**: filtro Kalman / EMA sobre logits o máscaras binarias  
 B) Aumentar `conf_thresh` del detector  
@@ -176,6 +176,9 @@ D) Usar backbone más grande
 ---
 
 ## Clave de Respuestas
+
+<details>
+<summary>Ver clave de respuestas</summary>
 
 | Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
 |----------|-----------|-----------------|-------------|
@@ -192,16 +195,18 @@ D) Usar backbone más grande
 | 11 | B | Sesión 8 | Crear |
 | 12 | A | Sesión 8 | Evaluar |
 
+</details>
+
 ---
 
 ## Autoevaluación
 
 - **11-12 correctas**: ✅ Dominio sólido — listo para Módulo 5
-- **9-10 correctas**: ⚠️ Repasar: SAM prompting, métricas tracking (IDF1, HOTA), ByteTrack
+- **9-10 correctas**: ⚠️ Repasar: SAM prompting, métricas de tracking (IDF1, HOTA), ByteTrack
 - **<9 correctas**: 🔴 Revisar Labs 4-5 y sesiones 7-8 antes de continuar
 
 ---
 
 ::: {.callout-tip}
-**Para profundizar**: Revisa `lab-practicos/4_segmentation_sam.qmd` y `lab-practicos/5_tracking_video.qmd` — ejercicios de SAM prompting, ByteTrack, y evaluación MOTS.
+**Para profundizar**: Revisa `lab-practicos/4_segmentation_sam.qmd` y `lab-practicos/5_tracking_video.qmd` — ejercicios de SAM prompting, ByteTrack y evaluación MOTS.
 :::

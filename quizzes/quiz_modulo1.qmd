@@ -22,7 +22,7 @@ format:
 A) El canal H (Hue) representa el tono/color y varía de 0 a 179 en OpenCV (0-360° escalado)  
 B) El canal S (Saturation) indica la pureza del color; 0 = escala de grises, 255 = color puro  
 C) El canal V (Value) representa el brillo; es **invariante** a cambios de iluminación  
-D) HSV es preferible a RGB para segmentación por color porque separa información cromática de intensidad  
+D) HSV es preferible a RGB para segmentación por color porque separa la información cromática de la intensidad\
 
 ---
 
@@ -56,7 +56,7 @@ Se aplica **Opening** (apertura: erosión seguida de dilatación) con kernel 5×
 
 ¿Cuál es el efecto principal?
 
-A) Elimina el ruido de pimienta y **preserva** la forma y tamaño de objetos grandes  
+A) Elimina el ruido de pimienta y **preserva** la forma y el tamaño de los objetos grandes\
 B) Elimina el ruido de pimienta pero **encoge** los objetos grandes  
 C) **Rellena** agujeros dentro de objetos grandes  
 D) **Conecta** componentes cercanos separados por pequeños espacios  
@@ -68,15 +68,15 @@ D) **Conecta** componentes cercanos separados por pequeños espacios
 En el algoritmo **Canny**, los dos umbrales `threshold1` (low) y `threshold2` (high) controlan:
 
 A) `threshold1` = fuerza del gradiente para iniciar borde; `threshold2` = fuerza para terminar borde  
-B) `threshold1` = umbral de histeresis bajo (píxeles candidatos); `threshold2` = umbral alto (bordes fuertes seguros)  
-C) `threshold1` = tamaño del kernel Gaussiano; `threshold2` = umbral de binarización final  
+B) `threshold1` = umbral de histéresis bajo (píxeles candidatos); `threshold2` = umbral alto (bordes fuertes seguros)\
+C) `threshold1` = tamaño del kernel gaussiano; `threshold2` = umbral de binarización final\
 D) `threshold1` = umbral para bordes horizontales; `threshold2` = umbral para bordes verticales  
 
 ---
 
 ## Pregunta 6 — Transformada de Hough (Bloom: Aplicar)
 
-Para detectar **líneas rectas** en una imagen de bordes usando `cv2.HoughLinesP`, ¿qué parámetro controla la **longitud mínima** de línea a detectar?
+Para detectar **líneas rectas** en una imagen de bordes usando `cv2.HoughLinesP`, ¿qué parámetro controla la **longitud mínima** de una línea que se quiere detectar?
 
 A) `rho`  
 B) `theta`  
@@ -100,7 +100,7 @@ D) Índice del contorno hijo
 
 ## Pregunta 8 — Momentos de Hu (Bloom: Entender)
 
-Los **Momentos de Hu** (7 invariantes) se usan para reconocimiento de formas porque son invariantes a:
+Los **momentos de Hu** (7 invariantes) se usan para reconocimiento de formas porque son invariantes a:
 
 A) Traslación, rotación y **escala**  
 B) Solo traslación y rotación  
@@ -114,9 +114,9 @@ D) Solo escala
 Aplicas `cv2.equalizeHist` a una imagen en escala de grises con **bajo contraste** (histograma concentrado en rango estrecho). ¿Qué ocurre?
 
 A) El histograma resultante se vuelve **uniforme** (plano)  
-B) El histograma se **estira** para cubrir todo el rango [0,255], mejorando contraste  
+B) El histograma se **estira** para cubrir todo el rango [0,255], mejorando el contraste\
 C) La imagen se **binariza** automáticamente  
-D) Se aplica **filtro Gaussiano** previo  
+D) Se aplica **filtro gaussiano** previo\
 
 ---
 
@@ -133,6 +133,9 @@ D) RGB → `cvtColor(HSV)` → `equalizeHist` (canal V) → `inRange` → `morph
 
 ## Clave de Respuestas
 
+<details>
+<summary>Ver clave de respuestas</summary>
+
 | Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
 |----------|-----------|-----------------|-------------|
 | 1 | C | Sesión 1 | Recordar |
@@ -146,6 +149,8 @@ D) RGB → `cvtColor(HSV)` → `equalizeHist` (canal V) → `inRange` → `morph
 | 9 | B | Sesión 1 | Aplicar |
 | 10 | D | Sesión 2 | Crear |
 
+</details>
+
 ---
 
 ## Autoevaluación
@@ -157,5 +162,5 @@ D) RGB → `cvtColor(HSV)` → `equalizeHist` (canal V) → `inRange` → `morph
 ---
 
 ::: {.callout-tip}
-**Para profundizar**: Revisa `lab-practicos/1_opencv_fundamentals.qmd` ejercicios 3, 5, 7 y el notebook de solución.
+**Para profundizar**: Revisa los ejercicios 3, 5 y 7 de `lab-practicos/1_opencv_fundamentals.qmd` y el notebook de solución.
 :::
