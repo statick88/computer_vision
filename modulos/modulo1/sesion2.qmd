@@ -16,6 +16,15 @@ draft: false
 </div>
 ```
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Ejemplo resuelto y Práctica guiada en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/feature_matching.ipynb)
+- [Ejercicio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/matching_exercise.ipynb)
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/matching_challenge_submission.ipynb)
+- [L02 · Características y correspondencias](../../lab-practicos/2_caracteristicas_matching.qmd#cuadernos-en-colab)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -24,7 +33,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 1. **Explicar** el fundamento matemático de los operadores de gradiente (Sobel, Laplacian) y las etapas del detector Canny, describiendo el papel de cada parámetro en la detección de bordes.
 2. **Implementar** la detección de contornos, la selección de regiones de interés (ROI) y la transformada de Hough para detectar líneas y círculos en imágenes sintéticas y reales.
-3. **Comparar** detectores y descriptores locales (SIFT, ORB, AKAZE) en términos de invariancia a escala, rotación e iluminación y costo computacional, seleccionando el más adecuado para una aplicación.
+3. **Comparar** detectores y descriptores locales (SIFT, ORB, AKAZE) en términos de invariancia a escala, rotación e iluminación, y de costo computacional, seleccionando el más adecuado para una aplicación.
 4. **Aplicar** feature matching con verificación geométrica (ratio test de Lowe y homografía con RANSAC) para localizar un objeto en una escena con cambios de escala, rotación y oclusión parcial.
 5. **Evaluar** el desempeño de un sistema de reconocimiento basado en características locales, midiendo correspondencias correctas, tasa de aciertos y errores de localización en un conjunto de prueba.
 
@@ -57,14 +66,14 @@ En la Sesión 1 segmentabas píxeles por intensidad o color. Esa estrategia func
 
 | Tipo de característica | Representa | Herramientas | Robustez |
 |------------------------|------------|--------------|----------|
-| **Bordes** | Cambios bruscos de intensidad | Sobel, Laplacian, Canny | Buena a iluminación si se normaliza |
+| **Bordes** | Cambios bruscos de intensidad | Sobel, Laplacian, Canny | Buena ante cambios de iluminación si se normaliza |
 | **Contornos** | Curvas que delimitan objetos | `findContours` | Depende de la binarización |
 | **Primitivas geométricas** | Líneas, círculos | Hough | Buena con contornos limpios |
 | **Keypoints locales** | Puntos distintivos con descriptor | SIFT, ORB, AKAZE | Escala, rotación, cambio de vista |
 
 ### 2.2 Detectores de bordes: Sobel y Laplacian
 
-Un **borde** corresponde a una región donde la intensidad cambia de forma abrupta. Formalmente, el gradiente de la imagen:
+Un **borde** corresponde a una región donde la intensidad cambia de forma abrupta. Formalmente, el gradiente de la imagen se expresa así:
 
 <div class="formula-box">
 
@@ -76,7 +85,7 @@ El **operador de Sobel** aproxima las derivadas con dos kernels 3×3 separables 
 
 $$G_x = \begin{bmatrix}-1 & 0 & 1\\-2 & 0 & 2\\-1 & 0 & 1\end{bmatrix}, \qquad G_y = \begin{bmatrix}-1 & -2 & -1\\0 & 0 & 0\\1 & 2 & 1\end{bmatrix}$$
 
-`cv2.Sobel(img, cv2.CV_64F, 1, 0, ksize=3)` calcula $G_x$; con `dx=0, dy=1` obtiene $G_y$. Usa `CV_64F` (no `uint8`) porque los gradientes pueden ser negativos y `uint8` los truncaría. La magnitud $\|\nabla I\|$ responde *cuán fuerte* es el borde; la dirección $\theta$ es perpendicular al borde y se usa para supresión de no-máximos.
+`cv2.Sobel(img, cv2.CV_64F, 1, 0, ksize=3)` calcula $G_x$; con `dx=0, dy=1` obtiene $G_y$. Usa `CV_64F` (no `uint8`) porque los gradientes pueden ser negativos y `uint8` los truncaría. La magnitud $\|\nabla I\|$ indica *cuán fuerte* es el borde; la dirección $\theta$ es perpendicular al borde y se usa para la supresión de no máximos.
 
 El **operador de Laplacian** es la segunda derivada:
 
@@ -94,7 +103,7 @@ Canny es el detector de bordes de referencia porque optimiza simultáneamente bu
 
 1. **Suavizado gaussiano** con `sigma` para reducir ruido (kernel ≈ $(6\sigma+1)\times(6\sigma+1)$).
 2. **Gradientes** $G_x$, $G_y$, magnitud y dirección (con Sobel).
-3. **Supresión de no-máximos**: cada píxel se conserva solo si su magnitud es máxima a lo largo de la dirección del gradiente; esto adelgaza los bordes a un píxel.
+3. **Supresión de no máximos**: cada píxel se conserva solo si su magnitud es máxima a lo largo de la dirección del gradiente; esto adelgaza los bordes a un píxel.
 4. **Umbralización por histéresis** con dos umbrales `threshold1 < threshold2`: un píxel con magnitud $> T_2$ es borde fuerte; entre $T_1$ y $T_2$ es borde débil y se conserva **solo si está conectado** a un borde fuerte.
 
 ```python
@@ -124,7 +133,7 @@ Propiedades que se calculan sobre un contorno:
 - **Circularidad**: $4\pi \cdot \text{área} / \text{perímetro}^2$ (1 para un círculo ideal).
 - **Aproximación poligonal**: `cv2.approxPolyDP(c, epsilon, True)` con $\epsilon = \alpha \cdot \text{perímetro}$ (α entre 0.01 y 0.05). Es la base para clasificar formas por número de vértices (triángulo = 3, cuadrado = 4).
 
-Una **ROI (Región de Interés)** es una subregión de la imagen que se procesa o analiza por separado: `roi = img[y:y+h, x:x+w]`. Es fundamental para eficiencia y para pipelines por etapas (por ejemplo, primero detectar la placa del carro y solo entonces leer los caracteres).
+Una **ROI (Región de Interés)** es una subregión de la imagen que se procesa o analiza por separado: `roi = img[y:y+h, x:x+w]`. Es fundamental para la eficiencia y para pipelines por etapas (por ejemplo, primero detectar la placa del carro y solo entonces leer los caracteres).
 
 ### 2.5 Transformada de Hough
 
@@ -136,7 +145,7 @@ $$\rho = x\cos\theta + y\sin\theta$$
 
 </div>
 
-donde $\rho$ es la distancia perpendicular del origen a la línea y $\theta$ su ángulo normal (0° a 180°). Cada punto borde $(x, y)$ vota por todas las combinaciones $(\rho, \theta)$ que cumplen la ecuación: una **sinusoide** en el espacio de Hough. Los puntos colineales generan sinusoides que se intersectan en un mismo $(\rho, \theta)$; esa intersección con muchos votos corresponde a una línea detectada.
+donde $\rho$ es la distancia perpendicular del origen a la línea y $\theta$ su ángulo normal (0° a 180°). Cada punto del borde $(x, y)$ vota por todas las combinaciones $(\rho, \theta)$ que cumplen la ecuación: una **sinusoide** en el espacio de Hough. Los puntos colineales generan sinusoides que se intersectan en un mismo $(\rho, \theta)$; esa intersección con muchos votos corresponde a una línea detectada.
 
 ```python
 # Standard Hough transform: returns (rho, theta) pairs
@@ -203,7 +212,7 @@ Se necesitan **4 correspondencias** (sin tres colineales) para determinar $H$. E
 
 1. Muestrea aleatoriamente el mínimo de puntos (4 para homografía).
 2. Ajusta el modelo $H$.
-3. Cuenta cuántas correspondencias cumplen el modelo dentro de una tolerancia (reproyección $< \varepsilon$, por ejemplo 3 px).
+3. Cuenta cuántas correspondencias cumplen el modelo dentro de una tolerancia (reproyección $< \varepsilon$, por ejemplo, 3 px).
 4. Repite $N$ veces y se queda con el modelo con más inliers.
 5. Reajusta $H$ con todos los inliers.
 
@@ -213,26 +222,41 @@ sift = cv2.SIFT_create()
 kp1, des1 = sift.detectAndCompute(template_gray, None)
 kp2, des2 = sift.detectAndCompute(scene_gray, None)
 
-bf = cv2.BFMatcher(cv2.NORM_L2)
-matches = bf.knnMatch(des1, des2, k=2)
-good = [m for m, n in matches if m.distance < 0.75 * n.distance]
+if des1 is None or des2 is None or len(des1) == 0 or len(des2) == 0:
+    print("Sin descriptores en la plantilla o la escena.")
+else:
+    bf = cv2.BFMatcher(cv2.NORM_L2)
+    matches = bf.knnMatch(des1, des2, k=2)
+    good = [pair[0] for pair in matches
+            if len(pair) == 2 and pair[0].distance < 0.75 * pair[1].distance]
 
-src = np.float32([kp1[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
-dst = np.float32([kp2[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
-H, inlier_mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
-
-corners = np.float32([[0, 0], [w-1, 0], [w-1, h-1], [0, h-1]]).reshape(-1, 1, 2)
-projected = cv2.perspectiveTransform(corners, H)
-# Draw projected bounding box on the scene
+    if len(good) < 4:
+        print("Menos de cuatro coincidencias válidas para estimar la homografía.")
+    else:
+        src = np.float32([kp1[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
+        dst = np.float32([kp2[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
+        H, inlier_mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+        inliers = inlier_mask.ravel().astype(bool) if inlier_mask is not None else None
+        spatial_support = inliers is not None and inliers.sum() >= 4 and all(
+            np.linalg.matrix_rank(points - points.mean(axis=0)) == 2
+            for points in (src[inliers, 0], dst[inliers, 0])
+        )
+        if H is None or not np.isfinite(H).all() or not spatial_support:
+            print("No se pudo estimar una homografía con cuatro inliers.")
+        else:
+            h, w = template_gray.shape[:2]
+            corners = np.float32([[0, 0], [w-1, 0], [w-1, h-1], [0, h-1]]).reshape(-1, 1, 2)
+            projected = cv2.perspectiveTransform(corners, H)
+            # Draw projected bounding box on the scene
 ```
 
-**Aplicaciones reales**: localización de la portada de un libro, registro de imágenes médicas (alinear dos tomografías), panorama stitching, realidad aumentada (superponer un objeto 3D sobre un marcador), verificación de identidad de productos, y detección de duplicados. La idea clave de esta sesión —**detectar puntos y describir su entorno**— es también el germen conceptual de lo que una CNN aprenderá a hacer de forma automática en la Sesión 4.
+**Aplicaciones reales**: localización de la portada de un libro, registro de imágenes médicas (alinear dos tomografías), panorama stitching, realidad aumentada (superponer un objeto 3D sobre un marcador), verificación de identidad de productos y detección de duplicados. La idea clave de esta sesión —**detectar puntos y describir su entorno**— es también el germen conceptual de lo que una CNN aprenderá a hacer de forma automática en la Sesión 4.
 
 ---
 
 ## Práctica guiada (Laboratorio)
 
-Construirás un sistema que detecta bordes, líneas y círculos en una escena sintética, y después reconocerá un objeto (una "tarjeta" con una figura) dentro de una escena con ruido de rotación, escala y parcialmente ocluida. Todo con OpenCV y datos generados en el cuaderno.
+Construirás un sistema que detectará bordes, líneas y círculos en una escena sintética y después reconocerá un objeto (una "tarjeta" con una figura) dentro de una escena con ruido de rotación, escala y parcialmente ocluida. Todo con OpenCV y datos generados en el cuaderno.
 
 ### Paso 1 — Escena sintética con formas y bordes
 
@@ -403,7 +427,7 @@ plt.imshow(cv2.cvtColor(vis_kp, cv2.COLOR_BGR2RGB)); plt.axis("off"); plt.title(
 plt.show()
 ```
 
-**Observa:** el radio de cada círculo dibujado indica la **escala** y la línea el ángulo de **orientación** del keypoint. Los keypoints se concentran en esquinas y cruces de la rejilla, no en zonas planas. ORB suele ser más rápido y con descriptores binarios de 32 bytes (256 bits), SIFT produce 128 floats (512 bytes).
+**Observa:** el radio de cada círculo dibujado indica la **escala** y la línea el ángulo de **orientación** del keypoint. Los keypoints se concentran en esquinas y cruces de la rejilla, no en zonas planas. ORB suele ser más rápido y usa descriptores binarios de 32 bytes (256 bits); SIFT produce 128 floats (512 bytes).
 
 ### Paso 5 — Feature matching con ratio test y homografía
 
@@ -437,44 +461,57 @@ det = cv2.SIFT_create()
 kp1, des1 = det.detectAndCompute(cv2.cvtColor(card, cv2.COLOR_BGR2GRAY), None)
 kp2, des2 = det.detectAndCompute(gray_scene, None)
 
-bf = cv2.BFMatcher(cv2.NORM_L2)
-raw = bf.knnMatch(des1, des2, k=2)
-good = [m for m, n in raw if m.distance < 0.75 * n.distance]
-print(f"Keypoints template={len(kp1)}, scene={len(kp2)}, matches brutos={len(raw)}, buenos={len(good)}")
-
-src = np.float32([kp1[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
-dst = np.float32([kp2[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
-
-if len(good) >= 4:
-    H, mask_in = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
-    inliers = int(mask_in.sum()) if mask_in is not None else 0
-    print(f"Inliers RANSAC: {inliers}/{len(good)} ({100*inliers/len(good):.1f}%)")
-
-    h, w = card.shape[:2]
-    corners = np.float32([[0, 0], [w, 0], [w, h], [0, h]]).reshape(-1, 1, 2)
-    proj = cv2.perspectiveTransform(corners, H).astype(int)
-    vis_h = scene.copy()
-    cv2.polylines(vis_h, [proj], True, (0, 200, 0), 3)
-
-    # Verification: IoU between predicted polygon and ground-truth warped box
-    gt = cv2.warpAffine(np.full((h, w), 255, np.uint8), M_gt, (560, 420))
-    pred = np.zeros((420, 560), np.uint8)
-    cv2.fillPoly(pred, [proj], 255)
-    inter = np.logical_and(gt > 0, pred > 0).sum()
-    union = np.logical_or(gt > 0, pred > 0).sum()
-    print(f"IoU localización: {inter/union:.3f}")
-
-    plt.figure(figsize=(9, 5))
-    plt.imshow(cv2.cvtColor(vis_h, cv2.COLOR_BGR2RGB)); plt.axis("off")
-    plt.title("Objeto localizado con SIFT + ratio test + RANSAC")
-    plt.show()
+if des1 is None or des2 is None or len(des1) == 0 or len(des2) == 0:
+    print("Sin descriptores en la plantilla o la escena.")
 else:
-    print("Muy pocas coincidencias: usa una plantilla con más textura o baja el ratio a 0.8")
+    bf = cv2.BFMatcher(cv2.NORM_L2)
+    raw = bf.knnMatch(des1, des2, k=2)
+    good = [pair[0] for pair in raw
+            if len(pair) == 2 and pair[0].distance < 0.75 * pair[1].distance]
+    print(f"Keypoints template={len(kp1)}, scene={len(kp2)}, matches brutos={len(raw)}, buenos={len(good)}")
+
+    if len(good) < 4:
+        print("Menos de cuatro coincidencias válidas; prueba con una plantilla con más textura.")
+    else:
+        src = np.float32([kp1[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
+        dst = np.float32([kp2[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
+        H, mask_in = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+        inliers = mask_in.ravel().astype(bool) if mask_in is not None else None
+        spatial_support = inliers is not None and inliers.sum() >= 4 and all(
+            np.linalg.matrix_rank(points - points.mean(axis=0)) == 2
+            for points in (src[inliers, 0], dst[inliers, 0])
+        )
+        if H is None or not np.isfinite(H).all() or not spatial_support:
+            print("No se pudo estimar una homografía con cuatro inliers.")
+        else:
+            inliers = int(mask_in.sum())
+            print(f"Inliers RANSAC: {inliers}/{len(good)} ({100*inliers/len(good):.1f}%)")
+
+            h, w = card.shape[:2]
+            corners = np.float32([[0, 0], [w, 0], [w, h], [0, h]]).reshape(-1, 1, 2)
+            proj = cv2.perspectiveTransform(corners, H).astype(int)
+            vis_h = scene.copy()
+            cv2.polylines(vis_h, [proj], True, (0, 200, 0), 3)
+
+            # Verification: IoU between predicted polygon and ground-truth warped box
+            gt = cv2.warpAffine(np.full((h, w), 255, np.uint8), M_gt, (560, 420))
+            pred = np.zeros((420, 560), np.uint8)
+            cv2.fillPoly(pred, [proj], 255)
+            inter = np.logical_and(gt > 0, pred > 0).sum()
+            union = np.logical_or(gt > 0, pred > 0).sum()
+            print(f"IoU localización: {inter/union:.3f}")
+
+            plt.figure(figsize=(9, 5))
+            plt.imshow(cv2.cvtColor(vis_h, cv2.COLOR_BGR2RGB)); plt.axis("off")
+            plt.title("Objeto localizado con SIFT + ratio test + RANSAC")
+            plt.show()
 ```
 
-**Observa:** el ratio test descarta casi todas las coincidencias con distractores; RANSAC rechaza los *outliers* que sobrevivieron y deja una homografía que delimita exactamente la tarjeta aunque esté rotada, escalada y parcialmente tapada. Repite el experimento reemplazando SIFT por ORB (`cv2.ORB_create`, `cv2.NORM_HAMMING`) y compara número de buenos matches e inliers.
+**Observa:** el ratio test necesita dos vecinos para comparar sus distancias. Cuatro coincidencias son un mínimo, no una garantía: si los puntos no permiten estimar la transformación, el ejemplo no dibuja la tarjeta ni calcula IoU. Si se obtiene una homografía, usa el IoU para evaluar cuánto se aproxima el contorno proyectado al de referencia. Repite el experimento reemplazando SIFT por ORB (`cv2.ORB_create`, `cv2.NORM_HAMMING`) y compara número de buenos matches e inliers.
 
 ### Paso 6 — Reflexión sobre el pipeline
+
+**Aplicación formativa: inspección de una pieza.** Usa la región de interés y la detección de círculos del paso 3 como si inspeccionaras orificios. Declara antes de medir cuántos orificios esperas y qué tolerancia de radio acepta tu ejemplo. Con tus resultados, explica cuándo aceptarías una pieza, cuándo la rechazarías y cuándo enviarías una detección ambigua a revisión manual. Esta reflexión no añade un entregable al desafío.
 
 1. ¿Qué cambia si la tarjeta se ve del revés (rotación de 180°)? ¿Qué algoritmo seguiría funcionando y cuál no?
 2. ¿Por qué el ratio test es imprescindible en esta escena sintética con textura repetida?
@@ -489,10 +526,10 @@ else:
 **Consigna.** Construye un localizador visual de un objeto plano ("marcador") en escenas complejas usando **solo OpenCV clásico** (detector/descriptor + matching + verificación geométrica), sin modelos preentrenados de deep learning ni IA generativa para escribir el código.
 
 1. Crea **3 plantillas** distintas y generosas en textura (rejillas, textos, patrones geométricos) de 200×260 píxeles como mínimo.
-2. Genera un conjunto de **20 escenas** que incluyan: cambios de escala (0.4 a 1.2), rotaciones (-60° a 60°), ruido gaussiano (σ 5 a 25), recortes parciales y un distractor parecido a la plantilla.
-3. Implementa y compara **SIFT vs ORB vs AKAZE** con: número de matches tras ratio test, número de inliers RANSAC, tiempo de ejecución y error de localización (IoU entre el polígono predicho y el ground truth).
+2. Genera un conjunto de **20 escenas** que incluyan cambios de escala (0.4 a 1.2), rotaciones (-60° a 60°), ruido gaussiano (σ 5 a 25), recortes parciales y un distractor parecido a la plantilla.
+3. Implementa y compara **SIFT vs ORB vs AKAZE** según estos criterios: número de matches tras ratio test, número de inliers RANSAC, tiempo de ejecución y error de localización (IoU entre el polígono predicho y el ground truth).
 4. Reporta una tabla comparativa (algoritmo, media de inliers, media de IoU, tiempo medio), elige el mejor algoritmo para esta tarea y **justifica la elección con evidencia numérica**.
-5. Identifica al menos **dos condiciones donde tu sistema falla** (por ejemplo, rotación > 90°, escala < 0.4, oclusión > 60% de la plantilla) y explica la causa técnica y una mejora concreta.
+5. Identifica al menos **dos condiciones en las que tu sistema falla** (por ejemplo, rotación > 90°, escala < 0.4, oclusión > 60% de la plantilla) y explica la causa técnica y una mejora concreta.
 
 **Entregable:** cuaderno con la generación de datos, el evaluador, la tabla comparativa, las conclusiones y la evaluación de fallos. Prohibido: usar modelos de deep learning como SuperPoint, LoFTR o YOLO para la detección o descripción.
 
@@ -504,8 +541,8 @@ else:
 
 Los bordes y las características locales convierten píxeles en estructura geométrica y semántica:
 
-- **Sobel y Laplacian** estiman derivadas de la intensidad; **Canny** añade suavizado, supresión de no-máximos e histéresis y produce bordes limpios de un píxel.
-- **Contornos y ROI** permiten medir área, perímetro, forma y clasificar objetos con heurísticas geométricas; `approxPolyDP` y la circularidad son las herramientas básicas.
+- **Sobel y Laplacian** estiman derivadas de la intensidad; **Canny** añade suavizado, supresión de no máximos e histéresis y produce bordes limpios de un píxel.
+- **Contornos y ROI** permiten medir el área, el perímetro y la forma, y clasificar objetos con heurísticas geométricas; `approxPolyDP` y la circularidad son las herramientas básicas.
 - **Hough** detecta líneas ($\rho = x\cos\theta + y\sin\theta$) y círculos votando en el espacio de parámetros; es ideal para escenas estructuradas.
 - **SIFT, ORB y AKAZE** detectan keypoints y construyen descriptores incluidos en escala y rotación; el **ratio test de Lowe** y **RANSAC + homografía** convierten coincidencias ruidosas en localización geométrica confiable.
 

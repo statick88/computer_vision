@@ -16,6 +16,15 @@ draft: false
 </div>
 ```
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Ejemplo resuelto y Práctica guiada en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb)
+- [Ejercicio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_exercise.ipynb)
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/shape_submission.ipynb)
+- [L01 · Lab 1 — Fundamentos de OpenCV](../../lab-practicos/1_opencv_fundamentos.qmd#cuadernos-en-colab)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -44,7 +53,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 ## Activación de conocimientos previos
 
 1. Cuando abres una fotografía en tu computador, ves personas y objetos. ¿Qué crees que "ve" realmente un programa que recibe esa fotografía como entrada?
-2. Una imagen de 1920 × 1080 píxeles a color con 8 bits por canal, ¿cuántos bytes ocupa en memoria si no está comprimida? ¿Cómo lo calculas?
+2. ¿Cuántos bytes ocupa en memoria una imagen de 1920 × 1080 píxeles a color con 8 bits por canal si no está comprimida? ¿Cómo lo calculas?
 3. Si tuvieras que separar un objeto naranja de un fondo rojo mediante un umbral de color, ¿usarías los valores R, G y B por separado o buscarías otra representación? ¿Por qué?
 
 ---
@@ -113,7 +122,7 @@ $$Y = 0{,}299\,R + 0{,}587\,G + 0{,}114\,B$$
 
 Los coeficientes no son iguales porque el ojo humano es más sensible al verde que al azul. `cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)` implementa exactamente esta ponderación.
 
-**Ejemplo resuelto 1.** Para segmentar un post-it naranja sobre una mesa clara, usar HSV es más robusto que RGB: el tono (H) del naranja permanece relativamente estable cuando baja la luz, aunque baje la saturación y el brillo. Un rango típico para naranja es `H ∈ [5, 20]`, `S ∈ [100, 255]`, `V ∈ [100, 255]`.
+**Ejemplo resuelto 1.** Para segmentar un post-it naranja sobre una mesa clara, usar HSV es más robusto que RGB: el tono (H) del naranja permanece relativamente estable cuando baja la luz, aunque bajen la saturación y el brillo. Un rango típico para naranja es `H ∈ [5, 20]`, `S ∈ [100, 255]`, `V ∈ [100, 255]`.
 
 **Ejemplo resuelto 2.** Para contar piezas metálicas en una banda transportadora sin importar su color (todas son grises/plateadas), la escala de grises es suficiente y reduce el costo de cómputo tres veces.
 
@@ -142,7 +151,7 @@ $$(I * K)(x, y) = \sum_{i=-r}^{r}\sum_{j=-r}^{r} I(x+i,\, y+j)\, K(i, j)$$
 
 </div>
 
-donde $K$ es el kernel (matriz pequeña, por ejemplo 3×3 o 5×5) y $r$ su radio.
+donde $K$ es el kernel (matriz pequeña, por ejemplo, de 3×3 o 5×5) y $r$ su radio.
 
 Filtros básicos:
 
@@ -160,7 +169,7 @@ Filtros básicos:
 
 ### 1.6 Umbralización y morfología
 
-**Umbralización** convierte una imagen en gris en una máscara binaria:
+La **umbralización** convierte una imagen en gris en una máscara binaria:
 
 <div class="formula-box">
 
@@ -180,7 +189,7 @@ $$\sigma_B^2(T) = \omega_0(T)\,\omega_1(T)\,\left[\mu_0(T) - \mu_1(T)\right]^2$$
 donde $\omega_i$ son las proporciones de píxeles y $\mu_i$ las medias de cada clase. Otsu funciona bien cuando el histograma es **bimodal**.
 - **Umbral adaptativo** (`cv2.adaptiveThreshold`): calcula un umbral local para cada vecindario; útil con iluminación no uniforme o texto sobre fondo con sombras.
 
-**Morfología matemática** opera sobre máscaras binarias usando un **elemento estructurante** (kernel de forma y tamaño, obtenido con `cv2.getStructuringElement`):
+La **morfología matemática** opera sobre máscaras binarias usando un **elemento estructurante** (kernel de forma y tamaño, obtenido con `cv2.getStructuringElement`):
 
 | Operación | Efecto | Uso típico |
 |-----------|--------|------------|
@@ -284,6 +293,35 @@ plt.show()
 
 **Pregunta de reflexión:** ¿por qué `INTER_AREA` es preferible al reducir una imagen y `INTER_NEAREST` produce escalones al ampliar? Anota tu respuesta para la puesta en común.
 
+#### Recorte frente a rectificación de perspectiva
+
+Un recorte selecciona filas y columnas: reduce la región visible, pero deja inclinada la etiqueta. Para verla de frente, marca cuatro esquinas conocidas en el orden superior izquierda, superior derecha, inferior derecha e inferior izquierda, y hazles corresponder las esquinas de un rectángulo. En la Sesión 2 estimarás las correspondencias cuando no conozcas de antemano esas esquinas.
+
+```python
+# Recorte y rectificación de una etiqueta
+import cv2
+import numpy as np
+
+scene = np.zeros((90, 120), dtype=np.uint8)
+source_corners = np.float32([[30, 15], [98, 28], [85, 69], [19, 60]])
+cv2.fillConvexPoly(scene, source_corners.astype(np.int32), 230)
+
+# y corresponde a filas; x corresponde a columnas.
+crop = scene[10:75, 15:106]
+width, height = 80, 50
+target_corners = np.float32([[0, 0], [width - 1, 0],
+                             [width - 1, height - 1], [0, height - 1]])
+H = cv2.getPerspectiveTransform(source_corners, target_corners)
+rectified = cv2.warpPerspective(scene, H, (width, height))
+projected = cv2.perspectiveTransform(source_corners[None, :, :], H)[0]
+
+print("Recorte (filas, columnas):", crop.shape)
+print("Etiqueta rectificada (filas, columnas):", rectified.shape)
+print("Esquinas proyectadas (x, y):", np.round(projected, 2))
+```
+
+**Comprueba:** el recorte mide 65 × 91 píxeles y sus lados no se alinean con la etiqueta. En cambio, la salida rectificada mide 50 × 80 y las esquinas proyectadas coinciden con las del rectángulo. Si intercambias dos esquinas en el origen, ¿qué cambia en la imagen de salida y por qué?
+
 ### Paso 4 — Ruido y filtros
 
 ```python
@@ -377,12 +415,12 @@ Resuelve el siguiente problema **sin usar IA generativa** ni copiar código de r
 
 **Consigna.** Construye una función `segmentar_y_contar(img_bgr) -> dict` que reciba una escena sintética con figuras geométricas (círculos, cuadrados y triángulos de distintos tamaños) sobre fondo oscuro, con **ruido gaussiano y sal y pimienta simultáneos** y posibles huecos internos en las figuras. La función debe devolver `{"n_objetos": int, "n_circulos": int, "n_cuadrados": int, "n_triangulos": int}` usando **solo OpenCV clásico** (suavizado, umbralización, morfología, contornos y análisis de forma como `approxPolyDP` o circularidad). Requisitos:
 
-1. Genera tu propio conjunto de prueba con al menos **12 imágenes** que varíen entre sí: número de figuras (3 a 10), intensidad de ruido (σ entre 10 y 35), porcentaje de sal y pimienta (1% a 6%), y figuras con huecos.
+1. Genera tu propio conjunto de prueba con al menos **12 imágenes** que varíen entre sí: número de figuras (3 a 10), intensidad de ruido (σ entre 10 y 35), porcentaje de sal y pimienta (1% a 6%) y figuras con huecos.
 2. Tu pipeline debe alcanzar al menos **90% de exactitud** en el conteo total y en la clasificación por forma sobre tu conjunto.
 3. Entrega una tabla de resultados por imagen (ground truth vs. predicción), la identificación de al menos **dos casos de fallo** con su causa técnica y una propuesta de mejora concreta.
 4. Prohibido: modelos preentrenados, APIs de visión, redes neuronales o herramientas de IA generativa para escribir el código. Puedes consultar la documentación oficial de OpenCV.
 
-**Entregable:** cuaderno (`.ipynb`) con el generador, la función, la evaluación y el análisis de fallos; y un párrafo de conclusión sobre qué parámetro resultó más sensible.
+**Entregable:** cuaderno (`.ipynb`) con el generador, la función, la evaluación y el análisis de fallos, y un párrafo de conclusión sobre qué parámetro resultó más sensible.
 
 </div>
 
@@ -393,7 +431,7 @@ Resuelve el siguiente problema **sin usar IA generativa** ni copiar código de r
 En esta sesión sentaste las bases de todo el curso:
 
 - Una imagen es un arreglo NumPy `(H, W, C)` de `uint8`; en OpenCV el orden de canales es **BGR**.
-- **RGB**, **HSV** y **gris** responden a preguntas distintas: color e iluminación mezclados, segmentación por color robusta, y análisis de formas, respectivamente.
+- **RGB**, **HSV** y **gris** responden a preguntas distintas: color e iluminación mezclados, segmentación por color robusta y análisis de formas, respectivamente.
 - Las transformaciones geométricas son matrices aplicadas con `warpAffine`; la **interpolación** y el manejo de bordes cambian el resultado.
 - Los filtros espaciales suavizan o preservan bordes; la elección depende del **modelo de ruido** (mediana para sal y pimienta, gaussiano para ruido gaussiano).
 - La umbralización de **Otsu** y la **morfología** convierten una imagen en una máscara limpia; los contornos permiten medir y contar objetos.
