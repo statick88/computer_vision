@@ -1,5 +1,5 @@
 ---
-title: "Diseño y Entrenamiento de CNN"
+title: "Diseño y Entrenamiento de Redes Neuronales Convolucionales (CNN)"
 description: "Convolución, kernels, feature maps, pooling, datasets por lotes, entrenamiento, evaluación y regularización de redes convolucionales"
 date: "2026-12-17"
 categories: [computer-vision]
@@ -16,6 +16,14 @@ draft: false
 </div>
 ```
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Ejemplo resuelto y Práctica guiada en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session04-cnn/cnn_example.ipynb)
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session04-cnn/cnn_challenge_submission.ipynb)
+- [L03 · Diseño y entrenamiento de CNN en PyTorch](../../lab-practicos/3_cnn_pytorch.qmd#cuadernos-en-colab)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -23,7 +31,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 <div class="objetivo-aprendizaje">
 
 1. **Explicar** la operación de convolución 2D y el papel de los kernels, el padding, el stride y el pooling, **calculando** la dimensión y el número de parámetros de cada capa.
-2. **Implementar** una red convolucional en PyTorch para clasificar imágenes, usando `Dataset` y `DataLoader` con lotes, transformaciones y separación entrenamiento/validación/prueba.
+2. **Implementar** una red convolucional en PyTorch para clasificar imágenes, usando `Dataset` y `DataLoader` con lotes, transformaciones y separación entre entrenamiento, validación y prueba.
 3. **Ejecutar** el ciclo de entrenamiento y evaluación y **calcular** exactitud, precisión, recall y matriz de confusión sobre datos no vistos.
 4. **Analizar** curvas de pérdida y matrices de confusión para **diagnosticar** subajuste, sobreajuste y clases confundidas.
 5. **Evaluar** el efecto de Data Augmentation, dropout, weight decay y early stopping mediante experimentos controlados con una sola variable a la vez.
@@ -70,7 +78,7 @@ Comparación de parámetros para una entrada de $32 \times 32$ y 128 unidades:
 
 ### 4.2 La operación de convolución
 
-Un kernel $K$ de tamaño $k \times k$ recorre la imagen $I$ desplazándose de a **stride** $S$ pasos por fila y columna. En cada posición se calcula una suma de productos (elemento a elemento) y se obtiene un valor en el **mapa de características** (*feature map*) de salida:
+Un kernel $K$ de tamaño $k \times k$ recorre la imagen $I$ desplazándose en pasos de tamaño $S$ (**stride**) por fila y columna. En cada posición se calcula una suma de productos (elemento a elemento) y se obtiene un valor en el **mapa de características** (*feature map*) de salida:
 
 <div class="formula-box">
 
@@ -84,7 +92,7 @@ $$N_{\text{params}} = (k \cdot k \cdot C_{\text{in}} + 1) \cdot C_{\text{out}}$$
 
 **Nota técnica:** los frameworks de deep learning llaman "convolución" a esta suma de productos, pero en procesamiento de señales eso es una **correlación cruzada** (el kernel no se invierte). Para kernels aprendidos da igual, porque el aprendizaje se encarga de la orientación del filtro.
 
-**Padding.** Sin padding, cada convolución reduce la imagen por los bordes: los píxeles del borde participan en menos sumas que los del centro. Se agrega un marco de ceros alrededor (**zero padding**) de grosor $P$ para controlar el tamaño de salida. Con $P = \lfloor k/2 \rfloor$ (por ejemplo $P=1$ para $k=3$, $P=2$ para $k=5$) la salida conserva el tamaño de la entrada cuando $S=1$; se llama *same padding*.
+**Padding.** Sin padding, cada convolución reduce la imagen por los bordes: los píxeles del borde participan en menos sumas que los del centro. Se agrega un marco de ceros alrededor (**zero padding**) de grosor $P$ para controlar el tamaño de salida. Con $P = \lfloor k/2 \rfloor$ (por ejemplo, $P=1$ para $k=3$, $P=2$ para $k=5$), la salida conserva el tamaño de la entrada cuando $S=1$; se llama *same padding*.
 
 **Stride.** Es el paso del kernel. $S=1$ recorre cada posición; $S=2$ submuestrea, reduciendo a la mitad las dimensiones (una alternativa aprendida al pooling).
 
@@ -100,11 +108,11 @@ $$W_{\text{out}} = \left\lfloor \frac{W + 2P - k}{S} \right\rfloor + 1, \qquad H
 
 **ReLU después de cada convolución.** La convolución es lineal; se aplica una no linealidad (normalmente ReLU) para que apilar capas no colapse en una sola operación lineal. La secuencia estándar de un bloque convolucional es **Conv → ReLU → Pool**.
 
-**Campo receptivo.** Cada neurona de una capa ve una región de la imagen original (*receptive field*). Apilando varias convoluciones $3 \times 3$, el campo receptivo crece ($5 \times 5$ con dos capas, $7 \times 7$ con tres): las capas profundas combinan bordes en formas, y formas en objetos.
+**Campo receptivo.** Cada neurona de una capa ve una región de la imagen original (*receptive field*). Apilando varias convoluciones $3 \times 3$, el campo receptivo crece ($5 \times 5$ con dos capas, $7 \times 7$ con tres): las capas profundas combinan bordes en formas y formas en objetos.
 
 ### 4.3 Pooling
 
-El **max pooling** divide el mapa en ventanas disjuntas y toma el máximo de cada una; el **average pooling** toma el promedio. Por defecto se usa ventana $2 \times 2$ con stride 2, que reduce cada dimensión a la mitad y comparten la misma fórmula de dimensión que la convolución (sin parámetros aprendidos).
+El **max pooling** divide el mapa en ventanas disjuntas y toma el máximo de cada una; el **average pooling** toma el promedio. Por defecto se usa una ventana $2 \times 2$ con stride 2, que reduce cada dimensión a la mitad. El pooling comparte la misma fórmula de dimensión que la convolución (sin parámetros aprendidos).
 
 Para qué sirve:
 
@@ -116,7 +124,7 @@ El **global average pooling** promedia cada mapa completo hasta un vector del ta
 
 ### 4.4 Arquitectura de una CNN de clasificación
 
-Una CNN clásica encadena bloques de convolución y pooling que **extraen características** cada vez más abstractas, y termina en un clasificador denso (**cabeza**) que produce los logits de cada clase:
+Una CNN clásica encadena bloques de convolución y pooling que **extraen características** cada vez más abstractas y termina en un clasificador denso (**cabeza**) que produce los logits de cada clase:
 
 ```text
 Entrada (1, 32, 32)
@@ -126,11 +134,11 @@ Entrada (1, 32, 32)
   → Dropout → Linear(2048, 64) → ReLU → Linear(64, 3) → logits
 ```
 
-Las primeras capas detectan bordes y gradientes; las intermedias, texturas y partes; las profundas, objetos completos. El `Flatten` convierte el tensor de características en un vector para la(s) capa(s) densa(s) final(es).
+Las primeras capas detectan bordes y gradientes; las intermedias, texturas y partes; las profundas, objetos completos. El `Flatten` convierte el tensor de características en un vector para la capa densa final o las capas densas finales.
 
 ### 4.5 Datasets, batches y DataLoader
 
-Entrenar con todo el conjunto en cada actualización es costoso; entrenar con una muestra es ruidoso. En la práctica se itera en **mini-lotes** (*mini-batches*) de 32–256 muestras.
+Entrenar con todo el conjunto en cada actualización es costoso; entrenar con una muestra es ruidoso. En la práctica se itera en **minilotes** (*mini-batches*) de 32–256 muestras.
 
 En PyTorch, el **`Dataset`** define cómo acceder a una muestra (`__len__` y `__getitem__`) y el **`DataLoader`** se encarga de:
 
@@ -164,7 +172,7 @@ para cada época:
 Dos detalles críticos:
 
 - **`model.train()`** y **`model.eval()`**: dropout y batch normalization se comportan distinto en entrenamiento y evaluación. Hay que cambiar el modo antes de cada pasada.
-- **`torch.no_grad()`** en evaluación: no se construye el grafo de gradientes, se ahorra memoria y tiempo.
+- **`torch.no_grad()`** en evaluación: no se construye el grafo de gradientes y se ahorra memoria y tiempo.
 
 **Métricas.** Con la matriz de confusión —filas = etiqueta real, columnas = predicción— se calculan por clase:
 
@@ -180,18 +188,18 @@ La **exactitud** (accuracy) es la fracción de aciertos, pero engaña cuando las
 
 El objetivo no es minimizar la pérdida de entrenamiento, sino el error sobre datos nuevos (**generalización**). Las curvas de pérdida y exactitud de entrenamiento y validación son el instrumento de diagnóstico:
 
-| Síntoma | Diagnóstico | Causas probable | Qué probar |
+| Síntoma | Diagnóstico | Causas probables | Qué probar |
 |---------|-------------|-----------------|------------|
 | Pérdida de entrenamiento alta y de validación alta | **Subajuste** | Modelo demasiado pequeño, época insuficiente, tasa de aprendizaje inadecuada | Arquitectura más capaz, entrenar más, revisar $\eta$ |
-| Pérdida de entrenamiento baja y de validación mucho más alta (y subiendo) | **Sobreajuste** | El modelo memoriza el entrenamiento | Regularización, más datos o augmentación |
-| Ambas bajas y cercanas | Buen ajuste | — | Evaluar en prueba; vigilar clases confundidas |
+| Pérdida de entrenamiento baja y de validación mucho más alta (y subiendo) | **Sobreajuste** | El modelo memoriza el entrenamiento | Regularización, más datos o aumento de datos |
+| Ambas bajas y cercanas | Buen ajuste | — | Vigilar clases confundidas en validación; reservar prueba para el modelo elegido |
 
 Técnicas de regularización:
 
 - **Data Augmentation**: aumenta la diversidad efectiva del entrenamiento; suele ser la más efectiva en visión.
 - **Dropout**: durante el entrenamiento apaga neuronas con probabilidad $p$ (y las escala por $1/(1-p)$); impide que la red dependa de unidades aisladas. En evaluación se desactiva.
 - **Weight decay (regularización L2)**: añade $\frac{\lambda}{2}\|\theta\|^2$ a la pérdida, penalizando pesos grandes; en PyTorch se pasa como `weight_decay` al optimizador.
-- **Batch Normalization**: normaliza las activaciones de cada mini-lote ($\hat{x} = (x - \mu_B)/\sqrt{\sigma_B^2 + \varepsilon}$ y luego escala y desplaza con parámetros aprendidos $\gamma, \beta$); acelera y estabiliza el entrenamiento y aporta un ligero efecto regularizador.
+- **Batch Normalization**: normaliza las activaciones de cada minilote ($\hat{x} = (x - \mu_B)/\sqrt{\sigma_B^2 + \varepsilon}$ y luego escala y desplaza con parámetros aprendidos $\gamma, \beta$); acelera y estabiliza el entrenamiento y aporta un ligero efecto regularizador.
 - **Early stopping**: detener el entrenamiento cuando la métrica de validación deja de mejorar y quedarse con el mejor punto (el modelo que mejor generaliza, no el último).
 - **Más datos, modelo más simple o menor capacidad**: cuando la brecha train/val es grande, reducir capacidad o congelar capas ayuda.
 
@@ -201,7 +209,7 @@ Regla de trabajo: **cambiar una variable a la vez** y medir sobre validación; l
 
 ## Práctica guiada (Laboratorio)
 
-Entrenarás una CNN para clasificar **tres formas sintéticas** (círculo, cuadrado, triángulo) dibujadas con OpenCV, con posición, tamaño, rotación y ruido aleatorios. Al ser datos generados por ti, el laboratorio es autocontenido: no requiere descargas y en Colab o tu equipo corre en pocos minutos. La misma arquitectura se usará en el Laboratorio 3 con FashionMNIST.
+Entrenarás una CNN para clasificar **tres formas sintéticas** (círculo, cuadrado, triángulo) dibujadas con OpenCV, con posición, tamaño, rotación y ruido aleatorios. Como tú generas los datos, el laboratorio es autocontenido: no requiere descargas y corre en pocos minutos en Colab o en tu equipo. La misma arquitectura se usará en el Laboratorio 3 con FashionMNIST.
 
 ### Paso 1 — Generar el conjunto de datos sintético
 
@@ -346,7 +354,7 @@ print(f"Parámetros totales: {n_params:,}")              # 136,131
 print("Salida de features:", model.features(torch.randn(4, 1, 32, 32)).shape)  # (4, 32, 8, 8)
 ```
 
-**Observa y verifica:** convolution 1 tiene $1 \cdot 16 \cdot 9 + 16 = 160$ parámetros; convolution 2, $16 \cdot 32 \cdot 9 + 32 = 4\,640$; la capa lineal oculta, $2048 \cdot 64 + 64 = 131\,136$; la salida, $64 \cdot 3 + 3 = 195$. Total: $136\,131$. La mayor parte de los parámetros está en la capa densa final, no en las convoluciones.
+**Observa y verifica:** la convolución 1 tiene $1 \cdot 16 \cdot 9 + 16 = 160$ parámetros; la convolución 2, $16 \cdot 32 \cdot 9 + 32 = 4\,640$; la capa lineal oculta, $2048 \cdot 64 + 64 = 131\,136$; la salida, $64 \cdot 3 + 3 = 195$. Total: $136\,131$. La mayor parte de los parámetros está en la capa densa final, no en las convoluciones.
 
 ### Paso 4 — Ciclo de entrenamiento y evaluación
 
@@ -388,11 +396,11 @@ def evaluate(model, loader, criterion, device):
 
 def fit(model, train_loader, val_loader, epochs=15, lr=1e-3,
         weight_decay=0.0, device=device):
-    """Train with early stopping: keep the checkpoint with the best val accuracy."""
+    """Restore the first checkpoint with the highest validation accuracy."""
     criterion = nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
     history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
-    best_state, best_acc = None, 0.0
+    best_state, best_acc = None, -1.0
     for epoch in range(1, epochs + 1):
         tr_loss, tr_acc = train_one_epoch(model, train_loader, criterion, optimizer, device)
         va_loss, va_acc, _, _ = evaluate(model, val_loader, criterion, device)
@@ -408,7 +416,7 @@ def fit(model, train_loader, val_loader, epochs=15, lr=1e-3,
     return history
 ```
 
-**Observa:** `model.train()` activa dropout; `model.eval()` lo desactiva. Guiar el early stopping con la exactitud de validación y restaurar el mejor `state_dict` evita entregar el modelo sobreajustado de la última época.
+**Observa:** `model.train()` activa dropout; `model.eval()` lo desactiva. Como en el early stopping, la época que se conserva se decide en validación: aquí se recorren todas las épocas y se restaura el `state_dict` de la primera con la mayor exactitud de validación, no necesariamente el de la última.
 
 ### Paso 5 — Curvas de aprendizaje y matriz de confusión
 
@@ -446,18 +454,20 @@ model = ShapeCNN().to(device)
 history = fit(model, train_loader, val_loader, epochs=15, lr=1e-3, device=device)
 plot_history(history)
 
-_, test_acc, y_pred, y_true = evaluate(model, test_loader, nn.CrossEntropyLoss(), device)
+_, val_acc, y_pred, y_true = evaluate(model, val_loader, nn.CrossEntropyLoss(), device)
 cm = confusion_matrix(y_true, y_pred)
-print("\nExactitud en prueba:", round(test_acc, 3))
+print("\nExactitud en validación:", round(val_acc, 3))
 print("Matriz de confusión (filas=real, columnas=predicción):\n", cm)
 print_metrics(cm)
 ```
 
-**Observa e interpreta:** la exactitud de prueba debería superar 0.90. Si el círculo se confunde con el triángulo en algunos casos, inspecciona esas imágenes: probablemente son muestras pequeñas o muy ruidosas donde la forma se pierde. Esa lectura de errores —y no solo la exactitud— es lo que orienta la próxima mejora.
+**Observa e interpreta:** puedes obtener una exactitud de validación superior a 0.90, pero es una referencia, no un umbral de calificación. Si el círculo se confunde con el triángulo, busca esos errores en `X_val` usando las posiciones de `y_true` e `y_pred`. Comprueba, por ejemplo, si son imágenes pequeñas o muy ruidosas. Usa los errores de validación para proponer mejoras, no los de prueba.
 
 ### Paso 6 — Experimento de regularización
 
-Compara cuatro configuraciones con la misma semilla y el mismo número de épocas. Cada experimento cambia **una** variable respecto al baseline, salvo la combinación final.
+Compara cuatro configuraciones con la misma semilla y el mismo número de épocas. Respecto al baseline, activa solo el aumento de datos, solo el bloque de dropout y weight decay, o ambos en la configuración combinada.
+
+**Regla de selección (antes de entrenar):** gana la configuración con la mayor exactitud de validación, sin redondear, de su mejor época. Si hay empate entre épocas, conserva la primera; si hay empate entre configuraciones, conserva la primera en el orden de `experiments`.
 
 ```python
 import pandas as pd
@@ -470,6 +480,7 @@ experiments = {
 }
 
 rows = []
+best_net, best_name, best_val_acc = None, None, -1.0
 for name, cfg in experiments.items():
     torch.manual_seed(0)
     tf = train_tf if cfg["aug"] else None
@@ -478,25 +489,33 @@ for name, cfg in experiments.items():
     net = ShapeCNN(dropout=cfg["dropout"]).to(device)
     hist = fit(net, tr_loader, val_loader, epochs=15,
                weight_decay=cfg["weight_decay"], device=device)
-    _, test_acc, _, _ = evaluate(net, test_loader, nn.CrossEntropyLoss(), device)
+    val_acc = max(hist["val_acc"])
+    if val_acc > best_val_acc:
+        best_net, best_name, best_val_acc = net, name, val_acc
     rows.append({
         "Configuración": name,
         "Train acc final": round(hist["train_acc"][-1], 3),
-        "Val acc (mejor)": round(max(hist["val_acc"]), 3),
-        "Test acc": round(test_acc, 3),
-        "Brecha train-val": round(hist["train_acc"][-1] - hist["val_acc"][-1], 3),
+        "Val acc (mejor)": round(val_acc, 3),
+        "Brecha train-val final": round(hist["train_acc"][-1] - hist["val_acc"][-1], 3),
     })
 
 pd.DataFrame(rows).set_index("Configuración")
 ```
 
-**Observa:** con solo 630 imágenes de entrenamiento y 136 mil parámetros, el baseline puede alcanzar 100 % en entrenamiento y una brecha clara frente a validación. La augmentación suele reducir esa brecha. Ten en cuenta la varianza: con conjuntos pequeños, diferencias de 1–2 puntos porcentuales pueden ser ruido; repite con varias semillas antes de concluir.
+**Observa:** con solo 630 imágenes de entrenamiento y 136 mil parámetros, el baseline puede alcanzar 100 % en entrenamiento y una brecha clara frente a validación. El aumento de datos suele reducir esa brecha. Ten en cuenta la varianza: con conjuntos pequeños, diferencias de 1–2 puntos porcentuales pueden ser ruido; si repites con varias semillas, compara en validación antes de pasar a prueba.
+
+**Prueba final.** Una vez cerrada la selección, evalúa una sola vez `best_net`, que conserva el checkpoint restaurado por `fit`. No vuelvas a entrenarlo ni uses este resultado para ajustar el modelo. Si vas a continuar con el desafío usando la misma partición, omite este bloque y reserva prueba hasta cerrar la selección del desafío.
+
+```python
+_, test_acc, _, _ = evaluate(best_net, test_loader, nn.CrossEntropyLoss(), device)
+print(f"Exactitud final en prueba ({best_name}): {test_acc:.3f}")
+```
 
 ### Paso 7 — Reflexión
 
 1. ¿Cuántos parámetros tendría un MLP con una capa oculta de 128 neuronas sobre la imagen aplanada ($1024 \to 128 \to 3$) frente a la CNN de 136 mil? ¿Dónde está concentrada la reducción de parámetros y qué propiedad de la imagen la hace posible?
 2. ¿Por qué la evaluación de validación debe hacerse con `model.eval()` y `torch.no_grad()`? ¿Qué cambiaría en los resultados si se olvidara `eval()`?
-3. Supón que el entrenamiento alcanza 0.99 de exactitud y la validación 0.75. ¿Qué técnicas aplicarías en qué orden y qué evidencia recogerías para saber cuál funcionó? ¿Y si ambos fueran 0.60?
+3. Supón que el entrenamiento alcanza 0.99 de exactitud y la validación, 0.75. ¿Qué técnicas aplicarías en qué orden y qué evidencia recogerías para saber cuál funcionó? ¿Y si ambos fueran 0.60?
 
 ---
 
@@ -507,10 +526,10 @@ pd.DataFrame(rows).set_index("Configuración")
 **Consigna.** Partiendo del clasificador de formas de la práctica guiada, **mejora la exactitud de validación en al menos 5 puntos porcentuales** respecto al baseline, sin usar modelos preentrenados ni bibliotecas de AutoML.
 
 1. Escribe al menos **cuatro hipótesis** de mejora (por ejemplo: una capa convolucional adicional, kernel $5 \times 5$, `BatchNorm2d`, un scheduler de tasa de aprendizaje, una política distinta de augmentation, mayor número de filtros). Cada hipótesis debe predecir el efecto esperado y la razón técnica.
-2. Diseña **un experimento controlado por hipótesis**: misma partición, misma semilla, mismo número de épocas, cambiando solo la variable estudiada. Registra en una tabla la exactitud de entrenamiento, validación y prueba.
-3. Reporta la **matriz de confusión** del mejor modelo y analiza al menos **dos casos de fallo concretos** (muestra la imagen, la etiqueta real y la predicción) explicando por qué la red se equivoca.
-4. Incluye un análisis de varianza: repite el baseline y el mejor modelo con al menos tres semillas y reporta media y desviación estándar de la exactitud de validación.
-5. Escribe una conclusión de media página justificando qué cambio aportó más y cuál descartarías.
+2. Diseña **un experimento controlado por hipótesis**: misma partición, misma semilla, mismo número de épocas, cambiando solo la variable estudiada. Antes de entrenar, fija la semilla principal y el orden de las configuraciones. Compara solo entrenamiento y validación en la tabla. Aplica la regla del paso 6: mayor exactitud de validación sin redondear, con desempate por primera época y primera configuración en el orden fijado.
+3. Reporta la **matriz de confusión en validación** del mejor modelo y analiza al menos **dos casos de fallo de validación** (muestra la imagen, la etiqueta real y la predicción) explicando por qué la red se equivoca. Si ese análisis motiva otra mejora, compruébala en validación antes de cerrar la selección.
+4. Incluye un análisis de varianza: compara el baseline y la configuración elegida con al menos tres semillas, contando la corrida de la semilla principal. Reporta media y desviación estándar de la exactitud de validación. No elijas una semilla por sus resultados: conserva el checkpoint ganador de la corrida principal.
+5. Una vez cerrada la selección, evalúa ese checkpoint **una sola vez en prueba**, sin reentrenarlo. Reporta el resultado final por separado, sin usarlo para ajustar el modelo. Escribe una conclusión de media página justificando con la evidencia de validación qué cambio aportó más y cuál descartarías.
 
 **Entregable:** cuaderno con el código, las hipótesis, la tabla de experimentos, las matrices de confusión, las gráficas comparativas, el análisis de errores y la conclusión. Prohibido: usar pesos preentrenados, generar el código con IA generativa o copiar una arquitectura de un tutorial sin justificar técnicamente cada cambio.
 
@@ -522,7 +541,7 @@ pd.DataFrame(rows).set_index("Configuración")
 
 - La **convolución** explota localidad e invarianza a traslación compartiendo un kernel pequeño sobre toda la imagen; el **padding** controla los bordes y el **stride** el submuestreo, con dimensiones dadas por $\lfloor (W + 2P - k)/S \rfloor + 1$.
 - El **pooling** reduce resolución y da tolerancia a pequeños desplazamientos; apilar bloques Conv → ReLU → Pool amplía el campo receptivo hasta representar objetos.
-- `Dataset` y `DataLoader` organizan el entrenamiento en **mini-lotes**; **train/validación/prueba** separan ajuste, selección y estimación final.
+- `Dataset` y `DataLoader` organizan el entrenamiento en **minilotes**; **train/validación/prueba** separan ajuste, selección y estimación final.
 - Las **curvas de pérdida** y la **matriz de confusión** diagnostican subajuste, sobreajuste y clases confundidas mejor que una única cifra de exactitud.
 - **Data Augmentation**, **dropout**, **weight decay**, **Batch Normalization** y **early stopping** combaten el sobreajuste; se evalúan con experimentos de una variable a la vez.
 

@@ -16,6 +16,14 @@ draft: false
 </div>
 ```
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Ejemplo resuelto y Práctica guiada en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session05-transfer-learning/transfer_example.ipynb)
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session05-transfer-learning/transfer_challenge_submission.ipynb)
+- [L04 · Transferencia y ajuste fino con torchvision](../../lab-practicos/4_transfer_learning.qmd#cuadernos-en-colab)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -34,7 +42,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 <div class="prerrequisito">
 
 - **Sesión 4**: capas convolucionales, pooling, entrenamiento con `DataLoader`, regularización y diagnóstico de sobreajuste.
-- **Sesión 3**: optimizadores y ajuste de tasa de aprendizaje.
+- **Sesión 3**: optimizadores y ajuste de la tasa de aprendizaje.
 - **PyTorch**: `torchvision.models`, `state_dict` y carga de pesos.
 - Entorno configurado según [Configuración del Entorno](../../SETUP.qmd).
 
@@ -56,7 +64,7 @@ Las CNN profundas se diseñaron respondiendo a preguntas concretas. Conocer el *
 
 | Familia | Año | Idea clave | Problema que resuelve |
 |---------|-----|-----------|-----------------------|
-| **VGG** | 2014 | Bloques uniformes de conv $3 \times 3$ apiladas | Mostró que la **profundidad** con kernels pequeños mejora la representación |
+| **VGG** | 2014 | Bloques uniformes de convoluciones $3 \times 3$ apiladas | Mostró que la **profundidad** con kernels pequeños mejora la representación |
 | **Inception** | 2014 | Módulos con filtros $1 \times 1$, $3 \times 3$, $5 \times 5$ en paralelo | Eficiencia multicapa con menor costo computacional |
 | **ResNet** | 2015 | Conexiones residuales (*skip connections*) | Permite entrenar redes muy profundas sin degradación |
 | **MobileNet** | 2017 | Convoluciones separables en profundidad (*depthwise separable*) | Redes ligeras para dispositivos móviles |
@@ -64,7 +72,7 @@ Las CNN profundas se diseñaron respondiendo a preguntas concretas. Conocer el *
 
 **VGG.** La intuición es que dos convoluciones $3 \times 3$ consecutivas tienen el mismo campo receptivo que una $5 \times 5$ (5 vs 5), pero usan menos parámetros (18 pesos frente a 25 por canal) y añaden una no linealidad extra. VGG-16 tiene 138 millones de parámetros, casi todos en las capas densas finales; hoy se usa más como referencia que como modelo de producción.
 
-**ResNet y conexiones residuales.** Al apilar muchas capas, una red de 50 capas entrenaba **peor** que una de 20: no era solo sobreajuste, el gradiente se degradaba. La conexión residual suma la entrada del bloque a su salida:
+**ResNet y conexiones residuales.** Al apilar muchas capas, una red de 50 capas entrenaba **peor** que una de 20: no era solo sobreajuste; el gradiente se degradaba. La conexión residual suma la entrada del bloque a su salida:
 
 <div class="formula-box">
 
@@ -83,11 +91,11 @@ El costo total baja de $k^2 C_{\text{in}} C_{\text{out}}$ a $k^2 C_{\text{in}} +
 
 **EfficientNet y escalamiento compuesto.** Para hacer más grande una red se podía aumentar profundidad (capas), ancho (canales) o resolución de entrada, pero la ganancia es mayor si se escalan **las tres a la vez** con coeficientes controlados por un único parámetro $\phi$: profundidad $1.2^\phi$, ancho $1.1^\phi$, resolución $1.15^\phi$ (EfficientNet-B0). EfficientNet-B0 logra superar a VGG/MobileNet con 5.3 millones de parámetros.
 
-**Cómo leer una tabla de arquitecturas.** Presta atención a: parámetros (tamaño del archivo de pesos), FLOPs (costo de una pasada), latencia real (depende del hardware, no solo del FLOPs) y exactitud en el dominio de interés.
+**Cómo leer una tabla de arquitecturas.** Presta atención a estos criterios: parámetros (tamaño del archivo de pesos), FLOPs (costo de una pasada), latencia real (depende del hardware, no solo de los FLOPs) y exactitud en el dominio de interés.
 
 ### 5.2 Transfer Learning: reutilizar representaciones
 
-Entrenar desde cero requiere miles de imágenes por clase. El **Transfer Learning** toma una red entrenada en un gran conjunto de origen (ImageNet-1k, ~1.2 millones de imágenes) y la adapta a una tarea nueva. Funciona porque las primeras capas aprenden características genéricas (bordes, texturas, colores) y las capas más profundas características más específicas del dominio.
+Entrenar desde cero requiere miles de imágenes por clase. El **Transfer Learning** toma una red entrenada en un gran conjunto de origen (ImageNet-1k, ~1.2 millones de imágenes) y la adapta a una tarea nueva. Funciona porque las primeras capas aprenden características genéricas (bordes, texturas, colores) y las capas más profundas, características más específicas del dominio.
 
 Múltiples configuraciones posibles:
 
@@ -119,7 +127,7 @@ Detalles que importan:
 - **Congelar** es poner `requires_grad = False`; el optimizador puede recibir solo los parámetros que sí se entrenan: `torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=1e-3)`. Aunque se use `model.parameters()`, `requires_grad=False` impide actualizarlos.
 - **Reemplazar la cabeza**: la capa final original predice 1000 clases de ImageNet. Se sustituye por una nueva con `out_features = num_classes` (o por una secuencia `Dropout → Linear`).
 - **BatchNorm en modelos congelados**: si el backbone está en evaluación (`model.eval()` de los módulos congelados), sus estadísticas $\mu, \sigma$ no cambian. En PyTorch el modo train/eval es por módulo; en fine-tuning completo recuerda que las BN actualizan sus estadísticas con cada lote.
-- **Tasa de aprendizaje diferencial** en fine-tuning: el backbone usa un LR pequeño (p. ej. $10^{-5}$ o $10^{-4}$) para no destruir lo aprendido; la cabeza nueva usa uno mayor ($10^{-3}$). Se logra con grupos de parámetros en el optimizador.
+- **Tasa de aprendizaje diferencial** en fine-tuning: el backbone usa un LR pequeño (p. ej., $10^{-5}$ o $10^{-4}$) para no destruir lo aprendido; la cabeza nueva usa uno mayor ($10^{-3}$). Se logra con grupos de parámetros en el optimizador.
 
 **Normalización de entrada.** Un modelo preentrenado espera exactamente las transformaciones con las que se entrenó (tamaño de imagen, rango y media/desviación por canal). Si cambian, las estadísticas de entrada no coinciden con las que las capas aprendieron y la exactitud se derrumba incluso sin reentrenar. Para los modelos de `torchvision` ImageNet, la convención es redimensionar a $224 \times 224$ y normalizar con `mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`.
 
@@ -132,11 +140,11 @@ En producción, la exactitud no es el único criterio. Un modelo en un teléfono
 | **Parámetros** | Tamaño de los pesos (MB) | `sum(p.numel() for p in model.parameters())` |
 | **FLOPs** | Operaciones por inferencia | `thop`, `fvcore` |
 | **Latencia** | Tiempo real por imagen | `time.perf_counter()` con GPU en sincronía o CPU fija |
-| **Precisión de la tarea** | Exactitud / mAP / Dice en tu dominio | Evaluación en tu conjunto de prueba |
+| **Precisión de la tarea** | Exactitud / mAP / Dice en tu dominio | Validación para comparar; prueba para la evaluación final |
 
 Metodología de **benchmark**: mide con las mismas imágenes, el mismo dispositivo, el mismo *warm-up* (3–5 iteraciones antes de cronometrar), el mismo *batch* y en modo `eval()` con `torch.no_grad()`. La latencia varía con el uso de CPU/GPU, el *thread count* y el compilador; anótalo siempre.
 
-No existe \"la mejor arquitectura\" en abstracto: si tu exactitud objetivo es 0.90 y MobileNetV3 la alcanza en 8 ms mientras ResNet-50 la logra en 30 ms, MobileNetV3 gana. La decisión es **Pareto**: elige un modelo que no sea dominado por otro en precisión y costo simultáneamente.
+No existe «la mejor arquitectura» en abstracto: si tu exactitud objetivo es 0.90 y MobileNetV3 la alcanza en 8 ms mientras ResNet-50 la logra en 30 ms, MobileNetV3 gana. La decisión es **Pareto**: elige un modelo que no sea dominado por otro en precisión y costo simultáneamente.
 
 ### 5.4 Errores comunes en Transfer Learning
 
@@ -145,7 +153,7 @@ No existe \"la mejor arquitectura\" en abstracto: si tu exactitud objetivo es 0.
 - **Olvidar `model.eval()`** al evaluar modelos con dropout o BatchNorm.
 - **Data leakage** al hacer el split: una imagen (o su duplicado) en entrenamiento y prueba infla las métricas.
 - **Fine-tuning completo con 50 imágenes**: sobreajuste garantizado; congela.
-- **No comparar contra un baseline tuestable**: si entrenar desde cero supera al preentrenado en tu dominio, di que lo mediste, no lo presentes como \"fallo\".
+- **No comparar contra un baseline estable**: si entrenar desde cero supera al preentrenado en tu dominio, di que lo mediste, no lo presentes como «fallo».
 
 ---
 
@@ -161,8 +169,9 @@ import torch.nn as nn
 import torchvision.models as models
 import torchvision.transforms as T
 from torchvision.datasets import FashionMNIST
-from torch.utils.data import Subset, DataLoader
-import numpy as np, time
+from torch.utils.data import DataLoader
+import random
+import time
 
 # ImageNet normalization expected by pretrained torchvision models
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
@@ -198,27 +207,32 @@ class MappedSubset(torch.utils.data.Dataset):
         img, y = self.base[self.indices[i]]
         return img, self.old_to_new[y]
 
-def get_indices(ds, n_per_class):
-    rng = np.random.default_rng(0)
-    out = []
+def stratified_indices(ds, *counts):
+    """Sample disjoint groups with the requested count per class."""
+    rng = random.Random(0)
+    targets = ds.targets.tolist()
+    groups = [[] for _ in counts]
     for old_id in CLASSES:
-        idx = [i for i, y in enumerate(ds.targets.tolist()) if y == old_id]
-        out.extend(rng.choice(idx, size=n_per_class, replace=False).tolist())
-    return out
+        idx = [i for i, y in enumerate(targets) if y == old_id]
+        sampled = rng.sample(idx, sum(counts))
+        start = 0
+        for group, count in zip(groups, counts):
+            group.extend(sampled[start:start + count])
+            start += count
+    return groups
 
 ds_train_full = FashionMNIST(root="data", train=True, download=True, transform=train_tf)
-ds_test_full  = FashionMNIST(root="data", train=False, download=True, transform=eval_tf)
-idx_train = get_indices(ds_train_full, 250)
-idx_val   = get_indices(ds_test_full, 40)
-idx_test  = get_indices(ds_test_full, 80)
+ds_val_full = FashionMNIST(root="data", train=True, download=False, transform=eval_tf)
+idx_train, idx_val = stratified_indices(ds_train_full, 250, 40)
 
 train_loader = DataLoader(MappedSubset(ds_train_full, idx_train), batch_size=32, shuffle=True)
-val_loader   = DataLoader(MappedSubset(ds_test_full, idx_val), batch_size=64)
-test_loader  = DataLoader(MappedSubset(ds_test_full, idx_test), batch_size=64)
-print("Train:", len(idx_train), "| Val:", len(idx_val), "| Test:", len(idx_test))
+val_loader = DataLoader(MappedSubset(ds_val_full, idx_val), batch_size=64)
+print("Train:", len(idx_train), "| Val:", len(idx_val))
 ```
 
 **Observa:** `Grayscale(num_output_channels=3)` replica el canal gris en RGB para que la primera convolución preentrenada (3 canales) reciba lo que espera. El `Resize(64)` reduce el costo respecto a $224 \times 224$; la normalización con `MEAN/STD` de ImageNet es obligatoria.
+
+Por cada clase, un único muestreo sin reemplazo del entrenamiento oficial asigna 250 imágenes a entrenamiento y 40 distintas a validación. Las dos instancias con `train=True` tienen las mismas imágenes en el mismo orden, pero la de validación usa `eval_tf` (sin aumentos aleatorios). La partición oficial de prueba se reserva para después de elegir el modelo.
 
 ### Paso 2 — Feature extraction: congelar backbone y entrenar cabeza
 
@@ -276,7 +290,6 @@ def fit(model, loader, val_loader, epochs=5, lr=1e-3):
 model = make_model("resnet18", freeze=True)
 print("Parámetros entrenables (feature extraction):", f"{trainable_params(model):,}")  # ~1,539
 fit(model, train_loader, val_loader, epochs=5)
-print("Test acc ResNet18 frozen:", round(accuracy(model, test_loader), 3))
 ```
 
 **Observa:** con el backbone congelado solo se entrenan **1,539 parámetros** (la capa lineal 512→3 y su sesgo), frente a ~11.2 millones totales. El bloque que pone en `eval` las `BatchNorm2d` congeladas evita que sus estadísticas acumuladas se alteren durante el entrenamiento de la cabeza.
@@ -299,42 +312,11 @@ ft_model = unfreeze_last_stage(ft_model, "resnet18")
 print("Parámetros entrenables (fine-tuning layer4):", f"{trainable_params(ft_model):,}")  # ~8.4M
 
 fit(ft_model, train_loader, val_loader, epochs=5, lr=3e-4)
-print("Test acc ResNet18 layer4:", round(accuracy(ft_model, test_loader), 3))
 ```
 
 **Observa:** descongelar `layer4` multiplica por ~5,000 los parámetros entrenables (de 1.5 mil a ~8.4 millones). Con solo 750 imágenes de entrenamiento, este fine-tuning amplio puede NO superar a la cabeza congelada: más capacidad sin más datos lleva a sobreajuste. Esa comparación es exactamente el experimento.
 
-### Paso 4 — Benchmark de precisión frente a costo
-
-```python
-def benchmark(model, arch, lt=100):
-    """Measure params, trainable params, weight size (MB), latency (ms/img), test acc."""
-    model.eval()
-    n_params = sum(p.numel() for p in model.parameters())
-    n_train = trainable_params(model)
-    size_mb = sum(p.numel() * p.element_size() for p in model.parameters()) / 1e6
-    x = torch.randn(1, 3, 64, 64, device=device)
-    with torch.no_grad():
-        for _ in range(5): model(x)             # warm-up
-        t0 = time.perf_counter()
-        for _ in range(lt): model(x)
-        latency_ms = (time.perf_counter() - t0) / lt * 1000
-    return {"arch": arch, "params_M": round(n_params/1e6, 2),
-            "trainable": n_train, "size_MB": round(size_mb, 1),
-            "latency_ms": round(latency_ms, 2), "test_acc": round(accuracy(model, test_loader), 3)}
-
-import pandas as pd
-mobile = make_model("mobilenet_v3_small", freeze=True)
-fit(mobile, train_loader, val_loader, epochs=5)
-rows = [benchmark(model, "resnet18 (frozen)"),
-        benchmark(ft_model, "resnet18 (layer4 ft)"),
-        benchmark(mobile, "mobilenet_v3_small (frozen)")]
-pd.DataFrame(rows).set_index("arch")
-```
-
-**Observa e interpreta:** la latencia se mide con `batch=1`, que es el caso real de muchos servidores de inferencia en línea y de cámaras; en CPU puede variar ~10–30 % entre corridas, así que repite el benchmark 3 veces antes de sacar conclusiones. Mira la tabla como un frente de Pareto: ¿qué modelos son dominados en precisión y costo a la vez?
-
-### Paso 5 — LR diferencial para fine-tuning
+### Paso 4 — LR diferencial para fine-tuning
 
 ```python
 def fit_differential(model, loader, val_loader, epochs=5, lr_backbone=1e-5, lr_head=1e-3):
@@ -362,15 +344,61 @@ def fit_differential(model, loader, val_loader, epochs=5, lr_backbone=1e-5, lr_h
 diff_model = make_model("resnet18", freeze=True)
 diff_model = unfreeze_last_stage(diff_model, "resnet18")
 fit_differential(diff_model, train_loader, val_loader, epochs=5)
-print("Test acc ResNet18 layer4 + LR diferencial:", round(accuracy(diff_model, test_loader), 3))
 ```
 
 **Observa:** con LR diferencial el backbone se mueve con $10^{-5}$ (ajuste fino) y la cabeza nueva con $10^{-3}$ (aprendizaje rápido). Sin la separación, la cabeza recién inicializada puede dominar el gradiente y el backbone pierde la representación preentrenada en las primeras iteraciones.
 
+### Paso 5 — Benchmark de precisión frente a costo y prueba final
+
+Compara los candidatos con la exactitud de **validación**, los parámetros, el tamaño de los pesos y la latencia. Para la prueba final del ejemplo, la regla es elegir la mayor exactitud de validación y, en caso de empate, la menor latencia.
+
+```python
+import pandas as pd
+
+def benchmark(model, arch, lt=100):
+    """Measure params, trainable params, weight size (MB), latency (ms/img), val acc."""
+    model.eval()
+    n_params = sum(p.numel() for p in model.parameters())
+    n_train = trainable_params(model)
+    size_mb = sum(p.numel() * p.element_size() for p in model.parameters()) / 1e6
+    model_device = next(model.parameters()).device
+    x = torch.randn(1, 3, 64, 64, device=model_device)
+    with torch.no_grad():
+        for _ in range(5): model(x)             # warm-up
+        if model_device.type == "cuda":
+            torch.cuda.synchronize(model_device)
+        t0 = time.perf_counter()
+        for _ in range(lt): model(x)
+        if model_device.type == "cuda":
+            torch.cuda.synchronize(model_device)
+        latency_ms = (time.perf_counter() - t0) / lt * 1000
+    return {"arch": arch, "params_M": round(n_params/1e6, 2),
+            "trainable": n_train, "size_MB": round(size_mb, 1),
+            "latency_ms": latency_ms, "val_acc": accuracy(model, val_loader)}
+
+mobile = make_model("mobilenet_v3_small", freeze=True)
+fit(mobile, train_loader, val_loader, epochs=5)
+candidates = {"resnet18 (frozen)": model,
+              "resnet18 (layer4 ft)": ft_model,
+              "resnet18 (layer4 ft + LR diferencial)": diff_model,
+              "mobilenet_v3_small (frozen)": mobile}
+rows = [benchmark(candidate, arch) for arch, candidate in candidates.items()]
+print(pd.DataFrame(rows).set_index("arch").round({"latency_ms": 2, "val_acc": 3}))
+best = max(rows, key=lambda row: (row["val_acc"], -row["latency_ms"]))
+selected = candidates[best["arch"]]
+
+ds_test_full = FashionMNIST(root="data", train=False, download=True, transform=eval_tf)
+(idx_test,) = stratified_indices(ds_test_full, 80)
+test_loader = DataLoader(MappedSubset(ds_test_full, idx_test), batch_size=64)
+print(f"Prueba final — {best['arch']}: {accuracy(selected, test_loader):.3f}")
+```
+
+**Observa e interpreta:** la latencia mide solo las pasadas del modelo con `batch=1`, sin incluir la carga ni la transferencia de imágenes. En CUDA se espera a que termine el calentamiento antes de arrancar el reloj, y a que terminen las pasadas cronometradas antes de leerlo. En CPU no se requiere esa sincronización; la latencia puede variar ~10–30 % entre corridas. Repite la medición de latencia 3 veces para comprobar su estabilidad, no la evaluación de prueba. Usa la tabla de validación para identificar el frente de Pareto: ¿qué modelos son dominados en precisión y costo a la vez? No uses el resultado de prueba para volver a elegir.
+
 ### Paso 6 — Reflexión
 
 1. El backbone congelado necesita normalización de ImageNet y entrada RGB de 3 canales. ¿Qué pasaría con la exactitud si usaras `ToTensor()` sin `Normalize`? Argumenta en términos de distribuciones de activación.
-2. Compara las exactitudes de feature extraction y fine-tuning de `layer4` en tu tabla. ¿Cuál eliges para 250 imágenes de entrenamiento y cómo lo justificas?
+2. Compara las exactitudes de validación de feature extraction y fine-tuning de `layer4` en tu tabla. ¿Cuál eliges con 250 imágenes de entrenamiento por clase y cómo lo justificas?
 3. Si el cliente exige respuesta en menos de 15 ms por imagen en CPU, ¿qué arquitectura de la tabla recomiendas? ¿Qué sacrificas y qué ganancia de EXACTITUD obtendrías con una arquitectura más grande?
 
 ---
@@ -379,15 +407,15 @@ print("Test acc ResNet18 layer4 + LR diferencial:", round(accuracy(diff_model, t
 
 <div class="anti-ia-challenge">
 
-**Consigna.** Realiza un **benchmark reproducible de al menos tres backbones preentrenados** de `torchvision` (por ejemplo ResNet-18, MobileNetV3-Small y EfficientNet-B0 o ConvNeXt-Tiny) adaptados a una tarea de clasificación de **tu elección** con al menos 5 clases y 100 imágenes reales o descargadas de un dataset público pequeño.
+**Consigna.** Realiza un **benchmark reproducible de al menos tres backbones preentrenados** de `torchvision` (por ejemplo, ResNet-18, MobileNetV3-Small y EfficientNet-B0 o ConvNeXt-Tiny) adaptados a una tarea de clasificación de **tu elección** con al menos 5 clases y 100 imágenes reales o descargadas de un dataset público pequeño.
 
-1. Escribe un **protocolo de benchmark** (dispositivo, tamaño de imagen, warm-up, número de repeticiones, métrica de latencia, split de evaluación) y cúmplelo igual para todos los modelos.
-2. Para cada backbone, aplica **feature extraction** y reporta: parámetros totales, parámetros entrenables, tamaño de pesos (MB), latencia media (ms/imagen), desviación estándar de la latencia y exactitud en el conjunto de prueba.
+1. Escribe un **protocolo de benchmark** (dispositivo, tamaño de imagen, warm-up, número de repeticiones, métrica de latencia y particiones disjuntas de entrenamiento, validación y prueba) y cúmplelo igual para todos los modelos.
+2. Para cada backbone, aplica **feature extraction** y reporta los siguientes datos: parámetros totales, parámetros entrenables, tamaño de pesos (MB), latencia media (ms/imagen), desviación estándar de la latencia y exactitud en el conjunto de validación.
 3. Aplica además **fine-tuning parcial** (última etapa o último bloque) a los dos mejores y compáralo con la extracción de características: constata si la ganancia de exactitud justifica el costo y el riesgo de sobreajuste.
-4. Construye una **tabla y una gráfica precisión vs. latencia** y determina el frente de Pareto: qué modelos son dominados y cuáles no. Argumenta técnicamente por qué un modelo de la frontera domina a los demás para un caso descrito (p. ej. \"app móvil sin conexión\", \"servidor con presupuesto de 30 ms\").
-5. Escribe una recomendación final de media página que **justifique la arquitectura elegida** con las cuatro métricas (exactitud, latencia, tamaño, entrenabilidad) y los riesgos residuales.
+4. Construye una **tabla y una gráfica de precisión vs. latencia** y determina el frente de Pareto: qué modelos son dominados y cuáles no. Argumenta técnicamente por qué un modelo de la frontera domina a los demás para un caso descrito (p. ej., «app móvil sin conexión», «servidor con presupuesto de 30 ms»).
+5. Escribe una recomendación final de media página que **justifique la arquitectura elegida** con las cuatro métricas (exactitud, latencia, tamaño, entrenabilidad) y los riesgos residuales. Reporta la exactitud de prueba solo del modelo elegido, sin usarla para cambiar la decisión.
 
-**Entregable:** cuaderno con código del protocolo, la tabla comparativa, la gráfica de Pareto, los resultados de fine-tuning y la sustentación escrita de la elección. No se acepta elegir \"la que más exactitud da\" sin medir y reportar latencia y tamaño; tampoco se acepta leer un ranking de blogs como sustituto de la medición propia. Prohibido: usar herramientas de AutoML o NPU search sin justificar la búsqueda manual previa.
+**Entregable:** cuaderno con código del protocolo, la tabla comparativa, la gráfica de Pareto, los resultados de fine-tuning y la sustentación escrita de la elección. No se acepta elegir «la que más exactitud da» sin medir y reportar latencia y tamaño; tampoco se acepta leer un ranking de blogs como sustituto de la medición propia. Prohibido: usar herramientas de AutoML o NPU search sin justificar la búsqueda manual previa.
 
 </div>
 
@@ -396,11 +424,11 @@ print("Test acc ResNet18 layer4 + LR diferencial:", round(accuracy(diff_model, t
 ## Síntesis
 
 - **VGG** validó la profundidad con kernels $3 \times 3$; **ResNet** la hizo entrenable con conexiones residuales $y = F(x) + x$; **MobileNet** redujo el costo con convoluciones separables en profundidad; **EfficientNet** balanceó profundidad, ancho y resolución con escalamiento compuesto.
-- El **Transfer Learning** reutiliza un backbone preentrenado en ImageNet cambiando la cabeza y entrenando **feature extraction** (todo congelado) o **fine-tuning** (descongelando parcial o totalmente), según el tamaño y similitud del dominio.
+- El **Transfer Learning** reutiliza un backbone preentrenado en ImageNet cambiando la cabeza y entrenando **feature extraction** (todo congelado) o **fine-tuning** (descongelando parcial o totalmente), según el tamaño y la similitud del dominio.
 - Congelar es `requires_grad = False`; se reemplaza la última capa, se normaliza con la media/desviación del entrenamiento original y se usa **LR diferencial** si se descongela el backbone.
 - La selección en producción es un problema **Pareto** entre exactitud, **parámetros**, **FLOPs**, **latencia** y tamaño del archivo de pesos, medidos con un protocolo reproducible.
 
-Con un clasificador entrenado y evaluado, el próximo paso es **localizar** objetos: no solo decir qué hay en la imagen, sino **dónde** está y cuántos. La **Sesión 6** introduce **Object Detection**: bounding boxes, IoU, Non-Maximum Suppression, precision/recall y mAP, y la evolución de R-CNN a detectores de una etapa.
+Con un clasificador entrenado y evaluado, el próximo paso es **localizar** objetos: no solo decir qué hay en la imagen, sino **dónde** están los objetos y cuántos hay. La **Sesión 6** introduce **Object Detection**: bounding boxes, IoU, Non-Maximum Suppression, precision/recall y mAP, y la evolución de R-CNN a detectores de una etapa.
 
 ---
 

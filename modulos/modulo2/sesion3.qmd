@@ -1,5 +1,5 @@
 ---
-title: "DNN, Gradient Descent y Backpropagation"
+title: "Deep Learning: DNN, Gradient Descent y Backpropagation"
 description: "Redes neuronales densas, funciones de activación, pérdida, descenso de gradiente y retropropagación desde cero"
 date: "2026-12-17"
 categories: [computer-vision]
@@ -16,6 +16,15 @@ draft: false
 </div>
 ```
 
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Ejemplo resuelto en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/gradient_example.ipynb)
+- [Ejercicio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/gradient_exercise.ipynb)
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/network_challenge_submission.ipynb)
+- [L03 · Diseño y entrenamiento de CNN en PyTorch](../../lab-practicos/3_cnn_pytorch.qmd#cuadernos-en-colab)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -25,7 +34,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 1. **Explicar** el funcionamiento de una neurona artificial, las funciones de activación (sigmoide, ReLU, softmax) y la pérdida de entropía cruzada en un problema de clasificación.
 2. **Calcular** los gradientes de pesos y sesgos de una red de dos capas aplicando la regla de la cadena (retropropagación).
 3. **Implementar** un clasificador de dos capas desde cero con NumPy y **verificar** sus gradientes con diferencias finitas (error relativo menor que $10^{-5}$).
-4. **Aplicar** descenso de gradiente por mini-lotes y los optimizadores SGD, momentum y Adam para entrenar una red, e **interpretar** las curvas de pérdida para diagnosticar la tasa de aprendizaje.
+4. **Aplicar** descenso de gradiente por minilotes y los optimizadores SGD, momentum y Adam para entrenar una red, e **interpretar** las curvas de pérdida para diagnosticar la tasa de aprendizaje.
 5. **Usar** PyTorch autograd y `nn.Module` para construir y entrenar un perceptrón multicapa equivalente al implementado en NumPy.
 
 </div>
@@ -100,7 +109,7 @@ $$\frac{\partial \mathcal{L}}{\partial z_i} = p_i - y_i \quad \text{(por muestra
 
 Esto explica por qué se usa softmax + entropía cruzada en lugar de MSE para clasificación: el gradiente es proporcional al error de predicción y no se satura cuando la red está equivocada de forma confiada.
 
-**Nota práctica:** en PyTorch, `nn.CrossEntropyLoss` espera logits sin softmax (aplica log-softmax internamente); si aplicas softmax antes cometes un error común.
+**Nota práctica:** en PyTorch, `nn.CrossEntropyLoss` espera logits sin softmax (aplica log-softmax internamente); si aplicas softmax antes, cometes un error común.
 
 ### 3.4 Retropropagación (backpropagation)
 
@@ -159,7 +168,7 @@ $$v_t = \beta v_{t-1} + \frac{\partial \mathcal{L}}{\partial \theta}, \qquad \th
 
 $$m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t, \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2, \qquad \theta \leftarrow \theta - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}$$
 
-En la práctica, Adam ($\eta \approx 10^{-3}$) es el optimizador por defecto para redes profundas; SGD con momentum suele usarse en visión por computador cuando se busca la mejor generalización con muchos épocas.
+En la práctica, Adam ($\eta \approx 10^{-3}$) es el optimizador por defecto para redes profundas; SGD con momentum suele usarse en visión por computador cuando se busca la mejor generalización con muchas épocas.
 
 ### 3.6 Autograd en PyTorch
 
@@ -191,13 +200,13 @@ Ese ciclo de cuatro líneas —`zero_grad`, forward, `backward`, `step`— es el
 
 Entrenarás una red de dos capas para clasificar dos clases **no linealmente separables** (un círculo interno y un anillo externo), primero con NumPy puro (para entender cada gradiente) y luego con PyTorch.
 
+**Protocolo de selección, fijado antes de entrenar.** Todos los candidatos usan la misma partición 70/15/15: entrenamiento para ajustar los pesos, validación para comparar optimizadores e implementaciones y prueba reservada para la evaluación final. Gana la mayor exactitud de validación **sin redondear**. En caso de empate, gana el primero en este orden fijo: NumPy SGD, NumPy Momentum, PyTorch SGD, PyTorch Momentum, PyTorch Adam.
+
 ### Paso 1 — Datos sintéticos: círculos concéntricos
 
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-
-rng = np.random.default_rng(42)
 
 def make_circles(n_per_class=200, seed=42):
     """Generate two concentric classes: inner circle (0) and outer ring (1)."""
@@ -215,16 +224,20 @@ def make_circles(n_per_class=200, seed=42):
     return X[perm], y[perm]
 
 X, y = make_circles()
-plt.figure(figsize=(4.5, 4.5))
-plt.scatter(X[y == 0, 0], X[y == 0, 1], s=12, label="Clase 0 (interior)")
-plt.scatter(X[y == 1, 0], X[y == 1, 1], s=12, label="Clase 1 (anillo)")
-plt.axis("equal"); plt.legend(); plt.title("Datos no linealmente separables")
-plt.show()
 
-# Train / test split (80 / 20)
-n_train = int(0.8 * len(X))
-X_train, y_train, X_test, y_test = X[:n_train], y[:n_train], X[n_train:], y[n_train:]
-print("Train:", X_train.shape, "| Test:", X_test.shape)
+# Fixed train / validation / test split (70 / 15 / 15) after shuffling with seed 42
+n_train = int(0.70 * len(X))
+n_train_val = int(0.85 * len(X))
+X_train, y_train = X[:n_train], y[:n_train]
+X_val, y_val = X[n_train:n_train_val], y[n_train:n_train_val]
+X_test, y_test = X[n_train_val:], y[n_train_val:]
+print("Train:", X_train.shape, "| Val:", X_val.shape, "| Test:", X_test.shape)
+
+plt.figure(figsize=(4.5, 4.5))
+plt.scatter(X_train[y_train == 0, 0], X_train[y_train == 0, 1], s=12, label="Clase 0 (interior)")
+plt.scatter(X_train[y_train == 1, 0], X_train[y_train == 1, 1], s=12, label="Clase 1 (anillo)")
+plt.axis("equal"); plt.legend(); plt.title("Datos de entrenamiento no linealmente separables")
+plt.show()
 ```
 
 **Observa:** ninguna recta separa las dos clases. Un modelo lineal tendría ~50% de exactitud; la capa oculta con ReLU es la que permite construir una frontera curva.
@@ -319,7 +332,7 @@ print("Error relativo máximo:", f"{rel_error:.2e}")
 assert rel_error < 1e-5, "Backpropagation does not match finite differences"
 ```
 
-**Observa:** si el error relativo es mayor que $10^{-5}$ hay un bug en la derivación (por ejemplo, olvidar dividir por $N$, o usar la máscara de ReLU incorrecta). Esta prueba es la red de seguridad estándar de todo el deep learning clásico.
+**Observa:** si el error relativo es mayor que $10^{-5}$, hay un bug en la derivación (por ejemplo, olvidar dividir por $N$ o usar la máscara de ReLU incorrecta). Esta prueba es la red de seguridad estándar de todo el deep learning clásico.
 
 ### Paso 4 — Entrenamiento con mini-batch SGD y momentum
 
@@ -354,23 +367,21 @@ params_sgd, hist_sgd = train_numpy(X_train, y_train, init_params(seed=0),
 params_mom, hist_mom = train_numpy(X_train, y_train, init_params(seed=0),
                                    epochs=250, lr=0.1, momentum=0.9)
 
-print(f"SGD   -> train acc={accuracy(X_train, y_train, params_sgd):.3f}"
-      f" | test acc={accuracy(X_test, y_test, params_sgd):.3f}"
-      f" | loss final={hist_sgd[-1]:.4f}")
-print(f"Momentum -> train acc={accuracy(X_train, y_train, params_mom):.3f}"
-      f" | test acc={accuracy(X_test, y_test, params_mom):.3f}"
-      f" | loss final={hist_mom[-1]:.4f}")
+val_sgd = accuracy(X_val, y_val, params_sgd)
+val_mom = accuracy(X_val, y_val, params_mom)
+print(f"NumPy SGD      -> exactitud de validación={val_sgd:.3f}")
+print(f"NumPy Momentum -> exactitud de validación={val_mom:.3f}")
 
 plt.figure(figsize=(7, 3.5))
 plt.plot(hist_sgd, label="SGD (lr=0.1)")
 plt.plot(hist_mom, label="SGD + momentum 0.9")
 plt.xlabel("Época"); plt.ylabel("Cross-entropy loss")
-plt.title("Curvas de pérdida"); plt.legend(); plt.show()
+plt.title("Curvas de pérdida de entrenamiento"); plt.legend(); plt.show()
 ```
 
-**Observa:** ambas variantes aprenden el problema con más de 95% de exactitud. Momentum converge más rápido y con menos oscilación porque acumula dirección. Prueba `lr=1.0` y observa la pérdida: debería volverse inestable o divergir.
+**Observa:** usa la exactitud de validación para comparar las variantes. Las curvas de entrenamiento sirven para diagnosticar la optimización: comprueba si momentum converge más rápido o con menos oscilación. Si exploras `lr=1.0`, observa si la pérdida se vuelve inestable y no consultes el conjunto de prueba.
 
-### Paso 5 — Frontera de decisión
+### Paso 5 — Frontera de decisión en validación
 
 ```python
 def plot_boundary(params, X, y, ax, title):
@@ -385,8 +396,8 @@ def plot_boundary(params, X, y, ax, title):
     ax.set_title(title); ax.set_aspect("equal")
 
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
-plot_boundary(params_sgd, X_test, y_test, axes[0], "Frontera — SGD")
-plot_boundary(params_mom, X_test, y_test, axes[1], "Frontera — Momentum")
+plot_boundary(params_sgd, X_val, y_val, axes[0], "Frontera — SGD")
+plot_boundary(params_mom, X_val, y_val, axes[1], "Frontera — Momentum")
 axes[0].legend(loc="lower right"); plt.show()
 ```
 
@@ -401,12 +412,6 @@ import torch.nn as nn
 torch.manual_seed(0)
 X_t = torch.tensor(X_train, dtype=torch.float32)
 y_t = torch.tensor(y_train, dtype=torch.long)
-
-model = nn.Sequential(
-    nn.Linear(2, 32),
-    nn.ReLU(),
-    nn.Linear(32, 2),
-)
 
 def train_torch(model, optimizer, X_t, y_t, epochs=250, batch_size=64):
     criterion = nn.CrossEntropyLoss()
@@ -423,10 +428,6 @@ def train_torch(model, optimizer, X_t, y_t, epochs=250, batch_size=64):
         losses.append(criterion(model(X_t), y_t).item())
     return losses
 
-opt_sgd = torch.optim.SGD(model.parameters(), lr=0.1)
-opt_mom = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9)
-opt_adam = torch.optim.Adam(model.parameters(), lr=0.02)
-
 model_sgd, model_mom, model_adam = (
     nn.Sequential(nn.Linear(2, 32), nn.ReLU(), nn.Linear(32, 2)) for _ in range(3)
 )
@@ -434,17 +435,42 @@ hist_t_sgd = train_torch(model_sgd, torch.optim.SGD(model_sgd.parameters(), lr=0
 hist_t_mom = train_torch(model_mom, torch.optim.SGD(model_mom.parameters(), lr=0.1, momentum=0.9), X_t, y_t)
 hist_t_adam = train_torch(model_adam, torch.optim.Adam(model_adam.parameters(), lr=0.02), X_t, y_t)
 
-# Evaluate on the held-out test set
-X_test_t = torch.tensor(X_test, dtype=torch.float32)
-for name, m in [("SGD", model_sgd), ("Momentum", model_mom), ("Adam", model_adam)]:
+def accuracy_torch(X, y, model):
+    model.eval()
     with torch.no_grad():
-        acc = (m(X_test_t).argmax(dim=1).numpy() == y_test).mean()
-    print(f"PyTorch {name:8s} -> test acc={acc:.3f}")
+        X_t = torch.tensor(X, dtype=torch.float32)
+        pred = model(X_t).argmax(dim=1).numpy()
+    return float((pred == y).mean())
+
+val_t_sgd = accuracy_torch(X_val, y_val, model_sgd)
+val_t_mom = accuracy_torch(X_val, y_val, model_mom)
+val_t_adam = accuracy_torch(X_val, y_val, model_adam)
+print(f"PyTorch SGD      -> exactitud de validación={val_t_sgd:.3f}")
+print(f"PyTorch Momentum -> exactitud de validación={val_t_mom:.3f}")
+print(f"PyTorch Adam     -> exactitud de validación={val_t_adam:.3f}")
 ```
 
-**Observa:** PyTorch hace el mismo trabajo que tus funciones `forward` y `loss_and_grads`, pero sin escribir derivadas a mano. Compara las curvas de pérdida de NumPy y PyTorch: deben ser muy parecidas (las diferencias vienen de inicialización y orden de lotes). En la próxima sesión usarás `nn.Conv2d` sobre imágenes reales.
+**Observa:** PyTorch hace el mismo trabajo que tus funciones `forward` y `loss_and_grads`, pero sin escribir derivadas a mano. Compara las implementaciones con la exactitud sobre el mismo conjunto de validación. En la próxima sesión usarás `nn.Conv2d` sobre imágenes reales.
 
-### Paso 7 — Reflexión
+### Paso 7 — Selección y evaluación final
+
+Aplica el criterio anunciado al inicio. `max` devuelve el primer candidato con la mayor exactitud de validación, así que el orden de la lista resuelve los empates. Evalúa en prueba **una sola vez**, usando el candidato ya entrenado y sin volver a entrenar ni cambiar la elección después de ver el resultado.
+
+```python
+candidates = [
+    ("NumPy SGD", val_sgd, accuracy, params_sgd),
+    ("NumPy Momentum", val_mom, accuracy, params_mom),
+    ("PyTorch SGD", val_t_sgd, accuracy_torch, model_sgd),
+    ("PyTorch Momentum", val_t_mom, accuracy_torch, model_mom),
+    ("PyTorch Adam", val_t_adam, accuracy_torch, model_adam),
+]
+name, val_acc, evaluate, trained = max(candidates, key=lambda candidate: candidate[1])
+print(f"Candidato elegido: {name} (exactitud de validación={val_acc:.3f})")
+test_acc = evaluate(X_test, y_test, trained)
+print(f"Evaluación final de {name}: exactitud de prueba={test_acc:.3f}")
+```
+
+### Paso 8 — Reflexión
 
 1. ¿Por qué el gradiente de la pérdida inicial es cercano a $1/N$ veces la diferencia entre predicción y etiqueta? ¿Qué pasaría si usaras MSE en lugar de entropía cruzada?
 2. ¿Qué evidencia numérica te da la verificación de gradientes para confiar en `train_numpy`?
@@ -458,14 +484,15 @@ for name, m in [("SGD", model_sgd), ("Momentum", model_mom), ("Adam", model_adam
 
 **Consigna.** Implementa desde cero una red neuronal de dos capas (entrada → capa oculta con ReLU → salida softmax) en **NumPy puro**, sin usar PyTorch, TensorFlow, JAX, scikit-learn ni autograd.
 
-1. Genera un conjunto de datos **no linealmente separable** distinto al de la clase (por ejemplo, dos lunas entrelazadas o un XOR con ruido) y divídelo en entrenamiento (70%), validación (15%) y prueba (15%).
-2. Implementa forward, pérdida de entropía cruzada y **backpropagation analítico** para todos los parámetros.
+1. Genera un conjunto de datos **no linealmente separable** distinto al de la clase (por ejemplo, dos lunas entrelazadas o un XOR con ruido) y fíjale una partición disjunta de entrenamiento (70%), validación (15%) y prueba (15%). Usa la misma partición para todos los experimentos.
+2. Implementa forward, pérdida de entropía cruzada y **backpropagation analítica** para todos los parámetros.
 3. Verifica los gradientes con diferencias finitas usando una muestra pequeña; reporta el error relativo máximo (debe ser $< 10^{-5}$).
 4. Implementa tres optimizadores desde cero: **SGD**, **SGD con momentum** y **Adam** (con corrección de sesgo). Registra la pérdida de entrenamiento y validación en cada época.
-5. Entrena cada optimizador con al menos tres tasas de aprendizaje distintas y reporta una tabla con exactitud de validación y prueba, época de convergencia y estabilidad (pérdida final).
-6. Grafica la frontera de decisión del mejor modelo y explica con tus palabras por qué la red puede separar los datos.
+5. Antes de entrenar, fija un orden para las combinaciones de optimizador y tasa de aprendizaje. Entrena cada optimizador con al menos tres tasas distintas y reporta, sin consultar el conjunto de prueba, una tabla con exactitud de validación, época de convergencia y estabilidad (pérdida final de validación).
+6. Elige la combinación con mayor exactitud de validación sin redondear; si hay empate, elige la primera en el orden fijado. Grafica su frontera de decisión con los datos de validación y explica con tus palabras por qué la red puede separar los datos.
+7. Evalúa **una sola vez** el modelo elegido, tal como quedó entrenado, sobre el conjunto de prueba reservado. Reporta su exactitud de prueba por separado, sin reentrenar ni cambiar la elección según ese resultado.
 
-**Entregable:** cuaderno con el código, la verificación de gradientes, las tablas comparativas, las gráficas y una conclusión de media página que justifique qué optimizador y tasa de aprendizaje elegirías. Prohibido: usar librerías de autograd, frameworks de deep learning o generar el código con IA generativa.
+**Entregable:** cuaderno con el código, la verificación de gradientes, las tablas comparativas, las gráficas, la exactitud final de prueba y una conclusión de media página que justifique qué optimizador y tasa de aprendizaje elegirías. Prohibido: usar librerías de autograd, frameworks de deep learning o generar el código con IA generativa.
 
 </div>
 
@@ -476,10 +503,10 @@ for name, m in [("SGD", model_sgd), ("Momentum", model_mom), ("Adam", model_adam
 - Una **neurona** calcula una suma ponderada más un sesgo y aplica una **activación no lineal**; apilar neuronas en capas forma una **DNN** capaz de aprender fronteras complejas.
 - **Softmax + entropía cruzada** es la pareja estándar para clasificación; su gradiente respecto a los logits es $p - y$, simple y estable.
 - La **retropropagación** aplica la regla de la cadena desde la pérdida hacia atrás; la verificación con diferencias finitas es la prueba de que la derivación está bien.
-- El **descenso de gradiente por mini-lotes** y sus variantes (momentum, Adam) actualizan los pesos; la tasa de aprendizaje determina si el entrenamiento converge o diverge.
+- El **descenso de gradiente por minilotes** y sus variantes (momentum, Adam) actualizan los pesos; la tasa de aprendizaje determina si el entrenamiento converge o diverge.
 - **PyTorch autograd** automatiza el cálculo de gradientes y reduce el ciclo de entrenamiento a `zero_grad → forward → backward → step`.
 
-Un MLP que recibe una imagen aplanada (por ejemplo $32\times32 = 1024$ entradas) ignora que los píxeles vecinos están relacionados y que el mismo patrón puede aparecer desplazado. La **Sesión 4** introduce la **convolución**, la operación que explota la estructura espacial de las imágenes y da origen a las redes convolucionales.
+Un MLP que recibe una imagen aplanada (por ejemplo, $32\times32 = 1024$ entradas) ignora que los píxeles vecinos están relacionados y que el mismo patrón puede aparecer desplazado. La **Sesión 4** introduce la **convolución**, la operación que explota la estructura espacial de las imágenes y da origen a las redes convolucionales.
 
 ---
 
