@@ -1,5 +1,5 @@
 ---
-title: "Object Detection y Reconocimiento Avanzado"
+title: "Object Detection y Reconocimiento Avanzado de Objetos"
 description: "Bounding boxes, IoU, Non-Maximum Suppression, precision, recall, mAP y la evolución de R-CNN a los detectores de una etapa"
 date: "2026-12-17"
 categories: [computer-vision]
@@ -15,6 +15,13 @@ draft: false
   <span class="badge dificultad difficulty-medium">⭐⭐ Nivel de dificultad</span>
 </div>
 ```
+
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/detection_metrics_submission.ipynb)
+- [Ejemplo resuelto en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/iou_example.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
 ## Objetivos de aprendizaje
 
@@ -33,7 +40,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 <div class="prerrequisito">
 
-- **Sesión 4 y 5**: CNN, clasificación de imágenes, Transfer Learning y evaluación con métricas de clasificación.
+- **Sesiones 4 y 5**: CNN, clasificación de imágenes, Transfer Learning y evaluación con métricas de clasificación.
 - **Sesión 2**: coordenadas de imagen, regiones de interés y el concepto de IoU visto al comparar cajas.
 - **Python/NumPy**: funciones, listas, ordenamiento y operaciones con arreglos.
 
@@ -59,7 +66,7 @@ La **clasificación** responde *¿qué hay en la imagen?*. La **detección de ob
 
 A diferencia de la clasificación, el número de objetos es desconocido y variable por imagen. Dos familias de arquitectura dominan el campo:
 
-- **Dos etapas**: primero se generan **propuestas de región** (*region proposals*) que podrían contener objetos, luego se clasifica y refina cada propuesta (R-CNN → Fast R-CNN → Faster R-CNN).
+- **Dos etapas**: primero se generan **propuestas de región** (*region proposals*) que podrían contener objetos; luego se clasifica y refina cada propuesta (R-CNN → Fast R-CNN → Faster R-CNN).
 - **Una etapa**: se predicen cajas y clases directamente sobre una rejilla densa de ubicaciones en una sola pasada (YOLO, SSD, RetinaNet).
 
 ### 6.2 Intersection over Union (IoU)
@@ -92,7 +99,7 @@ Un detector basado en anclas o en rejilla produce **muchas** cajas candidatas al
 2. Tomar la caja de mayor confianza, **conservarla** y eliminar todas las cajas restantes que tengan $\mathrm{IoU} > \tau_{\text{nms}}$ con ella.
 3. Repetir con la siguiente caja no eliminada hasta agotar la lista.
 
-El umbral $\tau_{\text{nms}}$ controla el compromiso: un valor bajo (p. ej. 0.3) es agresivo y puede eliminar objetos **reales** que se solapan mucho (personas apiñadas); un valor alto (0.7) deja pasar más duplicados. El NMS se aplica **por clase** para no suprimir, por ejemplo, una persona que sostiene un perro.
+El umbral $\tau_{\text{nms}}$ controla el compromiso: un valor bajo (p. ej., 0.3) es agresivo y puede eliminar objetos **reales** que se solapan mucho (personas apiñadas); un valor alto (0.7) deja pasar más duplicados. El NMS se aplica **por clase** para no suprimir, por ejemplo, una persona que sostiene un perro.
 
 ### 6.4 Precision, recall y curva precisión-recall
 
@@ -112,7 +119,7 @@ $$\mathrm{Precision} = \frac{TP}{TP + FP}, \qquad \mathrm{Recall} = \frac{TP}{TP
 
 **Precision** mide cuántas de las detecciones entregadas son correctas (*calidad*); **recall** mide cuántos de los objetos reales se encontraron (*cobertura*). Al bajar el umbral de confianza se aceptan más detecciones: el recall sube y la precisión normalmente baja.
 
-La **curva precisión-recall** se construye ordenando las detecciones por confianza. Para cada prefijo se calculan precisión y recall acumulados, y se grafica la precisión frente al recall. El **Average Precision (AP)** es el área bajo esa curva (en la práctica, la versión interpolada a 11 puntos o la integral escalonada). El **mean Average Precision (mAP)** promedia el AP de todas las clases:
+La **curva precisión-recall** se construye ordenando las detecciones por confianza. Para cada prefijo se calculan precisión y recall acumulados y se grafica la precisión frente al recall. El **Average Precision (AP)** es el área bajo esa curva (en la práctica, la versión interpolada a 11 puntos o la integral escalonada). El **mean Average Precision (mAP)** promedia el AP de todas las clases:
 
 <div class="formula-box">
 
@@ -131,9 +138,9 @@ Un modelo con mAP@0.5 alto y mAP@[.5:.95] bajo encuentra los objetos pero con ca
 
 ### 6.5 La evolución: de R-CNN a los detectores de una etapa
 
-**R-CNN (2014)** — Método clásico de dos etapas: extrae ~2,000 propuestas con *Selective Search*, corre una CNN sobre cada propuesta recortada y redimensionada, y clasifica cada una con SVMs más un regresor de cajas. Es exacto pero lentísimo (decenas de segundos por imagen) porque la CNN se ejecuta 2,000 veces por imagen.
+**R-CNN (2014)** — Método clásico de dos etapas: extrae ~2,000 propuestas con *Selective Search*, corre una CNN sobre cada propuesta recortada y redimensionada y clasifica cada una con SVMs más un regresor de cajas. Es exacto pero lentísimo (decenas de segundos por imagen) porque la CNN se ejecuta 2,000 veces por imagen.
 
-**Fast R-CNN (2015)** — Corre la CNN **una vez** sobre la imagen completa para obtener un mapa de características; las propuestas se proyectan sobre ese mapa y un **RoI Pooling** extrae un vector de tamaño fijo por propuesta. Cambia las SVMs por una cabeza softmax y un regresor de cajas multi-tarea. Reduce el tiempo de segundos a ~1–2 s por imagen. Las propuestas aún vienen de Selective Search.
+**Fast R-CNN (2015)** — Corre la CNN **una vez** sobre la imagen completa para obtener un mapa de características; las propuestas se proyectan sobre ese mapa y un **RoI Pooling** extrae un vector de tamaño fijo por propuesta. Cambia las SVMs por una cabeza softmax y un regresor de cajas multitarea. Reduce el tiempo de segundos a ~1–2 s por imagen. Las propuestas aún vienen de Selective Search.
 
 **Faster R-CNN (2015)** — Reemplaza Selective Search por una **Region Proposal Network (RPN)**: una red convolucional pequeña que desliza **anclas** (*anchors*, cajas de referencia de varios tamaños y proporciones) sobre el mapa de características y predice para cada ancla si hay objeto y cómo ajustar la caja. La RPN y el detector comparten la CNN. Resultado: detección casi en tiempo real (~5–10 FPS en GPU) y el esqueleto de los detectores de dos etapas actuales (Mask R-CNN, Cascade R-CNN).
 
@@ -155,7 +162,7 @@ El factor $(1 - p_t)^{\gamma}$ (con $\gamma = 2$) reduce la contribución de los
 
 ### 6.6 ¿Qué métrica usar para elegir un detector?
 
-- **mAP@0.5** — diagnóstico rápido por clase; útil cuando la localización aproximada basta (p. ej. conteo o croquis).
+- **mAP@0.5** — diagnóstico rápido por clase; útil cuando la localización aproximada basta (p. ej., conteo o croquis).
 - **mAP@[.5:.95]** — comparación rigurosa y uso donde la caja alimenta otra etapa (medición, recorte para OCR).
 - **AP por clase** — revela clases difíciles; un mAP global de 0.80 puede esconder una clase con AP de 0.35.
 - **Latencia y tamaño** — un detector no vive solo: mide FPS en el hardware objetivo, como en la Sesión 5.
@@ -166,7 +173,7 @@ El factor $(1 - p_t)^{\gamma}$ (con $\gamma = 2$) reduce la contribución de los
 
 Implementarás IoU, NMS (por clase) y mAP@0.5 **desde cero con NumPy** sobre un conjunto sintético de detecciones y cajas anotadas. No necesitas descargar nada: el laboratorio corre en cualquier Python con NumPy.
 
-### Paso 1 — IoU entre cajas
+### Paso 1 — IoU entre cajas {#ejemplo-s06}
 
 ```python
 import numpy as np
@@ -225,7 +232,7 @@ kept = nms(boxes, scores, labels, iou_threshold=0.5)
 print("Kept indices:", kept)   # A1 (0), B1 (3) and C1 (4) — A2/A3 suppressed
 ```
 
-**Observa:** A2 y A3 se suprimen porque su IoU con A1 supera 0.5; C1 **sobrevive** porque aunque se solapa con A1, pertenece a otra clase. El NMS se hace clase por clase: una persona con una mochila es dos objetos válidos. Prueba también con `iou_threshold=0.3` y observa qué cambia.
+**Observa:** A2 y A3 se suprimen porque su IoU con A1 supera 0.5; C1 **sobrevive** porque, aunque se solapa con A1, pertenece a otra clase. El NMS se hace clase por clase: una persona con una mochila cuenta como dos objetos válidos. Prueba también con `iou_threshold=0.3` y observa qué cambia.
 
 ### Paso 3 — Emparejamiento detección-anotación y conteo TP/FP/FN
 
@@ -286,7 +293,7 @@ scores = np.array([0.90, 0.85, 0.70, 0.40])
 print("AP:", round(average_precision(tp_flags, scores, num_gt=3), 3))
 ```
 
-**Observa:** la interpolación a 11 puntos es la definición VOC; COCO usa una integración más fina (101 puntos). Ambas suavizan la curva y hacen que el AP sea comparable entre modelos. La clave conceptual: el AP premia rankear los TP **arriba** (alta confianza) y los FP **abajo**. En el ejemplo, ordenar bien las detecciones produce un AP notablemente mayor que si las FP estuvieran al principio.
+**Observa:** la interpolación a 11 puntos es la definición VOC; COCO usa una integración más fina (101 puntos). Ambas suavizan la curva y hacen que el AP sea comparable entre modelos. La clave conceptual: el AP premia rankear los TP **arriba** (alta confianza) y los FP **abajo**. En el ejemplo, ordenar bien las detecciones produce un AP notablemente mayor que si los FP estuvieran al principio.
 
 ### Paso 5 — Escenario sintético completo
 
@@ -346,7 +353,7 @@ def mean_ap(scenarios, n_classes=3, iou_threshold=0.5):
 
 1. Si subes el umbral de confianza de 0.5 a 0.9, ¿qué esperas que ocurra con precision, recall y AP? Verifícalo mentalmente y contrástalo con tu implementación.
 2. Un detector reporta mAP@0.5 = 0.88 y mAP@[.5:.95] = 0.52. ¿Qué te dice la brecha entre ambas cifras?
-3. Dos personas apiñadas se detectan como una sola caja. ¿Es un problema de NMS con umbral demasiado alto, demasiado bajo, o del modelo? Argumenta.
+3. Dos personas apiñadas se detectan como una sola caja. ¿Es un problema de NMS con umbral demasiado alto o demasiado bajo, o es un problema del modelo? Argumenta.
 
 ---
 
@@ -359,8 +366,8 @@ def mean_ap(scenarios, n_classes=3, iou_threshold=0.5):
 1. `iou_matrix(det_boxes, gt_boxes)` vectorizado que devuelva la matriz de IoU $N_{\text{det}} \times N_{\text{gt}}$ (sin bucles anidados).
 2. `nms(boxes, scores, labels, iou_threshold)` por clase, correctamente implementado y probado con los casos del lab más un caso de dos clases solapadas.
 3. `mAP_at(scenarios, iou_threshold)` que evalúe **correctamente** sobre todas las imágenes acumulando por clase: TP/FP en orden de confianza global, curva PR, interpolación a 11 puntos, AP por clase y mAP final. Debe reportar también el AP por clase.
-4. Evalúa el escenario sintético (cámbialo para incluir al menos 5 clases y 50 imágenes) con IoU umbral **0.5** y **0.75**, y reporta la tabla de AP por clase y mAP para ambos. Explica la diferencia con evidencia numérica.
-5. Genera una gráfica de la curva precisión-recall para la peor clase y analiza por qué es la peor: ¿los errores son de localización (cajas desalineadas) o de clasificación (clase confundida)? Construye un mini-análisis de errores con conteos.
+4. Evalúa el escenario sintético (cámbialo para incluir al menos 5 clases y 50 imágenes) con umbrales de IoU de **0.5** y **0.75** y reporta la tabla de AP por clase y mAP para ambos. Explica la diferencia con evidencia numérica.
+5. Genera una gráfica de la curva precisión-recall para la peor clase y analiza por qué es la peor: ¿los errores son de localización (cajas desalineadas) o de clasificación (clase confundida)? Construye un minianálisis de errores con conteos.
 
 **Entregable:** cuaderno con el código, la prueba de NMS (entrada/salida esperada), las tablas de mAP@0.5 y mAP@0.75 con AP por clase, la curva PR y el análisis de errores. Prohibido: importar utilidades de detección de terceros, copiar una implementación literal de un repositorio sin poder explicar cada línea o reportar mAP sin presentar la tabla por clase. Si usas un asistente de IA para revisar, decláralo y demuestra que puedes reproducir el cálculo a mano para un caso pequeño.
 
@@ -373,7 +380,7 @@ def mean_ap(scenarios, n_classes=3, iou_threshold=0.5):
 - La **detección** entrega cajas con clase y confianza; el **IoU** mide solapamiento y define cuándo una detección coincide con una anotación.
 - El **NMS por clase** elimina detecciones duplicadas: ordena por confianza y suprime cajas con IoU > umbral respecto a la mejor.
 - **Precision** = TP/(TP+FP), **Recall** = TP/(TP+FN); la curva PR resume el compromiso y su área es **AP**; el promedio por clases es **mAP**, con **mAP@0.5** para detección razonable y **mAP@[.5:.95]** para exigir buena localización.
-- **Dos etapas** (R-CNN → Fast → Faster R-CNN con RPN) priorizan precisión y localización; **una etapa** (YOLO, SSD, RetinaNet con Focal Loss) priorizan velocidad.
+- Los detectores de **dos etapas** (R-CNN → Fast → Faster R-CNN con RPN) priorizan la precisión y la localización; los de **una etapa** (YOLO, SSD, RetinaNet con Focal Loss) priorizan la velocidad.
 
 Con estas herramientas de evaluación puedes interpretar cualquier detector. La **Sesión 7** entra en **YOLO** en la práctica: inferencia con Ultralytics sobre imágenes, video y cámara, ajuste de umbrales y clases, y análisis de resultados.
 
@@ -383,7 +390,7 @@ Con estas herramientas de evaluación puedes interpretar cualquier detector. La 
 
 1. Si subes el umbral de confianza de 0.5 a 0.9, ¿qué esperas que ocurra con precision, recall y AP? Explica.
 2. Un detector reporta mAP@0.5 = 0.88 y mAP@[.5:.95] = 0.52. ¿Qué te dice la brecha entre ambas cifras?
-3. Dos personas apiñadas se detectan como una sola caja. ¿Es un problema de NMS con umbral demasiado alto, demasiado bajo, o del modelo? Argumenta.
+3. Dos personas apiñadas se detectan como una sola caja. ¿Es un problema de NMS con umbral demasiado alto o demasiado bajo, o es un problema del modelo? Argumenta.
 
 ---
 
