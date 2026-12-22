@@ -1,6 +1,16 @@
-# Configuración del Entorno de Trabajo {.unnumbered}
+# Módulo 0 — Configuración del entorno de trabajo {.unnumbered}
 
-Antes de comenzar, necesitas un entorno donde ejecutar código de visión por computador. Tienes **dos opciones**: Google Colab (recomendada para empezar) o tu equipo local (recomendada para proyectos finales).
+Al terminar podrás identificar la versión del material que usas, ejecutar una prueba de visión por computador desde un entorno limpio y compartir el resultado para que otra persona pueda repetirlo.
+
+Para empezar, elige **una** ruta: Google Colab, que funciona en el navegador, o un entorno local con Jupyter Notebook, Spyder o VS Code. La práctica de nivelación funciona con CPU: no necesitas GPU ni instalar todos los editores.
+
+## Cuadernos en Colab {#cuadernos-en-colab}
+
+- [Ejemplo resuelto y Práctica guiada en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb)
+- [Ejercicio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_exercise.ipynb)
+- [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_submission.ipynb)
+
+Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
 ::: {.callout-tip}
 ## Por qué este capítulo es CRÍTICO
@@ -16,8 +26,8 @@ Google Colab permite ejecutar notebooks en la nube con **GPU gratuita** (sujeta 
 
 1. Abre [colab.research.google.com](https://colab.research.google.com) con una cuenta de Google.
 2. Crea un **nuevo notebook** o abre el enlace del laboratorio que estés realizando.
-3. Habilita la GPU: `Entorno de ejecución` → `Cambiar tipo de entorno de ejecución` → `GPU (T4)`.
-4. Verifica la GPU:
+3. Para la nivelación, deja el entorno en CPU. Si una práctica posterior requiere GPU, selecciónala en `Entorno de ejecución` → `Cambiar tipo de entorno de ejecución`, si está disponible.
+4. En ese caso, verifica que PyTorch la detecta:
 
 ```python
 import torch
@@ -30,7 +40,7 @@ if torch.cuda.is_available():
 
 ### Instalar las librerías del curso
 
-Los notebooks de Colab suelen incluir OpenCV y PyTorch, pero **Ultralytics** debes instalarlo:
+Los notebooks de Colab suelen incluir OpenCV y PyTorch, pero debes instalar **Ultralytics**:
 
 ```python
 %pip install -q ultralytics opencv-python matplotlib scikit-learn
@@ -39,7 +49,7 @@ Los notebooks de Colab suelen incluir OpenCV y PyTorch, pero **Ultralytics** deb
 ::: {.callout-warning}
 ## Colab no guarda tus archivos para siempre
 
-Los archivos descargados o creados en Colab se pierden al cerrar la sesión. Guarda tus resultados en **Google Drive** o descárgalos antes de salir.
+Los archivos que creas o descargas dentro del entorno de ejecución son temporales. Aunque guardes el cuaderno, guarda sus resultados por separado en **Google Drive** o descárgalos antes de salir.
 :::
 
 ## Opción 2: Entorno Local
@@ -48,18 +58,27 @@ Los archivos descargados o creados en Colab se pierden al cerrar la sesión. Gua
 
 ```bash
 python3 -m venv cv-env
-source cv-env/bin/activate   # Linux / macOS
-# cv-env\Scripts\activate    # Windows PowerShell
+source cv-env/bin/activate  # Linux / macOS
 ```
+
+En Windows, desde PowerShell:
+
+```powershell
+py -m venv cv-env
+.\cv-env\Scripts\Activate.ps1
+```
+
+Para reactivar `cv-env` en otra terminal, ejecuta el comando de activación desde el directorio donde creaste el entorno. En un cuaderno o IDE, comprueba con `sys.executable` que el núcleo o intérprete pertenece a ese entorno: cambiar el directorio de trabajo no cambia el intérprete.
 
 ### 2. Instalar dependencias
 
 ```bash
-pip install --upgrade pip
-pip install opencv-python numpy matplotlib scikit-learn
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
-pip install ultralytics
+python -m pip install opencv-python numpy matplotlib
 ```
+
+Con estas bibliotecas basta para la práctica del Módulo 0. Para los módulos posteriores instala `scikit-learn` y `ultralytics` cuando lo indique el laboratorio. Para PyTorch y `torchvision`, utiliza el [selector oficial de instalación](https://pytorch.org/get-started/locally/) según tu sistema y dispositivo. Empieza con la opción de CPU si no necesitas aceleración; no uses una rueda CUDA en macOS ni en un equipo sin GPU NVIDIA.
+
+Si ya instalaste PyTorch y Ultralytics para las prácticas posteriores, puedes usar estas comprobaciones. Para la nivelación, pasa directamente a la imagen de prueba.
 
 ::: {.panel-tabset}
 ## Verificación
@@ -108,7 +127,7 @@ cv2.destroyAllWindows()
 ::: {.callout-note}
 ## ¿Dónde ejecutar código fuera de Colab?
 
-Si estás en un JupyterLab, VS Code con extensión Jupyter o un script `.py`, los ejemplos del curso funcionan igual. Solo evita `cv2.imshow` en entornos sin ventana (servidores, Colab); ahí usa `matplotlib` para visualizar:
+Los ejemplos del curso funcionan igual en JupyterLab, en VS Code con la extensión de Jupyter o en un script `.py`. Solo evita `cv2.imshow` en entornos sin ventana (servidores, Colab); ahí usa `matplotlib` para visualizar:
 
 ```python
 import matplotlib.pyplot as plt
@@ -119,11 +138,73 @@ plt.show()
 ```
 :::
 
+## Git y GitHub: registra una práctica que otro pueda repetir
+
+**Git** registra cambios en tu equipo; **GitHub** aloja copias del repositorio y permite revisarlas. Un `commit` no sube nada por sí solo. Haz este ejercicio en una **bifurcación propia** del [repositorio de prácticas](https://github.com/statick88/computer_vision_practicas), no en el repositorio del curso. Para la nivelación basta un `README.md` breve: no incluyas credenciales, entornos virtuales ni datasets.
+
+1. Clona tu bifurcación sustituyendo `TU-USUARIO` por tu nombre de usuario de GitHub. `git rev-parse --short HEAD` muestra la revisión desde la que partiste.
+
+```bash
+git clone https://github.com/TU-USUARIO/computer_vision_practicas.git
+cd computer_vision_practicas
+git rev-parse --short HEAD
+git switch -c nivelacion/diagnostico-color
+```
+
+2. Añade al `README.md` cómo ejecutaste la prueba, qué entorno usaste y la salida que observaste. Comprueba los cambios antes de registrarlos:
+
+```bash
+git status --short
+git diff -- README.md
+git add -- README.md
+git commit -m "docs: document the color diagnostic"
+git log -1 --oneline
+```
+
+3. Sube la rama **a tu bifurcación** con `git push -u origin nivelacion/diagnostico-color`. En GitHub, abre un pull request cuya **rama base también esté en tu bifurcación**. Revisa **Files changed**: solo debería aparecer el cambio del `README.md`. Puedes practicar el flujo en [GitHub Skills](https://github.com/skills/introduction-to-github) si no tienes una bifurcación del curso.
+
+## Jupyter Notebook, Spyder y VS Code
+
+| Herramienta | Qué configurar | Cómo comprobarlo |
+|---|---|---|
+| [Jupyter Notebook](https://jupyter-notebook.readthedocs.io/en/stable/notebook.html) | Con `cv-env` activo, instala `notebook` con `python -m pip install notebook` y abre `python -m notebook`. Selecciona el núcleo de ese entorno. | Ejecuta `import sys; print(sys.executable)` en una celda. Reinicia el núcleo y ejecuta todas las celdas desde el principio. |
+| [Spyder](https://docs.spyder-ide.org/current/faq.html) | Selecciona el intérprete de `cv-env` en las preferencias de Python y reinicia la consola. Si te pide `spyder-kernels`, usa la versión que indique Spyder. | Ejecuta la práctica como script e inspecciona `bgr.shape`, `bgr.dtype` y el píxel central en el explorador de variables. |
+| [VS Code](https://code.visualstudio.com/docs/datascience/jupyter-notebooks) | Instala las extensiones **Python** y **Jupyter**. Usa **Python: Select Interpreter** para scripts y el selector de núcleo para cuadernos. Si hace falta un núcleo local, instala `ipykernel` en `cv-env`. | Comprueba `sys.executable`. Con **Python Debugger**, coloca un punto de interrupción después de la conversión y compara ambos arreglos. |
+
+## Práctica de salida: diagnostica los canales de color {#practica-color}
+
+Antes de ejecutar, predice qué color mostraría Matplotlib si recibiera el arreglo original como RGB. La prueba es autónoma: crea una imagen en memoria, no descarga datos ni requiere cámara o GPU.
+
+```python
+import cv2
+import matplotlib.pyplot as plt
+import numpy as np
+
+bgr = np.zeros((32, 32, 3), dtype=np.uint8)
+bgr[8:24, 8:24] = (0, 0, 255)
+rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+
+print("Forma:", bgr.shape)
+print("Píxel BGR:", tuple(map(int, bgr[16, 16])))
+print("Píxel RGB:", tuple(map(int, rgb[16, 16])))
+
+figure, axes = plt.subplots(1, 2)
+for axis, image, title in zip(axes, (bgr, rgb), ("Sin convertir", "Convertida a RGB")):
+    axis.imshow(image)
+    axis.set_title(title)
+    axis.axis("off")
+plt.show()
+```
+
+**Comprueba tu ejecución:** la forma debe ser `(32, 32, 3)` en ambos casos. El píxel central pasa de `(0, 0, 255)` en BGR a `(255, 0, 0)` en RGB. Las dimensiones no cambian, pero en la figura el cuadrado de la derecha se ve rojo en lugar de azul.
+
+**Entrega:** reinicia el núcleo o abre una terminal limpia y repite la prueba. Cambia el cuadrado a azul sin modificar la conversión. En tu entrega, incluye el comando o núcleo utilizado, la salida y una explicación de qué cambió. Otra persona debe poder repetirlo siguiendo solo tu `README.md`.
+
 ## Convención de Código del Curso
 
 - Los nombres de variables, funciones, clases y archivos se escriben en **inglés**.
 - Los comentarios y textos didácticos se presentan en **español**.
-- Usa siempre `cv2.imread`, `cv2.cvtColor` y `cv2.imshow` sabiendo que OpenCV trabaja en **BGR**, no en RGB.
+- Al leer imágenes en color con `cv2.imread`, recuerda que OpenCV devuelve **BGR**, no RGB. Usa `cv2.imshow` solo si el entorno permite abrir ventanas. En Colab o en un entorno sin ventanas, convierte de BGR a RGB con `cv2.cvtColor` y muestra la imagen con Matplotlib.
 - Fija semillas aleatorias cuando compares experimentos:
 
 ```python
@@ -139,30 +220,40 @@ torch.manual_seed(seed)
 
 ## Preguntas de Comprensión
 
-::: {.callout-question collapse="true"}
+::: {.callout-question}
 ## ⭐ Pregunta 1
 
-¿Por qué OpenCV usa **BGR** en lugar de RGB y qué consecuencias prácticas tiene al pasar imágenes a modelos entrenados con librerías como PIL?
+Un clasificador espera imágenes RGB. Al cargar la misma foto con Pillow y con OpenCV, ambas matrices tienen la misma forma, pero el modelo cambia de predicción. ¿Qué prueba pequeña harías para distinguir un problema de orden de canales de un fallo del modelo? ¿Qué resultado confirmaría tu hipótesis?
 
-**Pista**: piensa en cómo se cargan imágenes con `cv2.imread` y con `PIL.Image.open`.
+<details>
+<summary>Ver respuesta</summary>
 
-**Respuesta**: OpenCV mantiene el orden BGR por razones históricas y de rendimiento. Los modelos entrenados con PIL/ImageNet esperan **RGB**. Si pasas una imagen BGR directamente al modelo, los colores se interpretan al revés y la precisión cae. Debes convertirla con `cv2.cvtColor(img, cv2.COLOR_BGR2RGB)`.
+Prueba con una imagen que contenga una zona roja uniforme. En esa zona, `PIL.Image.open(...).convert("RGB")` representa el rojo como `(255, 0, 0)`, mientras que `cv2.imread` lo representa como `(0, 0, 255)` porque devuelve los canales en orden BGR por defecto al leer una imagen en color. Conservar la misma forma no garantiza que los canales tengan el mismo significado.
+
+Convierte la imagen de OpenCV con `cv2.cvtColor(img, cv2.COLOR_BGR2RGB)` y comprueba que los valores de ese píxel coincidan. Después repite la inferencia con el mismo redimensionado y la misma normalización en ambos casos. Que los canales coincidan confirma la diferencia de orden; que las predicciones se alineen, manteniendo lo demás fijo, respalda que esa diferencia causó el cambio.
+
+</details>
 :::
 
-::: {.callout-question collapse="true"}
+::: {.callout-question}
 ## ⭐ Pregunta 2
 
-En Colab, ¿cómo activas la GPU y cómo verificas que PyTorch realmente la está usando? ¿Qué evidencia exacta devuelve cada comprobación?
+Colab muestra que seleccionaste una GPU. PyTorch la detecta, pero el tensor que acabas de crear sigue en la CPU. ¿Cómo distinguirías entre tener una GPU disponible y estar usándola en esa operación?
 
-**Respuesta**: Se activa desde `Entorno de ejecución` → `Cambiar tipo de entorno de ejecución` → `GPU (T4)`. Se verifica con `torch.cuda.is_available()` (devuelve `True`) y `torch.cuda.get_device_name(0)` (devuelve, por ejemplo, `Tesla T4`). Además, `torch.tensor([1.0]).to("cuda").device` devuelve `device(type='cuda', index=0)`.
+<details>
+<summary>Ver respuesta</summary>
+
+En `Entorno de ejecución` → `Cambiar tipo de entorno de ejecución` puedes seleccionar una GPU. Si `torch.cuda.is_available()` devuelve `True`, PyTorch detecta un dispositivo CUDA, pero eso no mueve los datos. Consulta `tensor.device` antes de operar: si devuelve `cpu`, el tensor sigue en la CPU. Luego muévelo con `tensor = tensor.to("cuda")`, ejecuta una operación sobre él y comprueba que el resultado indique `cuda:0` en su atributo `device`.
+
+</details>
 :::
 
 ## Desafío de Ingeniería (Anti-IA)
 
 ::: {.anti-ia-challenge}
-**CASO REAL**: Tu equipo tiene máquinas con Windows, macOS Apple Silicon y Linux con GPU NVIDIA. Necesitan un entorno reproducible para los laboratorios del curso.
+**CASO REAL**: Tu equipo tiene máquinas con Windows, macOS Apple Silicon y Linux con GPU NVIDIA. Necesita un entorno reproducible para los laboratorios del curso.
 
-Tu misión: propón una estrategia de entorno por sistema operativo que **evite conflictos de versiones** y explique cómo verificarías la instalación en cada uno. No copies un `requirements.txt` de internet sin justificar cada dependencia.
+Tu misión: propón una estrategia de entorno por sistema operativo que **evite conflictos de versiones** y explica cómo verificarías la instalación en cada uno. No copies un `requirements.txt` de internet sin justificar cada dependencia.
 
 **Premio**: la instalación limpia y reproducible será tu base para todo el curso.
 :::

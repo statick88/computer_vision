@@ -17,7 +17,7 @@ Glosario técnico con referencias cruzadas a las sesiones donde se cubre cada co
 
 ## C
 
-- **Canny (detector de bordes)**: Algoritmo de cuatro etapas (suavizado, gradiente, supresión de no-máximos, umbralización por histéresis) que produce bordes finos y bien localizados. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
+- **Canny (detector de bordes)**: Algoritmo de cuatro etapas (suavizado, gradiente, supresión de no máximos, umbralización por histéresis) que produce bordes finos y bien localizados. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
 - **CNN (Red Neuronal Convolucional)**: Arquitectura compuesta por capas convolucionales, de pooling y totalmente conectadas que aprende características jerárquicas de imágenes. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
 - **Contorno**: Curva continua de puntos que delimita la frontera de un objeto en una imagen binaria. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
 - **Convolución**: Operación que desliza un kernel sobre la imagen calculando productos punto a punto y sumas para producir un mapa de características. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
@@ -27,7 +27,7 @@ Glosario técnico con referencias cruzadas a las sesiones donde se cubre cada co
 
 - **Descriptor (feature descriptor)**: Representación numérica (ORB, SIFT, HOG) de un keypoint que permite comparar y emparejar características entre imágenes. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
 - **Dice (coeficiente de Dice)**: Métrica de solapamiento para segmentación, `2|A∩B| / (|A|+|B|)`, especialmente útil cuando las clases están desbalanceadas. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
-- **Dropout**: Técnica de regularización que desactiva aleatoriamente neuronas durante el entrenamiento para evitar sobreajuste. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
+- **Dropout**: Técnica de regularización que desactiva aleatoriamente neuronas durante el entrenamiento para evitar el sobreajuste. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
 
 ## E
 
@@ -59,7 +59,7 @@ Glosario técnico con referencias cruzadas a las sesiones donde se cubre cada co
 
 ## K
 
-- **Kernel (filtro)**: Matriz pequeña (p. ej. `3×3`) de pesos que se aplica mediante convolución o correlación cruzada. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+- **Kernel (filtro)**: Matriz pequeña (p. ej., `3×3`) de pesos que se aplica mediante convolución o correlación cruzada. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
 - **Keypoint (punto clave)**: Punto de interés de una imagen (esquina, mancha, borde) que es estable ante cambios de escala, rotación o iluminación. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
 
 ## L
@@ -106,17 +106,17 @@ Glosario técnico con referencias cruzadas a las sesiones donde se cubre cada co
 
 - **Segmentación semántica**: Asignación de una clase a cada píxel de la imagen, sin distinguir instancias individuales. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
 - **Segmentación de instancias**: Identificación y delineación de cada objeto individual, distinguiendo objetos de la misma clase. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
-- **Self-attention**: Atención donde consultas, llaves y valores provienen de la misma secuencia; permite a cada token relacionarse con todos los demás. → Ver: [Sesión 11](modulos/modulo5/sesion11.qmd)
+- **Self-attention**: Atención en la que las consultas, las llaves y los valores provienen de la misma secuencia; permite a cada token relacionarse con todos los demás. → Ver: [Sesión 11](modulos/modulo5/sesion11.qmd)
 - **SIFT (Scale-Invariant Feature Transform)**: Detector y descriptor invariante a escala y rotación; referencia clásica en feature matching. → Ver: [Sesión 2](modulos/modulo1/sesion2.qmd)
 - **Softmax**: Función que convierte un vector de puntuaciones en una distribución de probabilidad. → Ver: [Sesión 3](modulos/modulo2/sesion3.qmd)
 - **Stride**: Desplazamiento del kernel en cada paso de una convolución; un stride mayor reduce la resolución de salida. → Ver: [Sesión 4](modulos/modulo2/sesion4.qmd)
 
 ## T
 
-- **Tracker**: Algoritmo que asigna y mantiene una identidad a cada objeto detectado a lo largo del tiempo (p. ej. SORT, ByteTrack). → Ver: [Sesión 10](modulos/modulo4/sesion10.qmd)
+- **Tracker**: Algoritmo que asigna y mantiene una identidad a cada objeto detectado a lo largo del tiempo (p. ej., SORT, ByteTrack). → Ver: [Sesión 10](modulos/modulo4/sesion10.qmd)
 - **Transfer Learning (aprendizaje por transferencia)**: Reutilizar un modelo entrenado en una tarea grande (ImageNet) como punto de partida para una tarea nueva. → Ver: [Sesión 5](modulos/modulo2/sesion5.qmd)
-- **Umbralización (thresholding)**: Conversión de una imagen en binaria comparando sus intensidades contra un umbral; puede ser global, de Otsu o adaptativa. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
-- **U-Net**: Arquitectura encoder–decoder con conexiones de salto (*skip connections*) para segmentación de imágenes médicas y general. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
+- **Umbralización (thresholding)**: Conversión de una imagen en binaria comparando sus intensidades con un umbral; puede ser global, de Otsu o adaptativa. → Ver: [Sesión 1](modulos/modulo1/sesion1.qmd)
+- **U-Net**: Arquitectura encoder–decoder con conexiones de salto (*skip connections*) para segmentación de imágenes médicas y para segmentación general. → Ver: [Sesión 9](modulos/modulo4/sesion9.qmd)
 
 ## V
 

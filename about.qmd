@@ -1,13 +1,13 @@
 # Acerca de este Curso {.unnumbered}
 
-**Especialización en Computer Vision** está diseñado para quienes quieren dominar la visión por computador con metodologías de ingeniería de software. Basado en la metodología **Statick: 90% práctico, 100% aplicable**, el curso combina fundamentos conceptuales profundos con implementación real en OpenCV, PyTorch y Ultralytics YOLO.
+El curso **Especialización en Computer Vision** está diseñado para quienes quieren dominar la visión por computador con metodologías de ingeniería de software. Basado en la metodología **Statick: 90% práctico, 100% aplicable**, el curso combina fundamentos conceptuales profundos con implementación real en OpenCV, PyTorch y Ultralytics YOLO.
 
 ## Objetivo Formativo
 
 Al completar el curso, el estudiante será capaz de:
 
 - Diseñar y ejecutar **pipelines clásicos** de procesamiento de imágenes con OpenCV.
-- Explicar y aplicar **diseño, entrenamiento y evaluación** de CNN con PyTorch.
+- Explicar y aplicar el **diseño, el entrenamiento y la evaluación** de CNN con PyTorch.
 - **Entrenar y desplegar** detectores YOLO sobre datasets personalizados.
 - Implementar **segmentación**, **tracking** y **análisis de video** con criterio de ingeniería.
 - Evaluar la pertinencia de **Vision Transformers** y sistemas **multimodales** en problemas reales.
@@ -18,7 +18,7 @@ Cada sesión utiliza una pedagogía activa:
 
 - **Preguntas guía** antes de cada bloque conceptual.
 - **Analogías y diagramas** para reducir la carga cognitiva.
-- **Código comentado** de mínimo a avanzado.
+- **Código comentado** de lo más básico a lo más avanzado.
 - **Errores comunes** documentados explícitamente.
 - **Retos anti-IA** que exigen razonamiento propio y transferencia de conocimiento.
 - **Autoevaluación** con respuestas colapsables.
@@ -28,7 +28,7 @@ Cada sesión utiliza una pedagogía activa:
 **Diego Medardo Saavedra García**  
 FullStack Developer | Ethical Hacker | Docente Universitario | Estudiante de Máster
 
-Con más de 10 años de experiencia en desarrollo de software y educación técnica, Diego ha creado este curso con un enfoque en **Arquitectura Limpia**, **Testing**, **Seguridad** y **Pensamiento Crítico**. Su objetivo es formar no solo programadores, sino **Ingenieros** capaces de construir soluciones de visión por computador confiables.
+Con más de 10 años de experiencia en desarrollo de software y educación técnica, Diego ha creado este curso con un enfoque en **Arquitectura Limpia**, **Testing**, **Seguridad** y **Pensamiento Crítico**. Su objetivo es formar no solo programadores, sino **ingenieros** capaces de construir soluciones de visión por computador confiables.
 
 ### CV y Portafolio
 

@@ -28,28 +28,30 @@ book:
     - part: "Introducción al Curso"
       chapters:
         - about.qmd
-        - SETUP.qmd
         - glosario.qmd
         - licencia.qmd
-    - part: "Módulo 1 - Fundamentos de Computer Vision"
+    - part: "Módulo 0 - Nivelación"
+      chapters:
+        - SETUP.qmd
+    - part: "Módulo 1 - Fundamentos y Procesamiento Computacional de Imágenes"
       chapters:
         - modulos/modulo1/sesion1.qmd
         - modulos/modulo1/sesion2.qmd
-    - part: "Módulo 2 - Deep Learning y CNNs"
+    - part: "Módulo 2 - Deep Learning para Computer Vision"
       chapters:
         - modulos/modulo2/sesion3.qmd
         - modulos/modulo2/sesion4.qmd
         - modulos/modulo2/sesion5.qmd
-    - part: "Módulo 3 - Object Detection y YOLO"
+    - part: "Módulo 3 - Detección y Reconocimiento Avanzado de Objetos"
       chapters:
         - modulos/modulo3/sesion6.qmd
         - modulos/modulo3/sesion7.qmd
         - modulos/modulo3/sesion8.qmd
-    - part: "Módulo 4 - Segmentación y Video Analytics"
+    - part: "Módulo 4 - Segmentación y Análisis Inteligente de Video"
       chapters:
         - modulos/modulo4/sesion9.qmd
         - modulos/modulo4/sesion10.qmd
-    - part: "Módulo 5 - Vision Transformers e IA Multimodal"
+    - part: "Módulo 5 - Computer Vision de Nueva Generación"
       chapters:
         - modulos/modulo5/sesion11.qmd
         - modulos/modulo5/sesion12.qmd

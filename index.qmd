@@ -12,24 +12,26 @@ No aprenderás solo a llamar funciones. Aprenderás a **entender los fundamentos
 
 ## Mapa del Curso
 
-El curso está organizado en **5 módulos** y **12 sesiones**:
+El curso comienza con un **Módulo 0 de nivelación** y continúa con **5 módulos temáticos** y **12 sesiones**:
 
 | Módulo | Sesiones | Temas centrales |
 |--------|----------|-----------------|
-| **Módulo 1** — Fundamentos de Computer Vision | S1 · S2 | Píxeles, color, filtros, morfología, características locales, feature matching |
-| **Módulo 2** — Deep Learning y CNNs | S3 · S4 · S5 | Redes neuronales, backpropagation, CNN, transfer learning y fine-tuning |
-| **Módulo 3** — Object Detection y YOLO | S6 · S7 · S8 | Bounding boxes, IoU, NMS, mAP, R-CNN/Faster R-CNN, YOLO en tiempo real y entrenamiento personalizado |
-| **Módulo 4** — Segmentación y Video Analytics | S9 · S10 | Segmentación semántica e instancias, U-Net, tracking multiobjeto, conteo y trayectorias |
-| **Módulo 5** — Vision Transformers e IA Multimodal | S11 · S12 | Atención, ViT, comparación CNN vs ViT, vision-language, VQA, casos empresariales |
+| **[Módulo 0 — Nivelación](SETUP.qmd)** | Práctica inicial | Git, GitHub, Colab y entornos locales; diagnóstico de canales de color |
+| **Módulo 1** — Fundamentos y Procesamiento Computacional de Imágenes | S1 · S2 | Píxeles, color, filtros, morfología, características locales, feature matching |
+| **Módulo 2** — Deep Learning para Computer Vision | S3 · S4 · S5 | Redes neuronales, backpropagation, CNN, transfer learning y fine-tuning |
+| **Módulo 3** — Detección y Reconocimiento Avanzado de Objetos | S6 · S7 · S8 | Bounding boxes, IoU, NMS, mAP, R-CNN/Faster R-CNN, YOLO en tiempo real y entrenamiento personalizado |
+| **Módulo 4** — Segmentación y Análisis Inteligente de Video | S9 · S10 | Segmentación semántica y de instancias, U-Net, tracking multiobjeto, conteo y trayectorias |
+| **Módulo 5** — Computer Vision de Nueva Generación | S11 · S12 | Atención, ViT, comparación CNN vs ViT, vision-language, VQA, casos empresariales |
 
 ## Ruta de Aprendizaje
 
-```mermaid
+```{mermaid}
+%%| fig-alt: "Ruta de cinco módulos: desde OpenCV clásico hasta visión multimodal."
 flowchart LR
-    A[Módulo 1<br/>OpenCV clásico] --> B[Módulo 2<br/>CNNs con PyTorch]
-    B --> C[Módulo 3<br/>Detección con YOLO]
-    C --> D[Módulo 4<br/>Segmentación y Tracking]
-    D --> E[Módulo 5<br/>ViT y Multimodal]
+    A["Módulo 1<br/>OpenCV clásico"] --> B["Módulo 2<br/>CNN con PyTorch"]
+    B --> C["Módulo 3<br/>Detección con YOLO"]
+    C --> D["Módulo 4<br/>Segmentación y seguimiento"]
+    D --> E["Módulo 5<br/>ViT y visión multimodal"]
 ```
 
 Cada módulo combina teoría conceptual, código ejecutable y un laboratorio práctico. Al finalizar el curso habrás construido un **proyecto integrador** que aplica detección, seguimiento y análisis sobre video real.
@@ -48,7 +50,7 @@ Cada sesión sigue un patrón pedagógico consistente:
 
 1. **Contexto y pregunta guía** — por qué importa el tema.
 2. **Fundamentos conceptuales** — analogías, diagramas y formulación técnica.
-3. **Código comentado** — ejemplos ejecutables de mínimo a avanzado.
+3. **Código comentado** — ejemplos ejecutables de los más básicos a los más avanzados.
 4. **Errores comunes** — qué evitar y por qué.
 5. **Conexiones** — cómo se relaciona con otras sesiones.
 6. **Preguntas de comprensión** — autoevaluación antes de continuar.
@@ -76,4 +78,4 @@ Cada sesión sigue un patrón pedagógico consistente:
 
 ## Créditos y Licencia
 
-Este curso fue creado por **Diego Saavedra García** con la metodología **Statick: 90% práctico, 100% aplicable**. Consulta los [licencia y términos de uso](licencia.qmd) y [acerca del autor](about.qmd).
+Este curso fue creado por **Diego Saavedra García** con la metodología **Statick: 90% práctico, 100% aplicable**. Consulta la sección de [licencia y términos de uso](licencia.qmd) y la sección [acerca del autor](about.qmd).
