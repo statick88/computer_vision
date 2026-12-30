@@ -10,7 +10,7 @@ draft: false
 **Sesión relacionada**: [Sesión 4 — Diseño y Entrenamiento de CNN](../modulos/modulo2/sesion4.qmd)  
 **Sesiones de apoyo**: [Sesión 3 — DNN, Gradient Descent y Backpropagation](../modulos/modulo2/sesion3.qmd)
 
-**Herramientas**: Python, PyTorch, torchvision, NumPy, Matplotlib  
+**Herramientas**: Python, PyTorch, OpenCV, NumPy, Matplotlib, scikit-learn\
 **Tiempo estimado**: 3–4 horas  
 **Entorno**: Google Colab con GPU (recomendado) o CPU local
 
@@ -37,7 +37,7 @@ Al finalizar este laboratorio, serás capaz de:
 - PyTorch instalado con torchvision.
 
 ```bash
-pip install torch torchvision numpy matplotlib scikit-learn
+pip install torch torchvision numpy matplotlib scikit-learn opencv-python
 ```
 
 ```python
@@ -52,7 +52,7 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 Usar formas geométricas elimina la dependencia de descargas y te deja razonar sobre el error: sabes exactamente qué separa cada clase.
 
 ```python
-import math
+import cv2
 import numpy as np
 import torch
 import torch.nn as nn
@@ -78,7 +78,6 @@ def draw_shape(img_size, kind, rng):
             max(cx - r, 0):min(cx + r, img_size)] = 255
     else:              # triangulo
         pts = np.array([[cx, cy - r], [cx - r, cy + r], [cx + r, cy + r]], np.int32)
-        import cv2
         cv2.fillPoly(img, [pts], 255)
 
     img = cv2.GaussianBlur(img, (3, 3), 0.8)
@@ -127,16 +126,19 @@ val_ds   = ShapesDataset(X_val, y_val)
 test_ds  = ShapesDataset(X_test, y_test)
 
 BATCH_SIZE = 32
-train_dl = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=0)
+def make_train_loader(seed=0):
+    return DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True,
+                      num_workers=0, generator=torch.Generator().manual_seed(seed))
+
 val_dl   = DataLoader(val_ds, batch_size=BATCH_SIZE, shuffle=False)
 test_dl  = DataLoader(test_ds, batch_size=BATCH_SIZE, shuffle=False)
 
-xb, yb = next(iter(train_dl))
+xb, yb = next(iter(make_train_loader()))
 print("batch:", xb.shape, yb.shape)
 print("rango:", xb.min().item(), xb.max().item())
 ```
 
-**Pregunta guiada**: ¿por qué `shuffle=True` solo en entrenamiento? Piensa qué pasaría si el `DataLoader` de validación barajara las etiquetas: no rompe nada, pero pierdes la reproducibilidad del orden al comparar experimentos.
+**Pregunta guiada**: ¿por qué `shuffle=True` solo en entrenamiento? Barajar cambia el orden de los pares imagen–etiqueta, no su correspondencia. En evaluación conservamos el orden para ubicar errores por índice. Cada corrida crea un generador de muestreo con la misma semilla.
 
 ## Paso 3 — Diseño de la CNN
 
@@ -176,7 +178,7 @@ n_params = sum(p.numel() for p in model.parameters())
 print(f"parámetros: {n_params:,}")
 ```
 
-**Verificación**: `136,131` parámetros. Si obtienes otro número, revisa `conv_block` y el `Linear(32, 3)`.
+**Verificación**: `4,995` parámetros: 192 en el primer bloque, 4,704 en el segundo y 99 en `Linear(32, 3)`. `BatchNorm2d` aporta un peso y un sesgo por canal.
 
 ## Paso 4 — Bucle de entrenamiento con early stopping
 
@@ -232,7 +234,7 @@ def fit(model, train_dl, val_dl, epochs=20, lr=1e-3, patience=4,
               f"val_loss={history['val_loss'][-1]:.4f} acc={history['val_acc'][-1]:.3f}")
 
         # --- early stopping ---
-        if history["val_loss"][-1] < best_loss - 1e-4:
+        if history["val_loss"][-1] < best_loss:
             best_loss = history["val_loss"][-1]
             best_state = copy.deepcopy(model.state_dict())
             epochs_no_improve = 0
@@ -246,10 +248,10 @@ def fit(model, train_dl, val_dl, epochs=20, lr=1e-3, patience=4,
     return model, history
 
 torch.manual_seed(0)
-model, history = fit(ShapeCNN(), train_dl, val_dl, epochs=20, lr=1e-3, device=device)
+model, history = fit(ShapeCNN(), make_train_loader(), val_dl, epochs=20, lr=1e-3, device=device)
 ```
 
-**Verificación**: la validación debe superar el 95% en pocas épocas. Si no lo logra, verifica la normalización `[-1, 1]` del Paso 1 y que el dataset no esté vacío.
+**Verificación**: comprueba que las curvas reflejan aprendizaje y que se restaura en memoria la primera época de menor pérdida de validación. El 95% de exactitud es una referencia, no una garantía.
 
 ## Paso 5 — Curvas de aprendizaje: diagnosticar overfitting
 
@@ -273,9 +275,11 @@ def plot_history(history, title="Curvas de aprendizaje"):
 plot_history(history, "CNN base (sin regularización)")
 ```
 
-**Interpreta**: la brecha entre `train_acc` y `val_acc` es la señal de overfitting. Si ambas curvas suben juntas y la validación se estabiliza, el modelo está saturado en capacidad, no sobreajustado: son problemas distintos con soluciones distintas.
+**Interpreta**: una pérdida de validación que sube mientras la de entrenamiento baja es una señal de sobreajuste. Una meseta de ambas curvas no prueba que falte capacidad: también puede indicar un problema de optimización.
 
 ## Paso 6 — Evaluación en test y matriz de confusión
+
+Usa primero validación para analizar los errores del modelo base. Reserva la evaluación en test para el candidato elegido en el Paso 7.
 
 ```python
 from sklearn.metrics import confusion_matrix, classification_report
@@ -291,12 +295,13 @@ def evaluate(model, dl, device="cpu"):
             all_labels.append(yb)
     return torch.cat(all_preds).numpy(), torch.cat(all_labels).numpy()
 
-preds, labels = evaluate(model, test_dl, device)
-acc = (preds == labels).mean()
-print(f"test accuracy: {acc:.4f}")
-print(classification_report(labels, preds, target_names=CLASSES))
+preds, labels = evaluate(model, val_dl, device)
+print(f"exactitud en validación: {(preds == labels).mean():.4f}")
+class_ids = list(range(len(CLASSES)))
+print(classification_report(labels, preds, labels=class_ids,
+                            target_names=CLASSES, zero_division=0))
 
-cm = confusion_matrix(labels, preds)
+cm = confusion_matrix(labels, preds, labels=class_ids)
 print("matriz de confusión (filas=real, columnas=predicho):")
 print(cm)
 ```
@@ -316,21 +321,25 @@ configs = [
 ]
 
 results = []
+best_name, best_model, best_acc = None, None, -1.0
 for name, model_kwargs, fit_kwargs in configs:
     torch.manual_seed(0)
     m = ShapeCNN(**model_kwargs)
-    m, h = fit(m, train_dl, val_dl, epochs=20, lr=1e-3,
+    m, h = fit(m, make_train_loader(), val_dl, epochs=20, lr=1e-3,
                device=device, **fit_kwargs)
 
-    p, l = evaluate(m, test_dl, device)
-    gap = max(h["train_acc"]) - max(h["val_acc"])
-    results.append((name, max(h["val_acc"]), (p == l).mean(), gap))
-    print(f"{name:14s} val={max(h['val_acc']):.3f} test={(p == l).mean():.3f} gap={gap:+.3f}")
+    epoch = min(range(len(h["val_loss"])), key=h["val_loss"].__getitem__)
+    val_acc = h["val_acc"][epoch]
+    gap = h["train_acc"][epoch] - val_acc
+    results.append((name, val_acc, gap))
+    if val_acc > best_acc:
+        best_name, best_model, best_acc = name, m, val_acc
+    print(f"{name:14s} val={val_acc:.3f} gap={gap:+.3f}")
 ```
 
 `fit` ya recibe `weight_decay` y lo pasa a Adam, no al modelo. Si la configuración no especifica este argumento, se usa `0.0`.
 
-**Verificación**: `dropout 0.3` debe reducir el gap train-val, y con 1800 muestras sintéticas fáciles el efecto sobre test será pequeño. Si el gap no cambia, revisa que `Dropout` esté realmente en `classifier` y que `model.train()` se ejecute.
+**Regla de selección:** compara la exactitud de validación en la época restaurada (menor pérdida de validación) de cada configuración. En caso de empate, conserva la primera en `configs`. La brecha usa las métricas de una misma época. Observa si el dropout cambia la brecha; reducirla no implica por sí solo que aumente la exactitud de validación.
 
 ## Paso 8 — Visualizar feature maps
 
@@ -362,12 +371,19 @@ def show_feature_maps(model, image, layer_name="features"):
     plt.tight_layout(); plt.show()
 
 idx = 0
-show_feature_maps(model, X_test[idx])
-plt.imshow(X_test[idx, 0].numpy(), cmap="gray")
-plt.title(f"entrada — etiqueta: {CLASSES[y_test[idx]]}"); plt.axis("off"); plt.show()
+show_feature_maps(model, X_val[idx])
+plt.imshow(X_val[idx, 0].numpy(), cmap="gray")
+plt.title(f"entrada — etiqueta: {CLASSES[y_val[idx]]}"); plt.axis("off"); plt.show()
 ```
 
-**Observa**: las primeras capas responden a bordes y contraste local; las capas profundas responden a patrones más globales. Si todos los canales se ven idénticos, el modelo colapsó (learning rate demasiado alto o datos sin variación).
+**Observa**: las primeras capas responden a bordes y contraste local; las capas profundas responden a patrones más globales. Si muchos canales se ven idénticos, compara activaciones de varias imágenes y revisa las curvas antes de diagnosticar un fallo.
+
+**Prueba final.** Cuando cierres la comparación, evalúa solo el candidato elegido. No uses este resultado para cambiar la configuración.
+
+```python
+test_preds, test_labels = evaluate(best_model, test_dl, device)
+print(f"Exactitud final en prueba ({best_name}): {(test_preds == test_labels).mean():.4f}")
+```
 
 ## Entregables y rúbrica
 
@@ -375,8 +391,8 @@ Entrega `lab3_cnn_<tunombre>.ipynb` con:
 
 1. **Justificación del diseño**: tabla `capa | salida | parámetros | propósito` para cada bloque de `ShapeCNN`. Explica por qué `AdaptiveAvgPool2d` en lugar de `Flatten` con tamaño fijo.
 2. **Curvas de aprendizaje**: las dos gráficas (loss y accuracy) del modelo base con early stopping, indicando en qué época se detuvo y por qué.
-3. **Experimento de regularización**: tabla con las cuatro configuraciones (`val_acc`, `test_acc`, `gap`) y un párrafo que explique cuál funcionó y por qué.
-4. **Análisis de errores**: matriz de confusión del modelo base y al menos dos imágenes mal clasificadas con tu hipótesis de la causa.
+3. **Experimento de regularización**: tabla con las cuatro configuraciones (`val_acc`, `gap`), explicación de la elección y exactitud en prueba reportada por separado para el modelo elegido.
+4. **Análisis de errores**: matriz de confusión del modelo base en validación y dos imágenes mal clasificadas con una hipótesis de la causa (si hay menos de dos errores, documenta los que encuentres).
 5. **Feature maps**: la figura del Paso 8 con una interpretación de 3–5 líneas sobre qué detecta cada canal.
 
 | Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |

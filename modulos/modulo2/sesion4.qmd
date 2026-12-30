@@ -274,7 +274,7 @@ for row in range(3):
 plt.tight_layout(); plt.show()
 ```
 
-**Observa:** las tres clases tienen el mismo tamaño y proporción, pero ruido, traslación, escala y rotación aleatorios. Un clasificador por reglas (como en la Sesión 2) sufriría con la rotación del cuadrado y la escala; una CNN debe aprender la forma.
+**Observa:** el conjunto completo tiene igual número de imágenes por clase y una resolución fija; las formas varían en ruido, traslación, escala y rotación. La partición después de barajar no garantiza el mismo número por clase en cada split. Un clasificador por reglas (como en la Sesión 2) sufriría con la rotación del cuadrado y la escala; una CNN debe aprender la forma.
 
 ### Paso 2 — Dataset, transformaciones y DataLoader
 
@@ -354,7 +354,7 @@ print(f"Parámetros totales: {n_params:,}")              # 136,131
 print("Salida de features:", model.features(torch.randn(4, 1, 32, 32)).shape)  # (4, 32, 8, 8)
 ```
 
-**Observa y verifica:** la convolución 1 tiene $1 \cdot 16 \cdot 9 + 16 = 160$ parámetros; la convolución 2, $16 \cdot 32 \cdot 9 + 32 = 4\,640$; la capa lineal oculta, $2048 \cdot 64 + 64 = 131\,136$; la salida, $64 \cdot 3 + 3 = 195$. Total: $136\,131$. La mayor parte de los parámetros está en la capa densa final, no en las convoluciones.
+**Observa y verifica:** la convolución 1 tiene $1 \cdot 16 \cdot 9 + 16 = 160$ parámetros; la convolución 2, $16 \cdot 32 \cdot 9 + 32 = 4\,640$; la capa lineal oculta, $2048 \cdot 64 + 64 = 131\,136$; la salida, $64 \cdot 3 + 3 = 195$. Total: $136\,131$. La mayor parte de los parámetros está en la capa densa oculta, no en las convoluciones ni en la salida.
 
 ### Paso 4 — Ciclo de entrenamiento y evaluación
 
@@ -485,7 +485,8 @@ for name, cfg in experiments.items():
     torch.manual_seed(0)
     tf = train_tf if cfg["aug"] else None
     tr_loader = DataLoader(ShapesDataset(X_train, y_train, tf),
-                           batch_size=BATCH, shuffle=True)
+                           batch_size=BATCH, shuffle=True,
+                           generator=torch.Generator().manual_seed(0))
     net = ShapeCNN(dropout=cfg["dropout"]).to(device)
     hist = fit(net, tr_loader, val_loader, epochs=15,
                weight_decay=cfg["weight_decay"], device=device)
@@ -513,7 +514,7 @@ print(f"Exactitud final en prueba ({best_name}): {test_acc:.3f}")
 
 ### Paso 7 — Reflexión
 
-1. ¿Cuántos parámetros tendría un MLP con una capa oculta de 128 neuronas sobre la imagen aplanada ($1024 \to 128 \to 3$) frente a la CNN de 136 mil? ¿Dónde está concentrada la reducción de parámetros y qué propiedad de la imagen la hace posible?
+1. ¿Cuántos parámetros tendría un MLP con una capa oculta de 128 neuronas sobre la imagen aplanada ($1024 \to 128 \to 3$) frente a la CNN de 136 mil? ¿En qué capas sí se ahorran parámetros gracias a compartir filtros entre posiciones? ¿Por qué ese ahorro no garantiza que la CNN completa tenga menos parámetros que este MLP?
 2. ¿Por qué la evaluación de validación debe hacerse con `model.eval()` y `torch.no_grad()`? ¿Qué cambiaría en los resultados si se olvidara `eval()`?
 3. Supón que el entrenamiento alcanza 0.99 de exactitud y la validación, 0.75. ¿Qué técnicas aplicarías en qué orden y qué evidencia recogerías para saber cuál funcionó? ¿Y si ambos fueran 0.60?
 
@@ -523,7 +524,7 @@ print(f"Exactitud final en prueba ({best_name}): {test_acc:.3f}")
 
 <div class="anti-ia-challenge">
 
-**Consigna.** Partiendo del clasificador de formas de la práctica guiada, **mejora la exactitud de validación en al menos 5 puntos porcentuales** respecto al baseline, sin usar modelos preentrenados ni bibliotecas de AutoML.
+**Consigna.** Partiendo del clasificador de formas de la práctica guiada, intenta **mejorar la exactitud de validación en 5 puntos porcentuales** respecto al baseline, sin usar modelos preentrenados ni bibliotecas de AutoML. Si el baseline supera el 95 % o no alcanzas la mejora, documenta el margen disponible y la diferencia observada sin cambiar la partición.
 
 1. Escribe al menos **cuatro hipótesis** de mejora (por ejemplo: una capa convolucional adicional, kernel $5 \times 5$, `BatchNorm2d`, un scheduler de tasa de aprendizaje, una política distinta de augmentation, mayor número de filtros). Cada hipótesis debe predecir el efecto esperado y la razón técnica.
 2. Diseña **un experimento controlado por hipótesis**: misma partición, misma semilla, mismo número de épocas, cambiando solo la variable estudiada. Antes de entrenar, fija la semilla principal y el orden de las configuraciones. Compara solo entrenamiento y validación en la tabla. Aplica la regla del paso 6: mayor exactitud de validación sin redondear, con desempate por primera época y primera configuración en el orden fijado.
@@ -575,7 +576,7 @@ Una CNN entrenada desde cero con pocos datos aprende lo que hay en esos datos. E
     <summary>Ver respuestas</summary>
     1. Dimensión: ⌊(28 + 2·2 − 5)/2⌋ + 1 = ⌊27/2⌋ + 1 = 13 + 1 = 14, es decir, 14 × 14 × 8 (hay 8 mapas porque hay 8 filtros). Parámetros: (5·5·3 + 1)·8 = (75 + 1)·8 = 608.<br>
     2. El max pooling calcula el máximo dentro de cada ventana 2×2. Si una activación fuerte (por ejemplo un borde) se desplaza un píxel dentro de la misma ventana, el máximo sigue siendo el mismo valor; solo si cruza el límite de la ventana cambia. Así la respuesta se vuelve localmente invariante a traslaciones pequeñas, además de reducir la resolución a la mitad.<br>
-    3. Es sobreajuste: el modelo memoriza el entrenamiento y pierde capacidad de generalizar; la pérdida de validación ascendente es la señal clásica. Acciones: (a) aplicar regularización (Data Augmentation, dropout, weight decay), (b) usar early stopping quedándote con el checkpoint de mejor exactitud de validación, (c) reducir la capacidad del modelo o conseguir más datos de entrenamiento. También puedes revisar que las transformaciones de augmentation no se estén aplicando a validación.
+    3. Es sobreajuste: el modelo memoriza el entrenamiento y pierde capacidad de generalizar; la pérdida de validación ascendente es la señal clásica. Acciones: (a) aplicar regularización (Data Augmentation, dropout, weight decay), (b) usar early stopping conservando el checkpoint de menor pérdida de validación si esa es la métrica que estás vigilando, (c) reducir la capacidad del modelo o conseguir más datos de entrenamiento. También puedes revisar que las transformaciones de augmentation no se estén aplicando a validación.
   </details>
 </div>
 ```

@@ -32,7 +32,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 1. **Explicar** los avances de VGG, ResNet, MobileNet y EfficientNet, identificando el problema de diseño que resuelve cada uno (profundidad, conexiones residuales, convoluciones separables en profundidad, escalamiento compuesto).
 2. **Aplicar** Transfer Learning con modelos preentrenados de `torchvision`, distinguiendo **feature extraction** (extractor congelado) de **fine-tuning** y sabiendo qué capas descongelar según el tamaño y la similitud del dominio.
-3. **Comparar** configuraciones de congelamiento y tasas de aprendizaje midiendo exactitud, tiempo de entrenamiento y número de parámetros entrenables.
+3. **Comparar** configuraciones de congelamiento y tasas de aprendizaje midiendo exactitud de validación, latencia de inferencia y número de parámetros entrenables.
 4. **Evaluar** arquitecturas candidatas por precisión frente a costo (parámetros, latencia, tamaño del modelo) y **justificar** la elección para un caso de despliegue concreto.
 
 </div>
@@ -80,14 +80,14 @@ $$y = F(x) + x$$
 
 </div>
 
-Donde $F(x)$ es el bloque convolucional. La red aprende una **corrección** $F(x)$ sobre la identidad, no la transformación completa. Si $F=0$, el bloque es la identidad y agregar capas no puede empeorar; el gradiente fluye directamente por el atajo. ResNet-50 tiene ~25 millones de parámetros y es una de las bases más usadas para transfer learning.
+Donde $F(x)$ es el bloque convolucional. La red aprende una **corrección** $F(x)$ sobre la identidad, no la transformación completa. En la ecuación anterior, si $F=0$ y el atajo es la identidad, la suma devuelve $x$. El atajo ofrece una ruta directa para el gradiente; no garantiza que una red más profunda generalice mejor. ResNet-50 tiene ~25 millones de parámetros y es una de las bases más usadas para transfer learning.
 
 **MobileNet y convoluciones separables en profundidad.** Una convolución estándar cuesta $k^2 \cdot C_{\text{in}} \cdot C_{\text{out}}$. La **depthwise separable convolution** la divide en dos:
 
 1. **Depthwise**: una convolución $k \times k$ por canal independiente (no mezcla canales): parámetros $k^2 \cdot C_{\text{in}}$.
 2. **Pointwise**: una convolución $1 \times 1$ que mezcla canales: parámetros $C_{\text{in}} \cdot C_{\text{out}}$.
 
-El costo total baja de $k^2 C_{\text{in}} C_{\text{out}}$ a $k^2 C_{\text{in}} + C_{\text{in}} C_{\text{out}}$. Para $k=3$, $C_{\text{in}}=C_{\text{out}}=128$: $147\,456$ frente a $165\,888$, una reducción de ~8–9 veces (y en $k=3$ con más canales la razón se acerca a 9). MobileNetV2/V3 además usan expansión $1 \times 1$ → depthwise → reducción $1 \times 1$ y son la base de modelos en móviles y edge.
+El costo total baja de $k^2 C_{\text{in}} C_{\text{out}}$ a $k^2 C_{\text{in}} + C_{\text{in}} C_{\text{out}}$. Para $k=3$, $C_{\text{in}}=C_{\text{out}}=128$: $147\,456$ frente a $17\,536$, unas 8.4 veces menos pesos (sin contar sesgos) (y en $k=3$ con más canales la razón se acerca a 9). MobileNetV2/V3 además usan expansión $1 \times 1$ → depthwise → reducción $1 \times 1$ y son la base de modelos en móviles y edge.
 
 **EfficientNet y escalamiento compuesto.** Para hacer más grande una red se podía aumentar profundidad (capas), ancho (canales) o resolución de entrada, pero la ganancia es mayor si se escalan **las tres a la vez** con coeficientes controlados por un único parámetro $\phi$: profundidad $1.2^\phi$, ancho $1.1^\phi$, resolución $1.15^\phi$ (EfficientNet-B0). EfficientNet-B0 logra superar a VGG/MobileNet con 5.3 millones de parámetros.
 
@@ -119,6 +119,7 @@ for p in model.parameters():
     p.requires_grad = False
 
 # 3. Reemplazar la cabeza por la de la nueva tarea
+num_classes = 3
 model.fc = nn.Linear(model.fc.in_features, num_classes)
 ```
 
@@ -126,10 +127,10 @@ Detalles que importan:
 
 - **Congelar** es poner `requires_grad = False`; el optimizador puede recibir solo los parámetros que sí se entrenan: `torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=1e-3)`. Aunque se use `model.parameters()`, `requires_grad=False` impide actualizarlos.
 - **Reemplazar la cabeza**: la capa final original predice 1000 clases de ImageNet. Se sustituye por una nueva con `out_features = num_classes` (o por una secuencia `Dropout → Linear`).
-- **BatchNorm en modelos congelados**: si el backbone está en evaluación (`model.eval()` de los módulos congelados), sus estadísticas $\mu, \sigma$ no cambian. En PyTorch el modo train/eval es por módulo; en fine-tuning completo recuerda que las BN actualizan sus estadísticas con cada lote.
+- **BatchNorm en modelos congelados**: si el backbone está en evaluación (`model.eval()` de los módulos congelados), su media y varianza acumuladas no cambian. En PyTorch el modo train/eval es por módulo; en fine-tuning completo recuerda que las BN actualizan sus estadísticas con cada lote.
 - **Tasa de aprendizaje diferencial** en fine-tuning: el backbone usa un LR pequeño (p. ej., $10^{-5}$ o $10^{-4}$) para no destruir lo aprendido; la cabeza nueva usa uno mayor ($10^{-3}$). Se logra con grupos de parámetros en el optimizador.
 
-**Normalización de entrada.** Un modelo preentrenado espera exactamente las transformaciones con las que se entrenó (tamaño de imagen, rango y media/desviación por canal). Si cambian, las estadísticas de entrada no coinciden con las que las capas aprendieron y la exactitud se derrumba incluso sin reentrenar. Para los modelos de `torchvision` ImageNet, la convención es redimensionar a $224 \times 224$ y normalizar con `mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`.
+**Normalización de entrada.** Usa `weights.transforms()` para consultar el preprocesado de inferencia recomendado para los pesos concretos. En esta práctica las entradas se redimensionan a $64 \times 64$ para ahorrar cómputo; se conservan los tres canales y la normalización de ImageNet. Cambiar el tamaño o la distribución de entrada puede afectar la exactitud.
 
 ### 5.3 Selección por precisión frente a costo
 
@@ -148,18 +149,18 @@ No existe «la mejor arquitectura» en abstracto: si tu exactitud objetivo es 0.
 
 ### 5.4 Errores comunes en Transfer Learning
 
-- **Normalizar mal** o no normalizar: es el error más frecuente de exactitud inesperadamente baja (baja de 90 % a 30 % inmediatamente).
+- **Normalizar mal** o no normalizar: puede bajar la exactitud al cambiar la distribución que recibe la red.
 - **Entrenar con `lr` alto el backbone**: destruye los pesos preentrenados en pocos pasos; usa LR diferencial.
 - **Olvidar `model.eval()`** al evaluar modelos con dropout o BatchNorm.
 - **Data leakage** al hacer el split: una imagen (o su duplicado) en entrenamiento y prueba infla las métricas.
-- **Fine-tuning completo con 50 imágenes**: sobreajuste garantizado; congela.
+- **Fine-tuning completo con 50 imágenes**: riesgo de sobreajuste; empieza con el backbone congelado.
 - **No comparar contra un baseline estable**: si entrenar desde cero supera al preentrenado en tu dominio, di que lo mediste, no lo presentes como «fallo».
 
 ---
 
 ## Práctica guiada (Laboratorio)
 
-Adaptarás un **ResNet-18** y un **MobileNetV3-Small** preentrenados en ImageNet a una tarea de **3 clases de FashionMNIST** (camiseta, pantalón, zapatilla), comparando feature extraction contra fine-tuning parcial y midiendo costo. El accesorio se descarga (~30 MB) y el entrenamiento tarda pocos minutos en CPU o segundos en Colab con GPU.
+Adaptarás un **ResNet-18** y un **MobileNetV3-Small** preentrenados en ImageNet a una tarea de **3 clases de FashionMNIST** (camiseta, pantalón, zapatilla), comparando feature extraction contra fine-tuning parcial y midiendo costo. En la primera ejecución se descargan FashionMNIST y los pesos preentrenados. El tiempo depende del hardware.
 
 ### Paso 1 — Datos de 3 clases y transformaciones de ImageNet
 
@@ -225,19 +226,27 @@ ds_train_full = FashionMNIST(root="data", train=True, download=True, transform=t
 ds_val_full = FashionMNIST(root="data", train=True, download=False, transform=eval_tf)
 idx_train, idx_val = stratified_indices(ds_train_full, 250, 40)
 
-train_loader = DataLoader(MappedSubset(ds_train_full, idx_train), batch_size=32, shuffle=True)
+assert set(idx_train).isdisjoint(idx_val)
+
+def make_train_loader(seed=0):
+    return DataLoader(MappedSubset(ds_train_full, idx_train), batch_size=32,
+                      shuffle=True, generator=torch.Generator().manual_seed(seed))
+
 val_loader = DataLoader(MappedSubset(ds_val_full, idx_val), batch_size=64)
 print("Train:", len(idx_train), "| Val:", len(idx_val))
 ```
 
-**Observa:** `Grayscale(num_output_channels=3)` replica el canal gris en RGB para que la primera convolución preentrenada (3 canales) reciba lo que espera. El `Resize(64)` reduce el costo respecto a $224 \times 224$; la normalización con `MEAN/STD` de ImageNet es obligatoria.
+**Observa:** `Grayscale(num_output_channels=3)` replica el canal gris en RGB para que la primera convolución preentrenada (3 canales) reciba lo que espera. El `Resize(64)` reduce el costo respecto a $224 \times 224$; en esta práctica usamos `MEAN/STD` de ImageNet tanto en entrenamiento como en evaluación.
 
 Por cada clase, un único muestreo sin reemplazo del entrenamiento oficial asigna 250 imágenes a entrenamiento y 40 distintas a validación. Las dos instancias con `train=True` tienen las mismas imágenes en el mismo orden, pero la de validación usa `eval_tf` (sin aumentos aleatorios). La partición oficial de prueba se reserva para después de elegir el modelo.
 
 ### Paso 2 — Feature extraction: congelar backbone y entrenar cabeza
 
 ```python
+from copy import deepcopy
+
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+torch.manual_seed(0)
 
 def make_model(arch="resnet18", freeze=True, num_classes=3):
     """Build a pretrained model with a fresh classification head."""
@@ -271,9 +280,8 @@ def accuracy(model, loader):
         total += len(yb)
     return correct / total
 
-def fit(model, loader, val_loader, epochs=5, lr=1e-3):
-    params = [p for p in model.parameters() if p.requires_grad]
-    opt = torch.optim.Adam(params, lr=lr)
+def fit_with_optimizer(model, loader, val_loader, opt, epochs):
+    torch.manual_seed(0)  # aumentos y dropout en cada corrida
     crit = nn.CrossEntropyLoss()
     for epoch in range(1, epochs + 1):
         model.train()
@@ -287,9 +295,14 @@ def fit(model, loader, val_loader, epochs=5, lr=1e-3):
         print(f"  epoch {epoch} | val acc = {accuracy(model, val_loader):.3f}")
     return model
 
+def fit(model, loader, val_loader, epochs=5, lr=1e-3):
+    params = [p for p in model.parameters() if p.requires_grad]
+    opt = torch.optim.Adam(params, lr=lr)
+    return fit_with_optimizer(model, loader, val_loader, opt, epochs)
+
 model = make_model("resnet18", freeze=True)
 print("Parámetros entrenables (feature extraction):", f"{trainable_params(model):,}")  # ~1,539
-fit(model, train_loader, val_loader, epochs=5)
+fit(model, make_train_loader(), val_loader, epochs=5)
 ```
 
 **Observa:** con el backbone congelado solo se entrenan **1,539 parámetros** (la capa lineal 512→3 y su sesgo), frente a ~11.2 millones totales. El bloque que pone en `eval` las `BatchNorm2d` congeladas evita que sus estadísticas acumuladas se alteren durante el entrenamiento de la cabeza.
@@ -307,11 +320,10 @@ def unfreeze_last_stage(model, arch="resnet18"):
             p.requires_grad = True
     return model
 
-ft_model = make_model("resnet18", freeze=True)
-ft_model = unfreeze_last_stage(ft_model, "resnet18")
+ft_model = unfreeze_last_stage(deepcopy(model), "resnet18")
 print("Parámetros entrenables (fine-tuning layer4):", f"{trainable_params(ft_model):,}")  # ~8.4M
 
-fit(ft_model, train_loader, val_loader, epochs=5, lr=3e-4)
+fit(ft_model, make_train_loader(), val_loader, epochs=5, lr=3e-4)
 ```
 
 **Observa:** descongelar `layer4` multiplica por ~5,000 los parámetros entrenables (de 1.5 mil a ~8.4 millones). Con solo 750 imágenes de entrenamiento, este fine-tuning amplio puede NO superar a la cabeza congelada: más capacidad sin más datos lleva a sobreajuste. Esa comparación es exactamente el experimento.
@@ -320,37 +332,26 @@ fit(ft_model, train_loader, val_loader, epochs=5, lr=3e-4)
 
 ```python
 def fit_differential(model, loader, val_loader, epochs=5, lr_backbone=1e-5, lr_head=1e-3):
-    backbone, head = [], []
-    if hasattr(model, "fc"):
-        for n, p in model.named_parameters():
-            if p.requires_grad:
-                (head if n.startswith("fc.") else backbone).append(p)
+    head = model.fc if hasattr(model, "fc") else model.classifier[-1]
+    head_params = [p for p in head.parameters() if p.requires_grad]
+    head_ids = {id(p) for p in head_params}
+    backbone_params = [p for p in model.parameters()
+                       if p.requires_grad and id(p) not in head_ids]
     opt = torch.optim.Adam([
-        {"params": backbone, "lr": lr_backbone},
-        {"params": head, "lr": lr_head},
+        {"params": backbone_params, "lr": lr_backbone},
+        {"params": head_params, "lr": lr_head},
     ])
-    crit = nn.CrossEntropyLoss()
-    for epoch in range(1, epochs + 1):
-        model.train()
-        for m in model.modules():
-            if isinstance(m, nn.BatchNorm2d) and not any(p.requires_grad for p in m.parameters()):
-                m.eval()
-        for xb, yb in loader:
-            xb, yb = xb.to(device), yb.to(device)
-            opt.zero_grad(); loss = crit(model(xb), yb); loss.backward(); opt.step()
-        print(f"  epoch {epoch} | val acc = {accuracy(model, val_loader):.3f}")
-    return model
+    return fit_with_optimizer(model, loader, val_loader, opt, epochs)
 
-diff_model = make_model("resnet18", freeze=True)
-diff_model = unfreeze_last_stage(diff_model, "resnet18")
-fit_differential(diff_model, train_loader, val_loader, epochs=5)
+diff_model = unfreeze_last_stage(deepcopy(model), "resnet18")
+fit_differential(diff_model, make_train_loader(), val_loader, epochs=5)
 ```
 
-**Observa:** con LR diferencial el backbone se mueve con $10^{-5}$ (ajuste fino) y la cabeza nueva con $10^{-3}$ (aprendizaje rápido). Sin la separación, la cabeza recién inicializada puede dominar el gradiente y el backbone pierde la representación preentrenada en las primeras iteraciones.
+**Observa:** con LR diferencial el backbone se mueve con $10^{-5}$ (ajuste fino) y la cabeza nueva con $10^{-3}$ (aprendizaje rápido). La cabeza ya se entrenó en el paso 2. La tasa menor limita cuánto se modifican los pesos preentrenados; compara el resultado con la tasa uniforme del paso 3.
 
 ### Paso 5 — Benchmark de precisión frente a costo y prueba final
 
-Compara los candidatos con la exactitud de **validación**, los parámetros, el tamaño de los pesos y la latencia. Para la prueba final del ejemplo, la regla es elegir la mayor exactitud de validación y, en caso de empate, la menor latencia.
+Los dos ajustes parciales parten de copias del mismo ResNet congelado. Para comparar candidatos, mide la exactitud de **validación** del modelo tal como queda tras la última época de cada etapa, además de los parámetros, el tamaño estimado de los pesos y la latencia. Para la prueba final del ejemplo, la regla es elegir la mayor exactitud de validación y, en caso de empate, la menor latencia.
 
 ```python
 import pandas as pd
@@ -362,7 +363,7 @@ def benchmark(model, arch, lt=100):
     n_train = trainable_params(model)
     size_mb = sum(p.numel() * p.element_size() for p in model.parameters()) / 1e6
     model_device = next(model.parameters()).device
-    x = torch.randn(1, 3, 64, 64, device=model_device)
+    x = torch.zeros(1, 3, 64, 64, device=model_device)
     with torch.no_grad():
         for _ in range(5): model(x)             # warm-up
         if model_device.type == "cuda":
@@ -376,8 +377,9 @@ def benchmark(model, arch, lt=100):
             "trainable": n_train, "size_MB": round(size_mb, 1),
             "latency_ms": latency_ms, "val_acc": accuracy(model, val_loader)}
 
+torch.manual_seed(0)
 mobile = make_model("mobilenet_v3_small", freeze=True)
-fit(mobile, train_loader, val_loader, epochs=5)
+fit(mobile, make_train_loader(), val_loader, epochs=5)
 candidates = {"resnet18 (frozen)": model,
               "resnet18 (layer4 ft)": ft_model,
               "resnet18 (layer4 ft + LR diferencial)": diff_model,
@@ -456,7 +458,7 @@ Con un clasificador entrenado y evaluado, el próximo paso es **localizar** obje
   <strong>Respuestas de autoevaluación:</strong>
   <details>
     <summary>Ver respuestas</summary>
-    1. Al apilar muchas capas, las redes profundas sufrían degradación: el error de entrenamiento empeoraba al aumentar la profundidad, no por sobreajuste sino por la dificultad de propagar el gradiente y optimizar la identidad. La conexión residual y = F(x) + x permite que el bloque aprenda solo la corrección F respecto a la identidad; si F = 0 el bloque es la identidad, agregar capas no puede empeorar y el gradiente fluye directamente por el atajo. La suma de identidad no tiene parámetros aprendidos: es una suma elemento a elemento de tensores.<br>
+    1. Al apilar muchas capas, las redes profundas sufrían degradación: el error de entrenamiento empeoraba al aumentar la profundidad, no por sobreajuste sino por la dificultad de propagar el gradiente y optimizar la identidad. La conexión residual y = F(x) + x permite que el bloque aprenda solo la corrección F respecto a la identidad; si F = 0 y el atajo es la identidad, la suma devuelve x; el atajo ofrece una ruta directa para el gradiente. La suma de identidad no tiene parámetros aprendidos: es una suma elemento a elemento de tensores.<br>
     2. Feature extraction o, como máximo, fine-tuning parcial de las últimas capas. Razones: (a) solo 300 imágenes, insuficiente para fine-tuning completo sin sobreajustar; (b) las radiografías difieren de ImageNet en apariencia, pero las características tempranas (bordes, texturas, contraste) siguen siendo útiles, así que conviene adaptar la cabeza y quizá las capas finales con LR diferencial y augmentación cuidadosa.<br>
     3. Están en el frente de Pareto A y B: ninguno domina al otro (A es más preciso pero más lento; B es menos preciso pero más rápido). C está dominado por B (menor precisión Y mayor latencia que B). El criterio es dominancia de Pareto: un modelo está dominado si otro es al menos igual de bueno en todos los criterios y mejor en al menos uno.
   </details>
