@@ -34,39 +34,62 @@ Al finalizar este laboratorio, serás capaz de:
 - Haber leído la Sesión 1.
 - Entorno con `opencv-python`, `numpy` y `matplotlib` (ver [Configuración](../SETUP.qmd)).
 
-Si preparas un entorno local y faltan dependencias, instálalas antes de empezar con `pip install opencv-python numpy matplotlib`. Con las dependencias disponibles, el recorrido sintético no hace descargas ni requiere archivos de entrada.
+Si preparas un entorno local y faltan dependencias, instálalas antes de empezar con `pip install opencv-python numpy matplotlib`. En Colab, la primera celda usa el comando del sistema `curl` mediante IPython. No necesitas subir archivos para el ejemplo. Si no hay red o ejecutas Python sin IPython, se utiliza el control sintético.
 
 ### Cómo llevar la guía a Colab
 
-Usa esta guía como **ejemplo docente ejecutable**: en un cuaderno nuevo, copia los encabezados, instrucciones y preguntas en celdas de **texto (Markdown)** y el contenido de cada bloque Python, sin las marcas de tres comillas invertidas, en su propia celda de **código**. Ejecuta los siete bloques en orden, en una misma sesión: cada uno aprovecha resultados anteriores. Si reinicias la sesión, vuelve a ejecutar desde el Paso 1. Las pruebas dentro de las celdas se detienen si no se cumple una condición esperada.
+Usa esta guía como **ejemplo docente ejecutable**: en un cuaderno nuevo, copia los encabezados, instrucciones y preguntas en celdas de **texto (Markdown)** y el contenido de cada bloque Python, sin las marcas de tres comillas invertidas, en su propia celda de **código**. Ejecuta los ocho bloques en orden, en una misma sesión: cada uno aprovecha resultados anteriores. Si reinicias la sesión, vuelve a ejecutar desde el Paso 1. Las pruebas dentro de las celdas se detienen si no se cumple una condición esperada.
 
 La **plantilla de entrega** enlazada arriba es un cuaderno de trabajo distinto, con `TODO` que debes completar. Usa el ejemplo docente para entender el procedimiento y comprobar tus resultados; no lo entregues en lugar de completar la plantilla.
 
-Para recorrer la guía, usa la escena sintética. Para **entregar**, sí debes analizar una foto propia y aportar su referencia anotada; no basta con el ejemplo sintético.
+Para practicar con Smarties, deja la foto propia y su referencia sin configurar. Para **entregar**, sí debes analizar una foto propia y aportar su referencia anotada; no basta con el ejemplo sintético.
 
 ## Paso 1 — Cargar, inspeccionar y guardar
 
-Genera en memoria un círculo azul y un rectángulo rojo sobre fondo claro. Guarda la imagen como `lab1_copia.png` en el directorio de trabajo (en Colab aparecerá en **Archivos**) y vuelve a leerla. Este PNG sin pérdida es el que usará el pipeline al final. Mantén BGR para OpenCV y convierte a RGB al mostrar con Matplotlib.
+Usa [Smarties de OpenCV 4.10.0](https://github.com/opencv/opencv/blob/4.10.0/samples/data/smarties.png). Observa qué dulces se tocan y cuáles quedan cortados por el borde. La celda guarda la imagen elegida en `lab1_copia.png` y el control de dos figuras en `lab1_control.png`. Estos archivos de práctica se regeneran al ejecutar la celda.
 
 ```python
-# Preparación: crea la imagen de referencia en memoria.
-# El PNG local permite practicar escritura y lectura sin descargas.
+# Entrada: descarga automática en Colab y respaldo sin conexión.
+# La marca OK solo aparece si curl finaliza con éxito; no reutilices una descarga parcial.
 import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 
-# Dibuja en BGR y conserva la referencia sin compresión con pérdida.
+try:
+    salida = get_ipython().getoutput(
+        "curl -fsSL --max-time 15 -o lab1_smarties.png "
+        "https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/smarties.png && echo OK"
+    )
+    if not salida or salida[-1] != "OK":
+        raise OSError(salida[-1] if salida else "sin respuesta de curl")
+    descargada = True
+except (OSError, NameError, AttributeError) as error:
+    print(f"No se pudo descargar Smarties ({error}). Se usará el respaldo sintético.")
+    descargada = False
+
+# Detén la lectura si la ruta o el formato no son válidos.
+def leer(ruta, modo=cv2.IMREAD_COLOR):
+    imagen = cv2.imread(str(ruta), modo)  # BGR por defecto
+    if imagen is None:
+        raise FileNotFoundError(f"No se pudo leer {ruta}: revisa ruta, permisos y formato del archivo.")
+    return imagen
+
+# Conserva un control con geometría conocida para el Paso 6.
 img_sintetica = np.full((300, 400, 3), 240, dtype=np.uint8)  # fondo claro
 cv2.circle(img_sintetica, (120, 150), 60, (200, 90, 40), -1)  # relleno azul BGR
 cv2.rectangle(img_sintetica, (240, 90), (360, 210), (40, 40, 200), -1)  # rojo BGR
-ruta_sintetica = "lab1_copia.png"  # ruta relativa al cuaderno en ejecución
+ruta_sintetica, ruta_demo = "lab1_control.png", "lab1_copia.png"
 if not cv2.imwrite(ruta_sintetica, img_sintetica):
-    raise OSError(f"No se pudo guardar {ruta_sintetica}")
-img_bgr = cv2.imread(ruta_sintetica, cv2.IMREAD_COLOR)
-assert img_bgr is not None, "No se pudo volver a leer el PNG"
-assert img_bgr.shape == (300, 400, 3) and img_bgr.dtype == np.uint8
+    raise OSError("No se pudo guardar el control; revisa los permisos del directorio")
+original = leer("lab1_smarties.png") if descargada else leer(ruta_sintetica)
+if not cv2.imwrite(ruta_demo, original):
+    raise OSError(f"No se pudo guardar {ruta_demo}; revisa los permisos")
+img_bgr = leer(ruta_demo)
+assert img_bgr.shape == ((356, 413, 3) if descargada else (300, 400, 3)), "Dimensiones inesperadas"
+assert img_bgr.dtype == np.uint8 and np.array_equal(img_bgr, original), "El PNG cambió los píxeles"
+print("Smarties" if descargada else "Control sintético")
 extremos = (int(img_bgr.min()), int(img_bgr.max()))
-assert extremos == (40, 240) and np.array_equal(img_bgr, img_sintetica)
+assert extremos[0] < extremos[1], "La imagen no tiene contraste"
 print(f"OpenCV {cv2.__version__} | shape={img_bgr.shape} | dtype={img_bgr.dtype} | min/max={extremos}")
 
 # Convierte para mostrar, sin alterar la imagen BGR de trabajo.
@@ -88,11 +111,11 @@ def mostrar(paneles, columnas=4):
 mostrar([("PNG recargado, mostrado en RGB", img_bgr)])
 ```
 
-**Comprueba y responde:** espera `shape=(300, 400, 3)`, `dtype=uint8` y extremos `(40, 240)`. ¿Qué representan esos tres ejes? Si entregas la matriz BGR directamente a Matplotlib, ¿qué ocurrirá con los colores de las dos figuras?
+**Comprueba y responde:** espera `shape=(356, 413, 3)` en Smarties o `(300, 400, 3)` en el respaldo, ambos `uint8`. ¿Qué representan esos tres ejes? Si entregas la matriz BGR directamente a Matplotlib, ¿qué ocurrirá con los colores de los objetos?
 
 ## Paso 2 — Espacios de color
 
-Inspecciona RGB, gris, matiz (H) y saturación (S); el canal V de HSV representa el valor o brillo. Después compara dos rangos fijos, uno en HSV y otro en BGR, que seleccionan el mismo círculo en la imagen original. La segunda imagen conserva el 65 % de la intensidad original en cada canal: es un cambio uniforme, no una sombra real. No reajustes los rangos entre ambas imágenes.
+Inspecciona RGB, gris, matiz (H) y saturación (S); el canal V de HSV representa el valor o brillo. Después compara dos rangos fijos, uno en HSV y otro en BGR, que buscan tonos azules, aunque sus máscaras no necesariamente coinciden. La segunda imagen conserva el 65 % de la intensidad original en cada canal: es un cambio uniforme, no una sombra real. No reajustes los rangos entre ambas imágenes.
 
 ```python
 # Espacios de color: separa matiz, saturación e intensidad.
@@ -121,20 +144,20 @@ def azul_hsv(imagen):
                        (100, 80, 80), (130, 255, 255))  # H en 0–179
 
 def azul_bgr(imagen):
-    return cv2.inRange(imagen, (160, 55, 15), (230, 125, 70))  # B, G, R
+    return cv2.inRange(imagen, (170, 20, 0), (255, 200, 130))  # B, G, R
 
 oscura = (img_bgr.astype(np.float32) * 0.65).astype(np.uint8)  # 65 % del nivel original
 mask_blue, mask_blue_oscura = azul_hsv(img_bgr), azul_hsv(oscura)
 bgr_normal, bgr_oscura = azul_bgr(img_bgr), azul_bgr(oscura)
-assert mask_blue[150, 120] == 255 and mask_blue[150, 300] == 0 and mask_blue[0, 0] == 0
-assert np.array_equal(mask_blue, bgr_normal), "Ambos rangos deben detectar el círculo original"
+assert cv2.countNonZero(mask_blue) > 0, "Revisa el orden BGR y el rango de azul"
+assert np.array_equal(azul_hsv(img_sintetica), azul_bgr(img_sintetica)), "Revisa los rangos del control"
 for nombre, original, variante in [("HSV", mask_blue, mask_blue_oscura), ("BGR", bgr_normal, bgr_oscura)]:
     print(f"{nombre}: {cv2.countNonZero(original)} → {cv2.countNonZero(variante)} píxeles azules")
 mostrar([("HSV original", mask_blue), ("HSV oscura", mask_blue_oscura),
          ("BGR original", bgr_normal), ("BGR oscura", bgr_oscura)])
 ```
 
-**Comprueba y responde:** anota los conteos antes y después. ¿Qué máscara mantiene el círculo y qué canal explica la diferencia? Oscurece más la imagen y repite: ¿cuándo deja de pasar el límite inferior de V? Usa tus resultados para explicar por qué HSV puede ser más estable en este caso, sin afirmar que siempre lo sea. ¿Qué representación elegirías para aislar un color y cuál para separar por intensidad?
+**Comprueba y responde:** anota los conteos antes y después. ¿Qué máscara conserva más de sus píxeles azules iniciales? Compara también su posición. Oscurece más la imagen y repite: ¿cuándo deja de pasar el límite inferior de V? Usa tus resultados para explicar por qué HSV puede ser más estable en este caso, sin afirmar que siempre lo sea. ¿Qué representación elegirías para aislar un color y cuál para separar por intensidad?
 
 ## Paso 3 — Transformaciones geométricas
 
@@ -174,7 +197,7 @@ mostrar(escaladas, columnas=3)
 mostrar([("Rotación", rotada), ("Traslación", trasladada), ("Volteo", volteada), ("Recorte", roi)])
 ```
 
-**Comprueba y responde:** el lienzo cambia de 400×300 a 497×460 (ancho×alto). ¿Por qué no basta con usar la matriz de rotación sobre el lienzo original? ¿Qué detalles se pierden al trasladar y por qué? Compara los bordes de las tres reducciones: ¿qué interpolación usarías para una máscara con etiquetas discretas, y por qué?
+**Comprueba y responde:** compara el tamaño impreso antes y después del giro (ancho×alto). ¿Por qué no basta con usar la matriz de rotación sobre el lienzo original? ¿Qué detalles se pierden al trasladar y por qué? Compara los bordes de las tres reducciones: ¿qué interpolación usarías para una máscara con etiquetas discretas, y por qué?
 
 ## Paso 4 — Ruido, filtrado y realce
 
@@ -243,112 +266,233 @@ mostrar([("Suavizada", suavizada), ("Realzada", realzada)], columnas=2)
 
 ## Paso 5 — Umbralización y morfología
 
+Compara el corte global fijo, Otsu (un corte global estimado de la imagen) y el adaptativo (un corte por vecindad). Los tres usan polaridad invertida: blanco para las figuras oscuras, negro para el fondo. La apertura quita detalles blancos pequeños; el cierre puede tapar huecos pequeños. En esta demostración, aplícalos **solo a Otsu**. El auxiliar de contornos maneja el retorno actual y el legado de OpenCV, y el conteo conserva solo contornos externos de al menos 200 px².
+
 ```python
-gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+# Segmentación: las figuras oscuras pasan a blanco y el fondo a negro.
+# Compara los umbrales brutos y aplica morfología sobre Otsu.
+def normalizar_contornos(resultado):
+    # Admite el retorno moderno y el legado; no adivina un contrato desconocido.
+    if isinstance(resultado, (tuple, list)) and len(resultado) == 2:
+        contornos, jerarquia = resultado
+    elif isinstance(resultado, (tuple, list)) and len(resultado) == 3:
+        _, contornos, jerarquia = resultado  # formato legado: imagen, contornos, jerarquía
+    else:
+        raise RuntimeError(f"Retorno inesperado de findContours en OpenCV {cv2.__version__}")
+    return contornos, jerarquia
 
-# Figuras oscuras sobre fondo claro: marca las figuras con 255.
-_, th_global = cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY_INV)
-th_otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
 
-# Umbral adaptativo: robusto a iluminación no uniforme
-th_adapt = cv2.adaptiveThreshold(
-    gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 5
-)
+def encontrar_contornos(mascara):
+    # Usa los tres parámetros obligatorios y protege la entrada con una copia.
+    if mascara.ndim != 2 or mascara.dtype != np.uint8:
+        raise ValueError("findContours requiere una máscara 2D uint8 en este laboratorio")
+    resultado = cv2.findContours(mascara.copy(), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    return normalizar_contornos(resultado)
 
-kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-opened = cv2.morphologyEx(th_otsu, cv2.MORPH_OPEN, kernel)    # quita ruido
-closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, kernel)    # rellena huecos
 
-# Contornos y propiedades
-contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-valid_contours = [c for c in contours if cv2.contourArea(c) >= 200]
-vis = cv2.cvtColor(closed, cv2.COLOR_GRAY2BGR)
-for c in valid_contours:
-    x, y, w_, h_ = cv2.boundingRect(c)
-    cv2.rectangle(vis, (x, y), (x + w_, y + h_), (0, 255, 0), 2)
+def umbrales(gris, corte_global=127):
+    # Aplica un umbral fijo, uno estimado de la imagen y uno por vecindad.
+    # Los dulces son más oscuros que el fondo blanco; invierte para marcarlos en blanco.
+    inv = cv2.THRESH_BINARY_INV  # usa THRESH_BINARY para objetos claros sobre fondo oscuro
+    _, global_ = cv2.threshold(gris, corte_global, 255, inv)  # umbral fijo
+    _, otsu = cv2.threshold(gris, 0, 255, inv | cv2.THRESH_OTSU)  # 0: Otsu elige el corte
+    adapt = cv2.adaptiveThreshold(gris, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                  inv, 31, 5)  # bloque impar y constante C
+    return {"Global": global_, "Otsu": otsu, "Adaptativo": adapt}
 
-print("contornos válidos:", len(valid_contours))
-plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)); plt.title("Objetos filtrados"); plt.axis("off"); plt.show()
+
+def limpiar_mascara(mascara, kernel_size=5):
+    # Elimina detalles blancos pequeños y luego cierra huecos pequeños.
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_size, kernel_size))
+    abierta = cv2.morphologyEx(mascara, cv2.MORPH_OPEN, kernel)
+    return cv2.morphologyEx(abierta, cv2.MORPH_CLOSE, kernel)
+
+
+def medir_objetos(mascara, min_area=200):
+    # Filtra por área geométrica del contorno, no por área de la caja.
+    contornos, _ = encontrar_contornos(mascara)
+    objetos = []
+    for contorno in contornos:
+        area = cv2.contourArea(contorno)
+        if area >= min_area:
+            x, y, ancho, alto = cv2.boundingRect(contorno)
+            objetos.append({"bbox": (x, y, ancho, alto), "area": area,
+                            "centro": (x + ancho // 2, y + alto // 2)})
+    return sorted(objetos, key=lambda objeto: objeto["bbox"])
+
+
+def dibujar_cajas(imagen, objetos):
+    # Dibuja sobre una copia; el último píxel de la caja es inclusivo.
+    vis = imagen.copy()
+    for objeto in objetos:
+        x, y, ancho, alto = objeto["bbox"]
+        cv2.rectangle(vis, (x, y), (x + ancho - 1, y + alto - 1), (0, 255, 0), 2)  # verde, 2 px
+    return vis
+
+# Comprueba ambos contratos del auxiliar y ejecuta la segmentación.
+assert normalizar_contornos(([], None)) == ([], None)
+assert normalizar_contornos((None, [], None)) == ([], None)
+mascaras = umbrales(gray)
+mask_limpia = limpiar_mascara(mascaras["Otsu"])
+objetos_otsu = medir_objetos(mask_limpia, min_area=200)  # px² de contorno
+for mascara in (*mascaras.values(), mask_limpia):
+    assert mascara.shape == gray.shape and mascara.dtype == np.uint8
+    assert np.isin(mascara, (0, 255)).all() and mascara[0, 0] == 0
+assert objetos_otsu, "Revisa la polaridad y el área mínima: no hay contornos válidos"
+print(f"Segmentación OK: {len(objetos_otsu)} contornos válidos en Otsu con morfología")
+mostrar(list(mascaras.items()), columnas=3)
+mostrar([("Otsu + morfología", mask_limpia), ("Cajas filtradas", dibujar_cajas(img_bgr, objetos_otsu))], columnas=2)
 ```
 
-**Verificación**: compara `th_global`, `th_otsu` y `th_adapt` antes de aplicar morfología. Para la imagen sintética, el fondo debe aparecer negro. El conteo y las cajas mostrados corresponden solo a los contornos de Otsu que superan el filtro de área, después de la morfología. Si en tu imagen real los objetos son más claros que el fondo, ajusta la polaridad de los tres métodos antes de compararlos.
+**Comprueba y responde:** el fondo debe ser negro. En Smarties, ¿una caja contiene varios dulces en contacto? ¿Qué ocurre con los más claros y los que tocan el borde? Solo el control tiene dos figuras conocidas. ¿Qué diferencias ves entre las tres máscaras brutas? ¿Qué cambiaría con una ventana adaptativa más pequeña o ante una sombra? ¿Cómo comprobarías si la apertura ha borrado un objeto pequeño en lugar de quitar ruido?
 
 ## Paso 6 — Medir la calidad de la segmentación
 
-Para medir la segmentación, compara cada máscara con una referencia (*ground truth*) que marque los objetos con `255` y el fondo con `0`. Este bloque construye la referencia de la imagen sintética del Paso 1. Si trabajaste con una imagen real, usa una referencia anotada para esa imagen, del mismo tamaño, o vuelve a ejecutar el Paso 5 con la imagen sintética antes de probar el bloque.
+La referencia anotada (*ground truth*, GT) marca objetos con `255` y fondo con `0`. No tenemos una anotación independiente de Smarties. Cambia **solo para esta medición** al control sintético: su GT se dibuja con la geometría conocida, sin usar las predicciones. La tabla compara las máscaras **antes de la morfología**, con la misma GT y el mismo filtro de área para el conteo y las cajas de cada método. IoU divide la intersección por la unión; Dice divide el doble de la intersección por la suma de los tamaños. Ambas miden solapamiento de píxeles, no número de objetos. Van de 0 a 1; esta guía devuelve 0 cuando ambas máscaras están vacías.
 
 ```python
+# Evaluación: compara los mismos píxeles antes de la morfología.
+# La referencia se dibuja con la geometría, no con el resultado del umbral.
+def validar_par(pred, gt):
+    # Rechaza tamaños incompatibles y valores no binarios.
+    if pred.ndim != 2 or pred.shape != gt.shape:
+        raise ValueError("Las máscaras deben ser 2D y tener el mismo tamaño")
+    if any(m.dtype != np.uint8 or not np.isin(m, (0, 255)).all() for m in (pred, gt)):
+        raise ValueError("Se requieren máscaras uint8 con valores 0 y 255")
+
+
 def iou_binaria(pred, gt):
-    """IoU entre dos máscaras binarias uint8 (0/255)."""
-    p = pred > 0
-    g = gt > 0
-    inter = np.logical_and(p, g).sum()
-    union = np.logical_or(p, g).sum()
-    return inter / union if union else 0.0
+    # Divide la intersección por la unión.
+    validar_par(pred, gt)
+    p, g = pred > 0, gt > 0
+    inter, union = np.count_nonzero(p & g), np.count_nonzero(p | g)
+    return inter / union if union else 0.0  # misma convención que la guía original
+
 
 def dice_binaria(pred, gt):
-    p = pred > 0
-    g = gt > 0
-    inter = np.logical_and(p, g).sum()
-    return 2 * inter / (p.sum() + g.sum()) if (p.sum() + g.sum()) else 0.0
+    # Divide el doble de la intersección por la suma de tamaños.
+    validar_par(pred, gt)
+    p, g = pred > 0, gt > 0
+    total = np.count_nonzero(p) + np.count_nonzero(g)
+    return 2 * np.count_nonzero(p & g) / total if total else 0.0  # dos máscaras vacías
 
-# Ejemplo: ground truth sintético a partir de la imagen generada
-gt = np.zeros(img_bgr.shape[:2], dtype=np.uint8)
-cv2.circle(gt, (120, 150), 60, 255, -1)
+
+def tabla_umbrales(mascaras, gt, min_area=200):
+    # Usa la misma máscara bruta para el conteo, las cajas y las dos métricas.
+    print("Método | Objetos detectados | Cajas (x, y, ancho, alto) | IoU vs GT | Dice vs GT | Observación")
+    for metodo, mascara in mascaras.items():
+        iou, dice = iou_binaria(mascara, gt), dice_binaria(mascara, gt)
+        assert 0 <= iou <= 1 and 0 <= dice <= 1
+        objetos_metodo = medir_objetos(mascara, min_area)  # mismos contornos para el conteo y las cajas
+        cajas = [objeto["bbox"] for objeto in objetos_metodo]
+        print(f"{metodo} | {len(objetos_metodo)} | {cajas} | {iou:.3f} | {dice:.3f} | Completa con tu evidencia")
+
+# Dibuja la verdad de terreno y prueba casos conocidos.
+mascaras_control = umbrales(cv2.cvtColor(img_sintetica, cv2.COLOR_BGR2GRAY))
+gt = np.zeros(img_sintetica.shape[:2], dtype=np.uint8)  # 0 = fondo
+cv2.circle(gt, (120, 150), 60, 255, -1)  # 255 = objeto
 cv2.rectangle(gt, (240, 90), (360, 210), 255, -1)
-
-for name, mask in [("global", th_global), ("otsu", th_otsu), ("adaptativo", th_adapt)]:
-    print(f"{name:12s} IoU={iou_binaria(mask, gt):.3f}  Dice={dice_binaria(mask, gt):.3f}")
+vacia = np.zeros_like(gt)
+assert iou_binaria(gt, gt) == dice_binaria(gt, gt) == 1.0
+assert iou_binaria(gt, vacia) == dice_binaria(gt, vacia) == 0.0
+assert iou_binaria(vacia, vacia) == dice_binaria(vacia, vacia) == 0.0
+assert iou_binaria(mascaras_control["Global"], gt) == 1.0
+print("IoU y Dice: controles de la referencia OK")
+tabla_umbrales(mascaras_control, gt)
+mostrar([("GT del control", gt), *mascaras_control.items()])
 ```
 
-**Verificación**: compara las tres máscaras sin morfología con la misma referencia y revisa si el orden por IoU coincide con tu impresión visual. Si discrepan, comprueba primero la polaridad y la alineación, y luego inspecciona bordes, sombras y regiones omitidas.
+**Comprueba y responde:** global debe obtener IoU y Dice de 1 en esta imagen. Si dos métodos cuentan los mismos objetos o dan cajas similares pero obtienen métricas distintas, ¿qué ves en sus máscaras: bordes, huecos o falsos positivos? Si la evaluación contradice tu impresión visual, comprueba la polaridad y la alineación con la GT antes de escoger un método. Completa la columna de observación con esa evidencia.
 
 ## Paso 7 — Pipeline completo
 
-Combina todo en una función reutilizable:
+Ejecuta una cadena reutilizable: carga, gris, suavizado, Otsu invertido, morfología y medición de contornos. Las cajas se expresan como `(x, y, ancho, alto)` y el área es la del contorno, no la de la caja. Este resultado es del pipeline completo; no lo confundas con el conteo ni con las métricas de las máscaras brutas del Paso 6.
 
 ```python
+# Pipeline: carga, suaviza, segmenta y mide sin depender de variables de imagen globales.
+# Reutiliza los auxiliares de morfología y contornos del Paso 5.
 def segmentar_objetos(ruta, min_area=200, kernel_size=5):
-    img = cv2.imread(ruta)
-    if img is None:
-        raise FileNotFoundError(ruta)
+    # Valida los parámetros y reporta rutas no legibles.
+    if not np.isfinite(min_area) or min_area < 0:
+        raise ValueError("min_area debe ser finita y no negativa")
+    if not isinstance(kernel_size, (int, np.integer)) or kernel_size < 1 or kernel_size % 2 == 0:
+        raise ValueError("kernel_size debe ser un entero positivo impar")
+    img = leer(ruta)
 
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    gray = cv2.GaussianBlur(gray, (5, 5), 1.2)
-    mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
+    # Conserva la polaridad del Paso 5: dulces oscuros sobre fondo claro.
+    # Suaviza antes de estimar el umbral y luego limpia la máscara.
+    gris = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    suave = cv2.GaussianBlur(gris, (5, 5), 1.2)  # ventana 5×5, sigma 1.2
+    _, inicial = cv2.threshold(suave, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+    mask = limpiar_mascara(inicial, kernel_size)
+    return img, mask, medir_objetos(mask, min_area)
 
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_size, kernel_size))
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
 
-    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    objetos = []
-    for c in contours:
-        area = cv2.contourArea(c)
-        if area < min_area:
-            continue
-        x, y, w, h = cv2.boundingRect(c)
-        objetos.append({"bbox": (x, y, w, h), "area": area,
-                        "centro": (x + w // 2, y + h // 2)})
+def reportar_pipeline(img, mask, objetos, titulo):
+    # Presenta el conteo y las medidas de cada contorno válido.
+    print(f"{titulo}: {len(objetos)} objetos válidos")
+    for i, obj in enumerate(objetos, 1):
+        print(f"  {i}: bbox={obj['bbox']} | área={obj['area']:.0f} px² | centro={obj['centro']}")
+    mostrar([("Máscara del pipeline", mask), ("Cajas", dibujar_cajas(img, objetos))], columnas=2)
 
-    return img, mask, objetos
+# Ejecuta primero la muestra seleccionada y comprueba el control por separado.
+img_demo, mask_demo, objetos_demo = segmentar_objetos(ruta_demo)
+assert np.array_equal(img_demo, img_bgr) and mask_demo.shape == gray.shape, "Revisa la copia de trabajo"
+reportar_pipeline(img_demo, mask_demo, objetos_demo, "Smarties" if descargada else "Respaldo")
 
-img, mask, objetos = segmentar_objetos(ruta_sintetica)
-print(f"{len(objetos)} objetos válidos")
-for i, o in enumerate(objetos, 1):
-    print(f"  objeto {i}: bbox={o['bbox']} area={o['area']:.0f} centro={o['centro']}")
+img, mask, objetos = segmentar_objetos(ruta_sintetica, min_area=200, kernel_size=5)
+assert len(objetos) == 2, f"Se esperaban dos objetos, se obtuvieron {len(objetos)}"
+assert np.array_equal(img, img_sintetica) and mask.shape == img.shape[:2]
+for obj in objetos:
+    x, y, ancho, alto = obj["bbox"]
+    cx, cy = obj["centro"]
+    assert 0 <= x <= cx < x + ancho <= img.shape[1]
+    assert 0 <= y <= cy < y + alto <= img.shape[0] and obj["area"] >= 200
+print("Pipeline sintético OK: dos cajas válidas")
+if descargada:
+    reportar_pipeline(img, mask, objetos, "Control sintético")
 ```
 
-**Verificación**: `len(objetos)` debe ser 2 con la imagen sintética del Paso 1. Si obtienes más, sube `min_area`; si obtienes menos, revisa el `THRESH_BINARY_INV` (el fondo claro requiere invertir).
+**Comprueba y responde:** en el control debes obtener dos objetos válidos. Compara las cajas de Smarties con las del Paso 5: ¿qué cambió al suavizar antes de Otsu? ¿Qué pasaría si aumentas `min_area` por encima del área de la figura menor? ¿Cómo distinguirías que falta una detección por el filtro de área y no porque se perdió al umbralizar?
+
+### Transferencia a una foto propia
+
+Esta última celda es **opcional durante el ejemplo docente**, pero el análisis de la foto propia y su GT son **obligatorios para la entrega**. Elige figuras oscuras separadas sobre un fondo claro: los umbrales de la guía suponen esa polaridad. Si eliges figuras claras sobre fondo oscuro, ajusta la polaridad tanto en el pipeline como en los tres métodos de comparación y documenta el cambio.
+
+Sube la foto y un PNG de referencia al directorio de trabajo; en Colab usa **Archivos**. Anota manualmente los objetos directamente sobre la geometría de la foto, sin derivar la GT de un umbral: usa negro (`0`) para el fondo y blanco (`255`) para los objetos, sin grises en los bordes. Conserva exactamente el alto, ancho y alineación de la foto. Sustituye ambos `None` por los nombres de tus archivos para usar rutas relativas.
+
+```python
+# Aplica el mismo pipeline a una foto propia y evalúa con una anotación independiente.
+# Mantén None para que la práctica guiada corra sin archivos externos.
+ruta_real = None  # cambia a "foto_propia.jpg" después de subirla a Archivos en Colab
+ruta_gt_real = None  # cambia a "gt_foto_propia.png" tras anotar la foto
+
+# Analiza la foto solo cuando indiques su ruta relativa.
+if ruta_real is None:
+    print("Caso real pendiente: indica la ruta de tu foto propia para completar la entrega")
+else:
+    img_real, mask_real, objetos_reales = segmentar_objetos(ruta_real)
+    reportar_pipeline(img_real, mask_real, objetos_reales, "Foto propia")
+    mascaras_reales = umbrales(cv2.cvtColor(img_real, cv2.COLOR_BGR2GRAY))
+    mostrar(list(mascaras_reales.items()), columnas=3)
+    if ruta_gt_real is None:
+        print("Métricas pendientes: indica una máscara de referencia anotada")
+    else:
+        gt_real = leer(ruta_gt_real, cv2.IMREAD_GRAYSCALE)  # PNG sin pérdida
+        assert gt_real.shape == mask_real.shape, "Revisa tamaño y alineación de la GT"
+        tabla_umbrales(mascaras_reales, gt_real)
+```
+
+**Comprueba y responde:** ¿coinciden las cajas con los objetos anotados? ¿Qué método elegirías para la foto y por qué? Explica al menos una diferencia respecto del caso sintético con la tabla y las máscaras. Si faltan métricas, verifica que indicaste la ruta de la GT, que el PNG se puede leer y que cumple los requisitos de tamaño y valores.
 
 ## Entregables y rúbrica
 
 Entrega un notebook `lab1_opencv_<tunombre>.ipynb` con:
 
-1. **Pipeline de segmentación funcional** (Paso 7) aplicado a **dos** imágenes distintas: una sintética y una real propia. Reporta número de objetos detectados y bboxes.
-2. **Tabla comparativa de umbralización**: para cada imagen, columnas `método | objetos detectados | IoU vs GT | observación`. Tres métodos como mínimo (global, Otsu, adaptativo).
+1. **Pipeline de segmentación funcional** (Paso 7) aplicado a **dos** imágenes distintas: una sintética y una real propia. Reporta número de objetos detectados y bboxes. Adjunta la foto y su GT binaria anotada para que las celdas puedan ejecutarse con las rutas relativas indicadas.
+2. **Tabla comparativa de umbralización**: para cada imagen, muestra las máscaras brutas de global, Otsu y adaptativo, y reporta `método | objetos detectados | cajas (x, y, ancho, alto) | IoU vs GT | Dice vs GT | observación`. Justifica tu elección comparando los resultados con la GT de cada imagen.
 3. **Experimento de filtrado**: elige una imagen, añade ruido gaussiano (σ=15, 25, 40) y sal-y-pimienta (1%, 3%), y para cada caso prueba Gauss, mediana y bilateral. Reporta la nitidez (varianza del Laplaciano) y una conclusión de 3 líneas sobre qué filtro usar en cada caso.
-4. **Justificación de HSV vs BGR**: un párrafo explicando con evidencia de tu propio experimento por qué HSV es más robusto a cambios de iluminación.
+4. **Justificación de HSV vs BGR**: un párrafo explicando con los conteos y las máscaras de tu propio experimento por qué HSV puede ser más robusto a cambios de iluminación y en qué condiciones.
 5. **Conclusión personal** (5–8 líneas): qué aprendiste, qué te costó, qué harías distinto.
 
 | Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
@@ -360,7 +504,7 @@ Entrega un notebook `lab1_opencv_<tunombre>.ipynb` con:
 
 ::: {.callout-important}
 ## Honestidad técnica
-Si un paso no funcionó, repórtalo con la evidencia (mensaje de error, captura). Un laboratorio con un fallo documentado y analizado vale más que uno "perfecto" sin explicación.
+No uses IA generativa para completar el laboratorio: ejecuta y modifica el código tú, anota tu referencia y escribe tus propias respuestas, observaciones y conclusiones. Si un paso no funcionó, repórtalo con la evidencia (mensaje de error, captura). Un laboratorio con un fallo documentado y analizado vale más que uno "perfecto" sin explicación.
 :::
 
 ## Recursos adicionales
@@ -370,4 +514,4 @@ Si un paso no funcionó, repórtalo con la evidencia (mensaje de error, captura)
 - [OpenCV: Thresholding](https://docs.opencv.org/4.x/d7/d4d/tutorial_py_thresholding.html)
 - [OpenCV: Morphological operations](https://docs.opencv.org/4.x/d9/d61/tutorial_py_morphological_ops.html)
 
-
+**Nota final sobre la GT real.** Para evaluar Smarties o tu foto, anota una máscara independiente en las coordenadas originales. Decide antes si incluirás los objetos cortados por el borde. Guarda un PNG de un canal (fondo 0, objeto 255), comprueba la superposición y usa las máscaras de esa misma imagen en `tabla_umbrales`. No reutilices la GT sintética ni tomes Otsu como verdad de referencia.
