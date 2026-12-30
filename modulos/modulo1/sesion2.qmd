@@ -54,7 +54,7 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 1. Si observas una fotografía de un edificio, ¿qué elemento visual te dice con más seguridad dónde terminan las paredes y empiezan las ventanas? ¿Ese elemento depende del color o de cambios de intensidad?
 2. Cuando reconoces un objeto que ya viste antes —un llavero, una tapa de botella— aunque lo veas girado o más lejos, ¿qué pistas visuales usas para saber que es el mismo?
-3. Una línea recta en una imagen tiene infinitos puntos, pero solo dos parámetros (pendiente y ordenada). ¿Qué ventaja crees que tiene describir una línea con **sus parámetros** en lugar de con sus píxeles?
+3. Una recta ideal contiene infinitos puntos, pero puede describirse con solo dos parámetros (por ejemplo, pendiente y ordenada si no es vertical). ¿Qué ventaja crees que tiene describir una línea con **sus parámetros** en lugar de con sus píxeles?
 
 ---
 
@@ -91,11 +91,11 @@ El **operador de Laplacian** es la segunda derivada:
 
 <div class="formula-box">
 
-$$\nabla^2 I = \frac{\partial^2 I}{\partial x^2} + \frac{\partial^2 I}{\partial y^2} \approx 4I(x,y) - I(x-1,y) - I(x+1,y) - I(x,y-1) - I(x,y+1)$$
+$$\nabla^2 I = \frac{\partial^2 I}{\partial x^2} + \frac{\partial^2 I}{\partial y^2} \approx I(x-1,y) + I(x+1,y) + I(x,y-1) + I(x,y+1) - 4I(x,y)$$
 
 </div>
 
-Responde a **cruces por cero** y es isotrópico (detecta bordes en todas direcciones por igual), pero es más sensible al ruido, por lo que siempre se aplica tras un suavizado gaussiano (`cv2.Laplacian(blur, cv2.CV_64F)`). Su uso clásico: detección de puntos/blob y enfoque.
+Los **cruces por cero** de su respuesta pueden señalar bordes. El operador continuo es isotrópico; su aproximación discreta no lo es exactamente. Es sensible al ruido, por lo que conviene suavizar primero, por ejemplo con un filtro gaussiano. `cv2.Laplacian(blur, cv2.CV_64F)` con el `ksize=1` predeterminado usa el stencil de arriba.
 
 ### 2.3 Detector de Canny en cuatro etapas
 
@@ -106,7 +106,10 @@ Canny es el detector de bordes de referencia porque optimiza simultáneamente bu
 3. **Supresión de no máximos**: cada píxel se conserva solo si su magnitud es máxima a lo largo de la dirección del gradiente; esto adelgaza los bordes a un píxel.
 4. **Umbralización por histéresis** con dos umbrales `threshold1 < threshold2`: un píxel con magnitud $> T_2$ es borde fuerte; entre $T_1$ y $T_2$ es borde débil y se conserva **solo si está conectado** a un borde fuerte.
 
+En OpenCV aplica el suavizado explícitamente: `cv2.Canny` recibe la imagen ya suavizada. Aquí `gray` representa una imagen de un canal de tipo `uint8`.
+
 ```python
+blurred = cv2.GaussianBlur(gray, (5, 5), 1.2)
 edges = cv2.Canny(blurred, threshold1=50, threshold2=150)
 ```
 
@@ -131,7 +134,7 @@ Propiedades que se calculan sobre un contorno:
 - **Rectángulo rotado**: `cv2.minAreaRect(c)` → centro, tamaño y ángulo.
 - **Círculo mínimo**: `cv2.minEnclosingCircle(c)`.
 - **Circularidad**: $4\pi \cdot \text{área} / \text{perímetro}^2$ (1 para un círculo ideal).
-- **Aproximación poligonal**: `cv2.approxPolyDP(c, epsilon, True)` con $\epsilon = \alpha \cdot \text{perímetro}$ (α entre 0.01 y 0.05). Es la base para clasificar formas por número de vértices (triángulo = 3, cuadrado = 4).
+- **Aproximación poligonal**: `cv2.approxPolyDP(c, epsilon, True)` con $\epsilon = \alpha \cdot \text{perímetro}$ (α entre 0.01 y 0.05). Sirve para clasificar formas por número de vértices (triángulo = 3, cuadrilátero = 4); para identificar un cuadrado hacen falta criterios adicionales.
 
 Una **ROI (Región de Interés)** es una subregión de la imagen que se procesa o analiza por separado: `roi = img[y:y+h, x:x+w]`. Es fundamental para la eficiencia y para pipelines por etapas (por ejemplo, primero detectar la placa del carro y solo entonces leer los caracteres).
 
@@ -145,18 +148,20 @@ $$\rho = x\cos\theta + y\sin\theta$$
 
 </div>
 
-donde $\rho$ es la distancia perpendicular del origen a la línea y $\theta$ su ángulo normal (0° a 180°). Cada punto del borde $(x, y)$ vota por todas las combinaciones $(\rho, \theta)$ que cumplen la ecuación: una **sinusoide** en el espacio de Hough. Los puntos colineales generan sinusoides que se intersectan en un mismo $(\rho, \theta)$; esa intersección con muchos votos corresponde a una línea detectada.
+donde $\rho$ es la distancia perpendicular con signo y $\theta$ es el ángulo de la normal ($0 \leq \theta < \pi$). Cada punto del borde $(x, y)$ vota por todas las combinaciones $(\rho, \theta)$ que cumplen la ecuación: una **sinusoide** en el espacio de Hough. Los puntos colineales generan sinusoides que se intersectan en un mismo $(\rho, \theta)$; esa intersección con muchos votos corresponde a una línea detectada.
 
 ```python
-# Standard Hough transform: returns (rho, theta) pairs
+import numpy as np
+
+# Hough estándar: devuelve pares (rho, theta)
 lines = cv2.HoughLines(edges, rho=1, theta=np.pi / 180, threshold=100)
 
-# Probabilistic Hough: returns line segments (x1, y1, x2, y2)
+# Hough probabilístico: devuelve segmentos (x1, y1, x2, y2)
 segments = cv2.HoughLinesP(edges, 1, np.pi / 180, threshold=50,
                            minLineLength=40, maxLineGap=10)
 ```
 
-`HoughLinesP` (probabilístico) es más práctico porque devuelve segmentos con extremos concretos. Para **círculos** se usa `cv2.HoughCircles` con el voto en un espacio 3D $(x_c, y_c, r)$:
+`HoughLinesP` (probabilístico) devuelve segmentos con extremos concretos. Antes de recorrerlos, comprueba que el resultado no sea `None` ni esté vacío y usa `reshape(-1, 4)` para aceptar tanto `(N, 1, 4)` como `(N, 4)`. Para **círculos** se usa `cv2.HoughCircles` con el voto en un espacio 3D $(x_c, y_c, r)$:
 
 ```python
 circles = cv2.HoughCircles(blurred, cv2.HOUGH_GRADIENT, dp=1.2,
@@ -172,16 +177,16 @@ Un **keypoint (punto de interés)** es un punto de la imagen que es distinguible
 
 | Algoritmo | Detector | Descriptor | Invariancia | Costo | Notas |
 |-----------|----------|------------|-------------|-------|-------|
-| **SIFT** | DoG escala-espacio | 128 floats, orientación | Escala, rotación, iluminación | Medio-alto | Patente libre desde 2020; calidad de referencia |
+| **SIFT** | DoG escala-espacio | 128 floats, orientación | Escala, rotación, cambios moderados de iluminación | Medio-alto | Disponible en el módulo principal de OpenCV desde 4.4 |
 | **ORB** | FAST + pirámide | Binario de 256 bits | Escala, rotación | Bajo | Rápido; ideal para tiempo real y móvil |
-| **AKAZE** | Difusión no lineal | Binario M-LDB | Escala, rotación, no lineal | Medio | Mejor que ORB en muchas superficies; robusto |
+| **AKAZE** | Difusión no lineal | Binario M-LDB | Escala, rotación | Medio | Disponible según la compilación |
 | **BRISK** | AGAST | Binario | Escala, rotación | Bajo | Alternativa de bajo costo |
 
 **Cómo funciona SIFT en esencia:**
 
 1. **Detector**: construye una pirámide de imágenes suavizadas (escala) y calcula la diferencia de gaussianas (DoG) entre niveles; los keypoints son extremos locales en espacio y escala. Se refina y se descartan bordes/baja respuesta.
 2. **Orientación**: para cada keypoint se calcula un histograma de orientaciones del gradiente en su vecindario; la dirección dominante da **invariancia a rotación**.
-3. **Descriptor**: se divide una región $16\times16$ alrededor del keypoint en $4\times4$ subregiones de $4\times4$ píxeles, con orientaciones relativas a la orientación principal → vector de $4\times4\times8 = 128$ dimensiones, normalizado → **invariancia a cambios de iluminación**.
+3. **Descriptor**: se divide la ventana, orientada y ajustada a la escala del keypoint, en una cuadrícula de $4\times4$ celdas, con orientaciones relativas a la orientación principal → vector de $4\times4\times8 = 128$ dimensiones, normalizado → **robustez a cambios moderados de iluminación**.
 
 **Matching.** Para comparar descriptores:
 
@@ -192,7 +197,7 @@ Un **keypoint (punto de interés)** es un punto de la imagen que es distinguible
 
 <div class="formula-box">
 
-$$\frac{d_1}{d_2} < r \qquad (\text{típicamente } r = 0.75 \text{ para } k=2)$$
+$$d_1 < r\,d_2 \qquad (\text{por ejemplo, } r = 0.75)$$
 
 </div>
 
@@ -208,7 +213,7 @@ $$\begin{bmatrix}x'\\y'\\1\end{bmatrix} \sim H \begin{bmatrix}x\\y\\1\end{bmatri
 
 </div>
 
-Se necesitan **4 correspondencias** (sin tres colineales) para determinar $H$. El problema es que siempre hay *outliers* (correspondencias falsas). **RANSAC** (RANdom SAmple Consensus) resuelve esto:
+Se necesitan al menos **4 correspondencias**; en un conjunto mínimo, no puede haber tres puntos colineales en ninguna de las dos imágenes. El problema es que siempre hay *outliers* (correspondencias falsas). **RANSAC** (RANdom SAmple Consensus) resuelve esto:
 
 1. Muestrea aleatoriamente el mínimo de puntos (4 para homografía).
 2. Ajusta el modelo $H$.
@@ -216,8 +221,10 @@ Se necesitan **4 correspondencias** (sin tres colineales) para determinar $H$. E
 4. Repite $N$ veces y se queda con el modelo con más inliers.
 5. Reajusta $H$ con todos los inliers.
 
+En el ejemplo, `template_gray` y `scene_gray` son la plantilla y la escena, ambas de un canal y tipo `uint8`. Si la estimación es válida, `projected` contiene las cuatro esquinas proyectadas sobre la escena.
+
 ```python
-# Template vs scene matching with SIFT + ratio test + RANSAC homography
+# SIFT + ratio test + homografía con RANSAC
 sift = cv2.SIFT_create()
 kp1, des1 = sift.detectAndCompute(template_gray, None)
 kp2, des2 = sift.detectAndCompute(scene_gray, None)
@@ -247,7 +254,6 @@ else:
             h, w = template_gray.shape[:2]
             corners = np.float32([[0, 0], [w-1, 0], [w-1, h-1], [0, h-1]]).reshape(-1, 1, 2)
             projected = cv2.perspectiveTransform(corners, H)
-            # Draw projected bounding box on the scene
 ```
 
 **Aplicaciones reales**: localización de la portada de un libro, registro de imágenes médicas (alinear dos tomografías), panorama stitching, realidad aumentada (superponer un objeto 3D sobre un marcador), verificación de identidad de productos y detección de duplicados. La idea clave de esta sesión —**detectar puntos y describir su entorno**— es también el germen conceptual de lo que una CNN aprenderá a hacer de forma automática en la Sesión 4.
@@ -264,8 +270,6 @@ Construirás un sistema que detectará bordes, líneas y círculos en una escena
 import cv2
 import numpy as np
 import matplotlib.pyplot as plt
-
-rng = np.random.default_rng(7)
 
 def make_scene():
     """Build a synthetic scene: roads (lines), coins (circles), a polygon."""
@@ -330,6 +334,8 @@ def classify_shape(c):
         return "cuadrilatero"
     if len(approx) == 3:
         return "triangulo"
+    if len(approx) <= 2:
+        return "linea"
     return f"poligono({len(approx)})"
 
 vis = img.copy()
@@ -338,7 +344,7 @@ for c in contours:
     if label == "ruido":
         continue
     x, y, w, h = cv2.boundingRect(c)
-    cv2.rectangle(vis, (x, y), (x + w, y + h), (0, 160, 0), 2)
+    cv2.rectangle(vis, (x, y), (x + w - 1, y + h - 1), (0, 160, 0), 2)
     cv2.putText(vis, label, (x, y - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 120, 0), 1, cv2.LINE_AA)
     print(f"{label:15s} area={cv2.contourArea(c):8.1f} bbox=({x},{y},{w},{h})")
 
@@ -347,22 +353,24 @@ plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)); plt.axis("off"); plt.title("Co
 plt.show()
 ```
 
-**Observa:** las líneas de la "carretera" no producen contornos externos porque no encierran área; los círculos y el polígono sí. La **jerarquía** (`RETR_TREE`) te permitiría detectar, por ejemplo, los agujeros internos de una letra "O".
+**Observa:** los trazos gruesos de la carretera sí tienen contornos externos. Su aproximación puede reducirse a dos puntos y por eso se etiquetan como `linea`. `RETR_EXTERNAL` descarta los contornos anidados; para inspeccionar, por ejemplo, el agujero interno de una letra «O», repite con `RETR_TREE`.
 
 ### Paso 3 — Transformada de Hough para líneas y círculos
 
 ```python
-# Hough lines on a Canny image built only from the road region (ROI)
+# Buscar segmentos en una región recortada del mapa de bordes (ROI)
 road_roi = edges[20:340, 20:470]
 lines = cv2.HoughLinesP(road_roi, 1, np.pi / 180, threshold=60,
                         minLineLength=70, maxLineGap=15)
 
 vis_lines = img.copy()
-if lines is not None:
-    for x1, y1, x2, y2 in lines[:, 0]:
+if lines is not None and len(lines) > 0:
+    segments = lines.reshape(-1, 4)
+    for x1, y1, x2, y2 in segments:
         cv2.line(vis_lines, (x1 + 20, y1 + 20), (x2 + 20, y2 + 20), (0, 0, 255), 2)
+    x1, y1, x2, y2 = segments[0]
     angle = np.degrees(np.arctan2(y2 - y1, x2 - x1))
-    print("Segmentos detectados:", len(lines), "| ejemplo ángulo:", round(float(angle), 1))
+    print("Segmentos detectados:", len(segments), "| ejemplo ángulo:", round(float(angle), 1))
 else:
     print("Sin líneas: ajusta threshold/minLineLength")
 
@@ -376,6 +384,8 @@ if circles is not None:
         cv2.circle(vis_circ, (cx, cy), r, (0, 200, 0), 2)
         cv2.circle(vis_circ, (cx, cy), 2, (0, 0, 255), 3)
     print("Círculos detectados:", len(circles))
+else:
+    print("Sin círculos: ajusta param2 o el rango de radios")
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4))
 axes[0].imshow(cv2.cvtColor(vis_lines, cv2.COLOR_BGR2RGB)); axes[0].set_title("HoughLinesP")
@@ -399,8 +409,10 @@ def detect_and_count(img_bgr, method):
         det = cv2.SIFT_create()
     elif method == "ORB":
         det = cv2.ORB_create(nfeatures=1000)
-    else:
+    elif method == "AKAZE":
         det = cv2.AKAZE_create()
+    else:
+        raise ValueError(f"Método desconocido: {method}")
     kp, des = det.detectAndCompute(g, None)
     return kp, des, (time.perf_counter() - t0) * 1000
 
@@ -414,7 +426,13 @@ cv2.circle(card, (90, 120), 45, (0, 100, 200), 3)
 cv2.putText(card, "CV-2026", (20, 225), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
 cv2.rectangle(card, (5, 5), (174, 234), (40, 40, 40), 2)
 
-for m in ["SIFT", "ORB", "AKAZE"]:
+methods = ["SIFT", "ORB"]
+if hasattr(cv2, "AKAZE_create"):
+    methods.append("AKAZE")
+else:
+    print("AKAZE no está disponible en esta compilación; se comparan SIFT y ORB.")
+
+for m in methods:
     kp, des, ms = detect_and_count(card, m)
     dim = des.shape[1] if des is not None else 0
     print(f"{m:6s} keypoints={len(kp):4d} dim={dim:4d} tiempo={ms:6.1f} ms")
@@ -433,12 +451,11 @@ plt.show()
 
 ```python
 # Build a scene containing a rotated, scaled and slightly occluded version of the card
-def make_scene_with_card(card, angle=25, scale=0.65):
-    """Place a warped copy of the card into a noisy background scene."""
+def make_scene_with_card(card, angle=25, scale=0.65, seed=7):
+    """Coloca una copia de la tarjeta sobre un fondo con ruido reproducible."""
     h, w = card.shape[:2]
-    scene = np.full((420, 560, 3), 210, dtype=np.uint8)
-    # Distractor texture
-    scene[:] = rng.integers(170, 225, size=scene.shape, dtype=np.uint8)
+    rng = np.random.default_rng(seed)
+    scene = rng.integers(170, 225, size=(420, 560, 3), dtype=np.uint8)
     cv2.rectangle(scene, (20, 20), (130, 120), (90, 110, 130), -1)
     cv2.circle(scene, (480, 330), 55, (150, 140, 100), -1)
 
@@ -488,8 +505,8 @@ else:
             print(f"Inliers RANSAC: {inliers}/{len(good)} ({100*inliers/len(good):.1f}%)")
 
             h, w = card.shape[:2]
-            corners = np.float32([[0, 0], [w, 0], [w, h], [0, h]]).reshape(-1, 1, 2)
-            proj = cv2.perspectiveTransform(corners, H).astype(int)
+            corners = np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]]).reshape(-1, 1, 2)
+            proj = np.rint(cv2.perspectiveTransform(corners, H)).astype(np.int32)
             vis_h = scene.copy()
             cv2.polylines(vis_h, [proj], True, (0, 200, 0), 3)
 
@@ -514,7 +531,7 @@ else:
 **Aplicación formativa: inspección de una pieza.** Usa la región de interés y la detección de círculos del paso 3 como si inspeccionaras orificios. Declara antes de medir cuántos orificios esperas y qué tolerancia de radio acepta tu ejemplo. Con tus resultados, explica cuándo aceptarías una pieza, cuándo la rechazarías y cuándo enviarías una detección ambigua a revisión manual. Esta reflexión no añade un entregable al desafío.
 
 1. ¿Qué cambia si la tarjeta se ve del revés (rotación de 180°)? ¿Qué algoritmo seguiría funcionando y cuál no?
-2. ¿Por qué el ratio test es imprescindible en esta escena sintética con textura repetida?
+2. ¿Cuántas coincidencias ambiguas filtra el ratio test con esta textura repetida? ¿Qué cambia si no lo aplicas?
 3. ¿Cómo usarías este sistema para decidir "el producto está / no está" en una cinta transportadora, y qué umbral de inliers usarías?
 
 ---
@@ -527,7 +544,7 @@ else:
 
 1. Crea **3 plantillas** distintas y generosas en textura (rejillas, textos, patrones geométricos) de 200×260 píxeles como mínimo.
 2. Genera un conjunto de **20 escenas** que incluyan cambios de escala (0.4 a 1.2), rotaciones (-60° a 60°), ruido gaussiano (σ 5 a 25), recortes parciales y un distractor parecido a la plantilla.
-3. Implementa y compara **SIFT vs ORB vs AKAZE** según estos criterios: número de matches tras ratio test, número de inliers RANSAC, tiempo de ejecución y error de localización (IoU entre el polígono predicho y el ground truth).
+3. Implementa y compara **SIFT vs ORB vs AKAZE** según estos criterios: número de matches tras ratio test, número de inliers RANSAC, tiempo de ejecución e IoU (solapamiento entre el polígono predicho y el de referencia). Registra por separado los fallos sin polígono y asigna IoU = 0 en esos casos. Si AKAZE no está disponible, declara la limitación y compara SIFT y ORB.
 4. Reporta una tabla comparativa (algoritmo, media de inliers, media de IoU, tiempo medio), elige el mejor algoritmo para esta tarea y **justifica la elección con evidencia numérica**.
 5. Identifica al menos **dos condiciones en las que tu sistema falla** (por ejemplo, rotación > 90°, escala < 0.4, oclusión > 60% de la plantilla) y explica la causa técnica y una mejora concreta.
 
@@ -544,7 +561,7 @@ Los bordes y las características locales convierten píxeles en estructura geom
 - **Sobel y Laplacian** estiman derivadas de la intensidad; **Canny** añade suavizado, supresión de no máximos e histéresis y produce bordes limpios de un píxel.
 - **Contornos y ROI** permiten medir el área, el perímetro y la forma, y clasificar objetos con heurísticas geométricas; `approxPolyDP` y la circularidad son las herramientas básicas.
 - **Hough** detecta líneas ($\rho = x\cos\theta + y\sin\theta$) y círculos votando en el espacio de parámetros; es ideal para escenas estructuradas.
-- **SIFT, ORB y AKAZE** detectan keypoints y construyen descriptores incluidos en escala y rotación; el **ratio test de Lowe** y **RANSAC + homografía** convierten coincidencias ruidosas en localización geométrica confiable.
+- **SIFT, ORB y AKAZE** detectan keypoints y construyen descriptores diseñados para tolerar cambios de escala y rotación; el **ratio test de Lowe** y **RANSAC + homografía** convierten coincidencias ruidosas en localización geométrica confiable.
 
 Estos métodos son interpretables, rápidos y no requieren entrenamiento, pero dependen de características diseñadas por humanos y fallan cuando la apariencia cambia drásticamente (iluminación extrema, texturas repetitivas, objetos deformables). En la **Sesión 3** empezarás a construir el otro paradigma: **redes neuronales** que aprenden las representaciones directamente desde los datos, comenzando por el descenso de gradiente y la retropropagación.
 
@@ -574,7 +591,7 @@ Estos métodos son interpretables, rápidos y no requieren entrenamiento, pero d
     <summary>Ver respuestas</summary>
     1. Suavizado gaussiano (reduce ruido), cálculo de gradientes con Sobel (magnitud y dirección), supresión de no-máximos (adelgaza el borde a un píxel) e histéresis con dos umbrales (conserva bordes débiles solo si están conectados a bordes fuertes). Si threshold1 = threshold2 se pierde la histéresis: un solo umbral, aparecen bordes fragmentados o ruido.<br>
     2. Porque antes de construir el descriptor se estima la orientación dominante del gradiente en el vecindario del keypoint y todas las orientaciones del descriptor se calculan relativas a esa orientación principal; así, una imagen rotada produce un descriptor casi idéntico.<br>
-    3. El ratio test filtró coincidencias ambigüas y RANSAC encontró un modelo geométrico consistente (36 de 40 inliers, 90%): el objeto está presente con alta confianza. Si solo hay 5 inliers de 40 (12.5%), la mayoría de las coincidencias no es consistente con una sola transformación: probablemente el objeto no está en la escena o hay múltiples instancias; se rechaza la detección (o se baja el umbral mínimo de inliers para escenas muy texturadas).
+    3. El ratio test filtró coincidencias ambiguas y RANSAC encontró un modelo geométrico consistente (36 de 40 inliers, 90%): es buena evidencia si los inliers están distribuidos en la plantilla y la proyección es plausible, no una prueba de presencia. Con 5 de 40 (12,5 %), la mayoría no apoya el modelo: revisa la distribución de los inliers y la proyección antes de aceptar la detección. Una proporción baja tampoco prueba que el objeto esté ausente.
   </details>
 </div>
 ```

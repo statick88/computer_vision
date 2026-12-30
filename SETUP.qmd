@@ -40,11 +40,13 @@ if torch.cuda.is_available():
 
 ### Instalar las librerías del curso
 
-Los notebooks de Colab suelen incluir OpenCV y PyTorch, pero debes instalar **Ultralytics**:
+Para la nivelación, prueba primero los `import` del ejemplo: Colab suele traer OpenCV, NumPy y Matplotlib. No reinstales OpenCV si la prueba funciona. Instala **Ultralytics** solo para las prácticas que lo pidan:
 
 ```python
-%pip install -q ultralytics opencv-python matplotlib scikit-learn
+%pip install -q ultralytics
 ```
+
+Si necesitas instalar o actualizar una biblioteca que ya importaste, reinicia el entorno de ejecución antes de volver a probar.
 
 ::: {.callout-warning}
 ## Colab no guarda tus archivos para siempre
@@ -96,6 +98,8 @@ print("Ultralytics:", ultralytics.__version__)
 ## GPU NVIDIA
 
 ```python
+import torch
+
 print("CUDA disponible:", torch.cuda.is_available())
 print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "Ninguna")
 ```
@@ -103,6 +107,8 @@ print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "N
 ## Apple Silicon (macOS)
 
 ```python
+import torch
+
 print("MPS disponible:", torch.backends.mps.is_available())
 # En Apple Silicon puedes usar el dispositivo "mps" en lugar de "cuda".
 ```
@@ -113,29 +119,23 @@ print("MPS disponible:", torch.backends.mps.is_available())
 
 ```python
 import cv2
+import matplotlib.pyplot as plt
 import numpy as np
 
 # Crear una imagen sintética de 200x200 con 3 canales (BGR)
 img = np.zeros((200, 200, 3), dtype=np.uint8)
 img[:, :, 1] = 200  # canal verde
 
-cv2.imshow("Prueba", img)
-cv2.waitKey(0)
-cv2.destroyAllWindows()
+print("OpenCV:", cv2.__version__, "| Forma:", img.shape)
+plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+plt.axis("off")
+plt.show()
 ```
 
 ::: {.callout-note}
 ## ¿Dónde ejecutar código fuera de Colab?
 
-Los ejemplos del curso funcionan igual en JupyterLab, en VS Code con la extensión de Jupyter o en un script `.py`. Solo evita `cv2.imshow` en entornos sin ventana (servidores, Colab); ahí usa `matplotlib` para visualizar:
-
-```python
-import matplotlib.pyplot as plt
-
-plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
-plt.axis("off")
-plt.show()
-```
+Puedes ejecutar esta prueba en Jupyter, en VS Code con la extensión de Jupyter o como un script `.py`. Debes obtener la forma `(200, 200, 3)`; si tu entorno muestra figuras, verás una imagen verde. `cv2.imshow` requiere soporte de ventanas y no es necesario para esta prueba.
 :::
 
 ## Git y GitHub: registra una práctica que otro pueda repetir
@@ -228,7 +228,7 @@ Un clasificador espera imágenes RGB. Al cargar la misma foto con Pillow y con O
 <details>
 <summary>Ver respuesta</summary>
 
-Prueba con una imagen que contenga una zona roja uniforme. En esa zona, `PIL.Image.open(...).convert("RGB")` representa el rojo como `(255, 0, 0)`, mientras que `cv2.imread` lo representa como `(0, 0, 255)` porque devuelve los canales en orden BGR por defecto al leer una imagen en color. Conservar la misma forma no garantiza que los canales tengan el mismo significado.
+Prueba con un PNG sin pérdidas que contenga una zona roja uniforme. En esa zona, `PIL.Image.open(...).convert("RGB")` representa el rojo como `(255, 0, 0)`, mientras que `cv2.imread` lo representa como `(0, 0, 255)` porque devuelve los canales en orden BGR por defecto al leer una imagen en color. Conservar la misma forma no garantiza que los canales tengan el mismo significado.
 
 Convierte la imagen de OpenCV con `cv2.cvtColor(img, cv2.COLOR_BGR2RGB)` y comprueba que los valores de ese píxel coincidan. Después repite la inferencia con el mismo redimensionado y la misma normalización en ambos casos. Que los canales coincidan confirma la diferencia de orden; que las predicciones se alineen, manteniendo lo demás fijo, respalda que esa diferencia causó el cambio.
 
@@ -260,6 +260,6 @@ Tu misión: propón una estrategia de entorno por sistema operativo que **evite 
 
 ## Ejercicios
 
-1. Configura Google Colab e instala Ultralytics. Ejecuta la verificación de versión y guarda una captura del resultado.
-2. Crea un entorno local con `venv` y verifica OpenCV, PyTorch y Ultralytics.
+1. Ejecuta la prueba de OpenCV en Google Colab y guarda la versión y la forma que imprime.
+2. Crea un entorno local con `venv` y repite la prueba. Anota qué intérprete y versión de OpenCV usaste.
 3. Genera una imagen sintética de 300×300 con un rectángulo rojo y guárdala como `test.png` con `cv2.imwrite`.

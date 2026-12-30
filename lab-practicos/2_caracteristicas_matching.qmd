@@ -32,14 +32,14 @@ Al finalizar este laboratorio, serás capaz de:
 ## Prerrequisitos
 
 - Haber leído la Sesión 2 y completado el Lab 1.
-- `opencv-python` con soporte de SIFT (incluido desde OpenCV 4.4 en el módulo principal).
+- `opencv-python` con soporte de SIFT (incluido desde OpenCV 4.4 en el módulo principal). Usa solo una variante del paquete en tu entorno.
 
 ```bash
-pip install opencv-python numpy matplotlib
+python -m pip install opencv-python numpy matplotlib
 ```
 
 ::: {.callout-note}
-Si usas `opencv-python-headless` o una versión muy antigua, SIFT puede no estar disponible. Verifica con `print(hasattr(cv2, "SIFT_create"))`.
+Una distribución sin GUI (`opencv-python-headless`) también puede incluir SIFT. Comprueba `hasattr(cv2, "SIFT_create")` y `hasattr(cv2, "AKAZE_create")`: algunas compilaciones (como OpenCV 5.1.0 probado aquí) no exponen AKAZE. En ese caso, la práctica compara SIFT y ORB; si necesitas medir AKAZE, usa un entorno separado con OpenCV 4.x que lo incluya.
 :::
 
 ## Paso 1 — Preparar una escena sintética
@@ -51,10 +51,10 @@ import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 
-def make_scene(size=480, seed=0):
+def make_scene(seed=0):
     """Escena con formas, líneas y textura para probar detectores."""
     rng = np.random.default_rng(seed)
-    img = np.full((size, size, 3), 245, dtype=np.uint8)
+    img = np.full((480, 480, 3), 245, dtype=np.uint8)
 
     # Formas rellenas
     cv2.circle(img, (110, 110), 55, (60, 90, 200), -1)
@@ -103,7 +103,7 @@ print("pixeles de borde Canny 50/150 :", int((canny > 0).sum()))
 print("pixeles de borde Canny 100/200:", int((cv2.Canny(gray, 100, 200) > 0).sum()))
 ```
 
-**Pregunta guiada**: sube `threshold1`/`threshold2` hasta que desaparezcan los bordes débiles de la textura. ¿Qué se pierde primero y por qué Canny tiene dos umbrales (histéresis) mientras Sobel tiene uno solo?
+**Pregunta guiada**: sube `threshold1`/`threshold2` hasta que desaparezcan los bordes débiles de la textura. ¿Qué se pierde primero y por qué Canny tiene dos umbrales (histéresis) mientras Sobel calcula gradientes sin aplicar umbrales?
 
 ## Paso 3 — Contornos, propiedades y clasificación de formas
 
@@ -127,8 +127,10 @@ def classify_contour(c, eps_ratio=0.03):
 
     if v == 3:
         label = "triangulo"
-    elif v == 4 and 0.85 <= aspect <= 1.15:
-        label = "cuadrado"
+    elif v == 4:
+        label = "cuadrado" if 0.85 <= aspect <= 1.15 else "rectangulo"
+    elif v <= 2:
+        label = "linea"
     elif circularity > 0.85:
         label = "circulo"
     else:
@@ -149,7 +151,7 @@ for c in contours:
 plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)); plt.title("Formas clasificadas"); plt.axis("off"); plt.show()
 ```
 
-**Verificación**: debes obtener `circulo`, `cuadrado` y `triangulo`. Si el círculo sale como `poligono(N)` con N grande, sube `eps_ratio` a 0.04; si el triángulo pierde vértices, bájalo a 0.02.
+**Verificación**: debes obtener `circulo`, `rectangulo` y `triangulo`. También puede quedar un trazo etiquetado como `linea`: el umbral lo convirtió en una región estrecha con área. El criterio de ancho/alto distingue las figuras aquí alineadas con los ejes; no verifica que un cuadrilátero arbitrario sea un cuadrado. Si el círculo sale como `poligono(N)`, revisa su circularidad: cambiar `eps_ratio` modifica los vértices, no la circularidad del contorno original.
 
 ## Paso 4 — Hough para líneas y círculos
 
@@ -166,10 +168,11 @@ lines = cv2.HoughLinesP(
 )
 
 vis_lines = scene.copy()
-if lines is not None:
-    for x1, y1, x2, y2 in lines[:, 0]:
+if lines is not None and len(lines) > 0:
+    segments = lines.reshape(-1, 4)
+    for x1, y1, x2, y2 in segments:
         cv2.line(vis_lines, (x1, y1), (x2, y2), (0, 0, 255), 2)
-    print("segmentos detectados:", len(lines))
+    print("segmentos detectados:", len(segments))
 else:
     print("sin líneas: baja threshold o minLineLength")
 
@@ -207,26 +210,28 @@ plt.tight_layout(); plt.show()
 ## Paso 5 — Keypoints y descriptores: SIFT vs ORB vs AKAZE
 
 ```python
-def build_detectors():
-    return {
-        "SIFT":  cv2.SIFT_create(nfeatures=500),
-        "ORB":   cv2.ORB_create(nfeatures=500),
-        "AKAZE": cv2.AKAZE_create(),
-    }
+detectors = {
+    "SIFT": cv2.SIFT_create(nfeatures=500),
+    "ORB": cv2.ORB_create(nfeatures=500),
+}
+if hasattr(cv2, "AKAZE_create"):
+    detectors["AKAZE"] = cv2.AKAZE_create()
+else:
+    print("AKAZE no está disponible en esta compilación; se omite la comparación con AKAZE.")
 
 def describe(detector, image_gray):
     kps, des = detector.detectAndCompute(image_gray, None)
     return kps, des
 
 results = {}
-for name, det in build_detectors().items():
+for name, det in detectors.items():
     kps, des = describe(det, gray)
     dim = des.shape[1] if des is not None else 0
     binary = "binario" if name in ("ORB", "AKAZE") else "float32"
     results[name] = (kps, des)
     print(f"{name:6s} keypoints={len(kps):4d}  dim={dim:3d}  tipo={binary}")
 
-fig, axes = plt.subplots(1, 3, figsize=(16, 5))
+fig, axes = plt.subplots(1, len(results), figsize=(16, 5))
 for ax, (name, (kps, _)) in zip(axes, results.items()):
     vis_kp = cv2.drawKeypoints(
         scene, kps, None,
@@ -238,13 +243,15 @@ for ax, (name, (kps, _)) in zip(axes, results.items()):
 plt.tight_layout(); plt.show()
 ```
 
-**Observa**: SIFT dibuja círculos de tamaño variable (escala) con orientación. ORB produce muchos puntos pequeños y concentrados en esquinas. AKAZE se sitúa en medio y es más lento que ORB pero más robusto a cambios de escala.
+**Observa**: SIFT dibuja círculos de tamaño variable (escala) con orientación. ORB produce muchos puntos pequeños y concentrados en esquinas. El costo y la robustez de AKAZE dependen de los datos y de los parámetros: mídelo en lugar de asumir un orden fijo.
 
 ## Paso 6 — Matching con ratio test de Lowe
 
 ```python
 def match_with_ratio(des1, des2, norm_type, ratio=0.75):
     """KNN k=2 y ratio test: conserva el match si el mejor es suficientemente mejor que el segundo."""
+    if des1 is None or des2 is None or len(des1) == 0 or len(des2) < 2:
+        return []
     bf = cv2.BFMatcher(norm_type, crossCheck=False)
     knn = bf.knnMatch(des1, des2, k=2)
     good = []
@@ -256,23 +263,52 @@ def match_with_ratio(des1, des2, norm_type, ratio=0.75):
             good.append(m)
     return good
 
-# Creamos una versión transformada de la escena (rotada + escalada + brillo)
-h, w = scene.shape[:2]
+def estimate_homography(kps1, kps2, good):
+    """Estima la homografía y exige al menos cuatro inliers con soporte espacial."""
+    if len(good) < 4:
+        return None, 0
+    src = np.float32([kps1[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
+    dst = np.float32([kps2[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
+    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+    if H is None or mask is None or not np.isfinite(H).all():
+        return None, 0
+    inliers = mask.ravel().astype(bool)
+    if inliers.sum() < 4 or any(
+        np.linalg.matrix_rank(points - points.mean(axis=0)) < 2
+        for points in (src[inliers, 0], dst[inliers, 0])
+    ):
+        return None, 0
+    return H, int(inliers.sum())
+
+# Añadimos marcas asimétricas al rectángulo: un relleno liso no da suficientes puntos.
+matching_scene = scene.copy()
+x0, y0, x1, y1 = 260, 60, 401, 161
+texture_rng = np.random.default_rng(21)
+for y in range(y0 + 10, y1 - 5, 13):
+    for x in range(x0 + 10, x1 - 5, 13):
+        dx, dy = map(int, texture_rng.integers(-3, 4, size=2))
+        tone = int(texture_rng.choice([15, 230]))
+        radius = int(texture_rng.integers(2, 5))
+        cv2.circle(matching_scene, (x + dx, y + dy), radius, (tone, tone, tone), -1)
+
+h, w = matching_scene.shape[:2]
 M = cv2.getRotationMatrix2D((w / 2, h / 2), angle=25, scale=0.8)
-transformed = cv2.warpAffine(scene, M, (w, h), borderValue=(245, 245, 245))
+transformed = cv2.warpAffine(matching_scene, M, (w, h), borderValue=(245, 245, 245))
 transformed = cv2.convertScaleAbs(transformed, alpha=1.15, beta=15)
 
-gt = cv2.cvtColor(transformed, cv2.COLOR_BGR2GRAY)
+matching_gray = cv2.cvtColor(matching_scene, cv2.COLOR_BGR2GRAY)
+transformed_gray = cv2.cvtColor(transformed, cv2.COLOR_BGR2GRAY)
 
-for name, (kps1, des1) in results.items():
-    det = build_detectors()[name]
-    kps2, des2 = describe(det, gt)
-    norm = cv2.NORM_L2 if des1.dtype == np.float32 else cv2.NORM_HAMMING
+for name, det in detectors.items():
+    kps1, des1 = describe(det, matching_gray)
+    kps2, des2 = describe(det, transformed_gray)
+    norm = cv2.NORM_L2 if name == "SIFT" else cv2.NORM_HAMMING
     good = match_with_ratio(des1, des2, norm, ratio=0.75)
-    print(f"{name:6s} matches buenos={len(good):3d} / keypoints img2={len(kps2):4d}")
+    _, inliers = estimate_homography(kps1, kps2, good)
+    print(f"{name:6s} matches buenos={len(good):3d} | inliers={inliers:3d} | keypoints img2={len(kps2):4d}")
 
     vis_m = cv2.drawMatches(
-        scene, kps1, transformed, kps2, good, None,
+        matching_scene, kps1, transformed, kps2, good, None,
         flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS,
     )
     plt.figure(figsize=(12, 4))
@@ -280,55 +316,49 @@ for name, (kps1, des1) in results.items():
     plt.title(f"{name} — {len(good)} matches tras ratio test"); plt.axis("off"); plt.show()
 ```
 
-**Pregunta guiada**: prueba `ratio=0.6`, `0.75` y `0.9`. ¿Qué trade-off estás moviendo? ¿Por qué 0.75 es el valor que Lowe reportó como buen compromiso?
+**Pregunta guiada**: prueba `ratio=0.6`, `0.75` y `0.9`. ¿Cómo cambian los matches aceptados y cuántos son inliers? Lowe ilustra un umbral de 0.8 para su experimento con SIFT; 0.75 es un punto de partida, no una constante universal.
 
 ## Paso 7 — Homografía: localizar un objeto en la escena
 
 ```python
 def locate_object(img_obj, img_scene, min_matches=10):
-    """Devuelve las esquinas del objeto proyectadas en la escena, o None."""
+    """Recibe imágenes grises y devuelve (esquinas o None, matches, inliers)."""
     sift = cv2.SIFT_create()
     kp1, des1 = sift.detectAndCompute(img_obj, None)
     kp2, des2 = sift.detectAndCompute(img_scene, None)
 
-    if des1 is None or des2 is None:
-        return None, None, None
-
     good = match_with_ratio(des1, des2, cv2.NORM_L2, ratio=0.75)
     if len(good) < min_matches:
-        return None, good, None
-
-    src_pts = np.float32([kp1[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
-    dst_pts = np.float32([kp2[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
-
-    # RANSAC descarta matches inconsistentes con una transformación global
-    H, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
+        return None, good, 0
+    H, inliers = estimate_homography(kp1, kp2, good)
     if H is None:
-        return None, good, None
+        return None, good, 0
 
     h_obj, w_obj = img_obj.shape[:2]
-    corners = np.float32([[0, 0], [w_obj, 0], [w_obj, h_obj], [0, h_obj]]).reshape(-1, 1, 2)
+    corners = np.float32([[0, 0], [w_obj - 1, 0], [w_obj - 1, h_obj - 1],
+                          [0, h_obj - 1]]).reshape(-1, 1, 2)
     projected = cv2.perspectiveTransform(corners, H)
-    inliers = int(mask.sum()) if mask is not None else 0
+    if not np.isfinite(projected).all():
+        return None, good, 0
     return projected, good, inliers
 
-# Recortamos el rectángulo verde como "objeto"
-objeto = scene[55:165, 255:405].copy()
+# Recortamos el rectángulo verde con textura como plantilla.
+objeto = matching_gray[y0:y1, x0:x1].copy()
 print("objeto:", objeto.shape)
 
-corners, good, inliers = locate_object(objeto, transformed)
+corners, good, inliers = locate_object(objeto, transformed_gray)
 vis = transformed.copy()
 if corners is not None:
     cv2.polylines(vis, [np.int32(corners)], True, (0, 255, 0), 3)
     print(f"matches={len(good)} inliers={inliers} ({100*inliers/len(good):.0f}%)")
 else:
-    print("no se pudo localizar: añade textura al objeto o baja min_matches")
+    print("no se pudo localizar: revisa la textura y la distribución de las correspondencias")
 
 plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB))
 plt.title("Objeto localizado por homografía"); plt.axis("off"); plt.show()
 ```
 
-**Verificación**: el polígono verde debe rodear el rectángulo transformado. Si está desplazado, revisa que el recorte `objeto` no incluya fondo de más: los bordes del fondo aportan matches engañosos.
+**Verificación**: el polígono verde debe rodear el rectángulo transformado. Como conoces la matriz `M`, puedes usarla para transformar las cuatro esquinas del recorte en coordenadas de la escena original y contrastarlas con `corners`.
 
 ## Paso 8 — Análisis: ¿cuándo falla el matching?
 
@@ -338,25 +368,26 @@ def test_robustness(make_variant, label):
     variant = make_variant()
     vg = cv2.cvtColor(variant, cv2.COLOR_BGR2GRAY) if variant.ndim == 3 else variant
     corners, good, inliers = locate_object(objeto, vg)
-    total = len(good) if good else 0
+    total = len(good)
     ratio = inliers / total if total else 0.0
-    print(f"{label:22s} matches={total:3d} inliers={inliers or 0:3d} ({ratio:.0%})")
+    print(f"{label:22s} matches={total:3d} inliers={inliers:3d} ({ratio:.0%})")
     return ratio
 
 def rot(angle):
     def f():
         m = cv2.getRotationMatrix2D((w / 2, h / 2), angle, 1.0)
-        return cv2.warpAffine(scene, m, (w, h), borderValue=(245, 245, 245))
+        return cv2.warpAffine(matching_scene, m, (w, h), borderValue=(245, 245, 245))
     return f
 
 def scaled(s):
     def f():
-        return cv2.resize(scene, None, fx=s, fy=s)
+        return cv2.resize(matching_scene, None, fx=s, fy=s,
+                          interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
     return f
 
 def blurred(sigma):
     def f():
-        return cv2.GaussianBlur(scene, (0, 0), sigma)
+        return cv2.GaussianBlur(matching_scene, (0, 0), sigma)
     return f
 
 test_robustness(rot(0),   "sin cambio")
@@ -370,17 +401,17 @@ test_robustness(blurred(4.0), "blur σ=4")
 
 **Interpreta**: ¿a partir de qué escala o desenfoque se degrada? Explica con el concepto de octava en la pirámide de escala: SIFT busca extremos en múltiples escalas, pero un objeto demasiado pequeño pierde detalle de alta frecuencia.
 
-El *inlier ratio* indica qué fracción de las correspondencias es compatible con la homografía estimada según RANSAC. No mide la distancia entre la posición proyectada del objeto y una referencia de localización, ni expresa un error en píxeles.
+El *inlier ratio* indica qué fracción de las correspondencias es compatible con la homografía estimada según RANSAC. Aquí 0 también se usa para ensayos sin homografía: márcalos como fallos en tu gráfica. La fracción no mide la distancia entre la posición proyectada del objeto y una referencia de localización, ni expresa un error en píxeles.
 
 ## Entregables y rúbrica
 
 Entrega `lab2_caracteristicas_<tunombre>.ipynb` con:
 
-1. **Tabla comparativa de detectores**: `detector | keypoints | dim descriptor | matches buenos | inliers RANSAC | tiempo de cómputo`. SIFT, ORB y AKAZE sobre la misma pareja de imágenes.
+1. **Tabla comparativa de detectores**: `detector | keypoints | dim descriptor | matches buenos | inliers RANSAC | tiempo de cómputo`. Mide extracción y descripción sobre la misma pareja de imágenes. Si AKAZE no está disponible, márcalo como no evaluado y anota la versión de OpenCV.
 2. **Curva de robustez**: para el detector que elijas, grafica inlier-ratio vs ángulo de rotación (0°–180°) y vs factor de escala (0.25–2.0). Dos gráficas, eje Y de 0 a 1.
 3. **Pipeline de localización documentado**: `locate_object` con comentarios explicando qué hace RANSAC y por qué `findHomography` necesita al menos 4 puntos.
 4. **Aplicación propia**: aplica el pipeline a un objeto real (un libro, un logo, una caja) fotografiado en dos condiciones distintas (ángulo, luz). Reporta si funcionó y por qué.
-5. **Conclusión crítica** (6–10 líneas): cuándo usarías ORB en lugar de SIFT y por qué, considerando costo computacional y patentes.
+5. **Conclusión crítica** (6–10 líneas): cuándo usarías ORB en lugar de SIFT y por qué, considerando costo computacional y calidad de las correspondencias.
 
 | Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
 |---|---|---|---|---|
@@ -398,5 +429,5 @@ Si el pipeline no localiza tu objeto real, no lo maquilles. Documenta el caso de
 
 - [OpenCV: Feature Detection and Description](https://docs.opencv.org/4.x/df/d54/tutorial_py_features_engineering.html)
 - [OpenCV: Feature Matching](https://docs.opencv.org/4.x/dc/dc3/tutorial_py_matcher.html)
-- [OpenCV: Homography and object detection](https://docs.opencv.org/4.x/d1/dee/tutorial_introduction_to_sfm.html)
+- [OpenCV: Homography and object detection](https://docs.opencv.org/4.x/d1/de0/tutorial_py_feature_homography.html)
 - [Lowe, D. (2004). Distinctive Image Features from Scale-Invariant Keypoints](https://www.cs.ubc.ca/~lowe/papers/ijcv04.pdf)
