@@ -34,152 +34,212 @@ Al finalizar este laboratorio, serás capaz de:
 - Haber leído la Sesión 1.
 - Entorno con `opencv-python`, `numpy` y `matplotlib` (ver [Configuración](../SETUP.qmd)).
 
-```bash
-pip install opencv-python numpy matplotlib
-```
+Si preparas un entorno local y faltan dependencias, instálalas antes de empezar con `pip install opencv-python numpy matplotlib`. Con las dependencias disponibles, el recorrido sintético no hace descargas ni requiere archivos de entrada.
+
+### Cómo llevar la guía a Colab
+
+Usa esta guía como **ejemplo docente ejecutable**: en un cuaderno nuevo, copia los encabezados, instrucciones y preguntas en celdas de **texto (Markdown)** y el contenido de cada bloque Python, sin las marcas de tres comillas invertidas, en su propia celda de **código**. Ejecuta los siete bloques en orden, en una misma sesión: cada uno aprovecha resultados anteriores. Si reinicias la sesión, vuelve a ejecutar desde el Paso 1. Las pruebas dentro de las celdas se detienen si no se cumple una condición esperada.
+
+La **plantilla de entrega** enlazada arriba es un cuaderno de trabajo distinto, con `TODO` que debes completar. Usa el ejemplo docente para entender el procedimiento y comprobar tus resultados; no lo entregues en lugar de completar la plantilla.
+
+Para recorrer la guía, usa la escena sintética. Para **entregar**, sí debes analizar una foto propia y aportar su referencia anotada; no basta con el ejemplo sintético.
 
 ## Paso 1 — Cargar, inspeccionar y guardar
 
+Genera en memoria un círculo azul y un rectángulo rojo sobre fondo claro. Guarda la imagen como `lab1_copia.png` en el directorio de trabajo (en Colab aparecerá en **Archivos**) y vuelve a leerla. Este PNG sin pérdida es el que usará el pipeline al final. Mantén BGR para OpenCV y convierte a RGB al mostrar con Matplotlib.
+
 ```python
+# Preparación: crea la imagen de referencia en memoria.
+# El PNG local permite practicar escritura y lectura sin descargas.
 import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 
-# OpenCV carga en BGR, no en RGB
-img_bgr = cv2.imread("imagen.jpg")
-if img_bgr is None:
-    raise FileNotFoundError("Revisa la ruta de la imagen")
+# Dibuja en BGR y conserva la referencia sin compresión con pérdida.
+img_sintetica = np.full((300, 400, 3), 240, dtype=np.uint8)  # fondo claro
+cv2.circle(img_sintetica, (120, 150), 60, (200, 90, 40), -1)  # relleno azul BGR
+cv2.rectangle(img_sintetica, (240, 90), (360, 210), (40, 40, 200), -1)  # rojo BGR
+ruta_sintetica = "lab1_copia.png"  # ruta relativa al cuaderno en ejecución
+if not cv2.imwrite(ruta_sintetica, img_sintetica):
+    raise OSError(f"No se pudo guardar {ruta_sintetica}")
+img_bgr = cv2.imread(ruta_sintetica, cv2.IMREAD_COLOR)
+assert img_bgr is not None, "No se pudo volver a leer el PNG"
+assert img_bgr.shape == (300, 400, 3) and img_bgr.dtype == np.uint8
+extremos = (int(img_bgr.min()), int(img_bgr.max()))
+assert extremos == (40, 240) and np.array_equal(img_bgr, img_sintetica)
+print(f"OpenCV {cv2.__version__} | shape={img_bgr.shape} | dtype={img_bgr.dtype} | min/max={extremos}")
 
-print("shape:", img_bgr.shape)          # (alto, ancho, canales)
-print("dtype:", img_bgr.dtype)          # uint8 -> 0..255
-print("min/max:", img_bgr.min(), img_bgr.max())
+# Convierte para mostrar, sin alterar la imagen BGR de trabajo.
+def mostrar(paneles, columnas=4):
+    columnas = min(columnas, len(paneles))
+    filas = (len(paneles) + columnas - 1) // columnas
+    fig, ejes = plt.subplots(filas, columnas, figsize=(4 * columnas, 3.5 * filas), squeeze=False)
+    for eje, (titulo, imagen) in zip(ejes.flat, paneles):
+        if imagen.ndim == 3:
+            eje.imshow(cv2.cvtColor(imagen, cv2.COLOR_BGR2RGB))
+        else:
+            eje.imshow(imagen, cmap="gray", vmin=0, vmax=255)  # escala fija de 8 bits
+        eje.set_title(titulo)
+    for eje in ejes.flat:
+        eje.axis("off")
+    fig.tight_layout()
+    plt.show()
 
-img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-plt.imshow(img_rgb)
-plt.title("Imagen en RGB")
-plt.axis("off")
-plt.show()
-
-cv2.imwrite("copia.png", img_bgr)       # guarda en BGR
+mostrar([("PNG recargado, mostrado en RGB", img_bgr)])
 ```
 
-**Verificación**: abre `copia.png`. Si los colores se ven invertidos, convertiste mal el orden de canales en algún punto.
-
-Si no tienes una imagen a mano, genera una:
-
-```python
-img_bgr = np.full((300, 400, 3), 240, dtype=np.uint8)
-cv2.circle(img_bgr, (120, 150), 60, (200, 90, 40), -1)      # BGR: azul
-cv2.rectangle(img_bgr, (240, 90), (360, 210), (40, 40, 200), -1)  # rojo
-cv2.imwrite("imagen.jpg", img_bgr)
-```
+**Comprueba y responde:** espera `shape=(300, 400, 3)`, `dtype=uint8` y extremos `(40, 240)`. ¿Qué representan esos tres ejes? Si entregas la matriz BGR directamente a Matplotlib, ¿qué ocurrirá con los colores de las dos figuras?
 
 ## Paso 2 — Espacios de color
 
+Inspecciona RGB, gris, matiz (H) y saturación (S); el canal V de HSV representa el valor o brillo. Después compara dos rangos fijos, uno en HSV y otro en BGR, que seleccionan el mismo círculo en la imagen original. La segunda imagen conserva el 65 % de la intensidad original en cada canal: es un cambio uniforme, no una sombra real. No reajustes los rangos entre ambas imágenes.
+
 ```python
+# Espacios de color: separa matiz, saturación e intensidad.
+# Compara dos máscaras fijas al reducir la iluminación.
+img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
 hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
 
-fig, axes = plt.subplots(1, 4, figsize=(16, 4))
-axes[0].imshow(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)); axes[0].set_title("RGB")
-axes[1].imshow(gray, cmap="gray"); axes[1].set_title("Gris")
-axes[2].imshow(hsv[:, :, 0], cmap="hsv"); axes[2].set_title("Matiz (H)")
-axes[3].imshow(hsv[:, :, 1], cmap="gray"); axes[3].set_title("Saturación (S)")
-for ax in axes:
-    ax.axis("off")
-plt.tight_layout()
+# Visualiza cada componente con su rango, no con autoescala.
+fig, ejes = plt.subplots(1, 4, figsize=(14, 4))  # RGB, gris, H y S
+for eje, titulo, datos, opciones in zip(
+    ejes, ("RGB", "Gris", "Matiz (H)", "Saturación (S)"),
+    (img_rgb, gray, hsv[:, :, 0], hsv[:, :, 1]),
+    ({}, {"cmap": "gray", "vmin": 0, "vmax": 255},
+     {"cmap": "hsv", "vmin": 0, "vmax": 179}, {"cmap": "gray", "vmin": 0, "vmax": 255}),
+):
+    eje.imshow(datos, **opciones)
+    eje.set_title(titulo)
+    eje.axis("off")
+fig.tight_layout()
 plt.show()
 
-# Máscara por rango de color en HSV (H: 0-179 en OpenCV)
-mask_blue = cv2.inRange(hsv, (100, 80, 80), (130, 255, 255))
-plt.imshow(mask_blue, cmap="gray"); plt.title("Máscara azul en HSV"); plt.axis("off"); plt.show()
+# Umbraliza un azul en HSV y el mismo azul original con límites BGR.
+def azul_hsv(imagen):
+    return cv2.inRange(cv2.cvtColor(imagen, cv2.COLOR_BGR2HSV),
+                       (100, 80, 80), (130, 255, 255))  # H en 0–179
+
+def azul_bgr(imagen):
+    return cv2.inRange(imagen, (160, 55, 15), (230, 125, 70))  # B, G, R
+
+oscura = (img_bgr.astype(np.float32) * 0.65).astype(np.uint8)  # 65 % del nivel original
+mask_blue, mask_blue_oscura = azul_hsv(img_bgr), azul_hsv(oscura)
+bgr_normal, bgr_oscura = azul_bgr(img_bgr), azul_bgr(oscura)
+assert mask_blue[150, 120] == 255 and mask_blue[150, 300] == 0 and mask_blue[0, 0] == 0
+assert np.array_equal(mask_blue, bgr_normal), "Ambos rangos deben detectar el círculo original"
+for nombre, original, variante in [("HSV", mask_blue, mask_blue_oscura), ("BGR", bgr_normal, bgr_oscura)]:
+    print(f"{nombre}: {cv2.countNonZero(original)} → {cv2.countNonZero(variante)} píxeles azules")
+mostrar([("HSV original", mask_blue), ("HSV oscura", mask_blue_oscura),
+         ("BGR original", bgr_normal), ("BGR oscura", bgr_oscura)])
 ```
 
-**Pregunta guiada**: intenta la misma máscara directamente sobre BGR. ¿Por qué HSV tolera mejor los cambios de iluminación?
+**Comprueba y responde:** anota los conteos antes y después. ¿Qué máscara mantiene el círculo y qué canal explica la diferencia? Oscurece más la imagen y repite: ¿cuándo deja de pasar el límite inferior de V? Usa tus resultados para explicar por qué HSV puede ser más estable en este caso, sin afirmar que siempre lo sea. ¿Qué representación elegirías para aislar un color y cuál para separar por intensidad?
 
 ## Paso 3 — Transformaciones geométricas
 
+Reduce cada dimensión a un cuarto con tres interpolaciones y observa los bordes. Gira 30° con un lienzo ampliado: se estiman las dimensiones a partir de seno y coseno, se redondean hacia arriba y se desplaza la matriz para centrar la imagen. Contrasta con la traslación, que conserva el lienzo, y con el volteo y el recorte.
+
 ```python
+# Geometría: OpenCV recibe tamaños (ancho, alto).
+# NumPy indexa la imagen por (fila, columna).
 h, w = img_bgr.shape[:2]
 
-# Escalado: compara interpolaciones
-small_nn = cv2.resize(img_bgr, (w // 4, h // 4), interpolation=cv2.INTER_NEAREST)
-small_lin = cv2.resize(img_bgr, (w // 4, h // 4), interpolation=cv2.INTER_LINEAR)
-small_cub = cv2.resize(img_bgr, (w // 4, h // 4), interpolation=cv2.INTER_CUBIC)
+# Reduce a un cuarto con tres interpolaciones.
+tamano = (w // 4, h // 4)  # ancho y alto de salida
+escaladas = [(nombre, cv2.resize(img_bgr, tamano, interpolation=modo)) for nombre, modo in [
+    ("Vecino más próximo", cv2.INTER_NEAREST), ("Bilineal", cv2.INTER_LINEAR),
+    ("Bicúbica", cv2.INTER_CUBIC),
+]]
+assert all(im.shape[:2] == (tamano[1], tamano[0]) for _, im in escaladas)
 
-# Rotación sin recortar: calcula la matriz y ajusta el lienzo
-center = (w // 2, h // 2)
-M = cv2.getRotationMatrix2D(center, angle=30, scale=1.0)
-cos, sin = abs(M[0, 0]), abs(M[0, 1])
-new_w = int(h * sin + w * cos)
-new_h = int(h * cos + w * sin)
-M[0, 2] += new_w / 2 - center[0]
-M[1, 2] += new_h / 2 - center[1]
-rotated = cv2.warpAffine(img_bgr, M, (new_w, new_h))
+# Calcula el lienzo que contiene la imagen rotada y alinea los centros.
+centro = ((w - 1) / 2, (h - 1) / 2)
+M = cv2.getRotationMatrix2D(centro, 30, 1.0)  # grados, escala unitaria
+c, s = abs(M[0, 0]), abs(M[0, 1])
+new_w, new_h = int(np.ceil(w * c + h * s)), int(np.ceil(h * c + w * s))
+M[:, 2] += np.array([(new_w - 1) / 2, (new_h - 1) / 2]) - centro
+rotada = cv2.warpAffine(img_bgr, M, (new_w, new_h), borderValue=(240, 240, 240))
+assert new_w > w and new_h > h and rotada.shape[:2] == (new_h, new_w)
 
-# Traslación
-T = np.float32([[1, 0, 40], [0, 1, 20]])
-translated = cv2.warpAffine(img_bgr, T, (w, h))
-
-# Volteo
-flipped = cv2.flip(img_bgr, 1)   # 1 = horizontal, 0 = vertical, -1 = ambos
-
-# Recorte por slicing NumPy
-roi = img_bgr[80:200, 100:280]
-
-print("rotada:", rotated.shape, "| roi:", roi.shape)
+# Traslada, voltea y recorta sin cambiar la imagen de entrada.
+T = np.float32([[1, 0, 40], [0, 1, 20]])  # +40 en x, +20 en y
+trasladada = cv2.warpAffine(img_bgr, T, (w, h), borderValue=(240, 240, 240))
+volteada = cv2.flip(img_bgr, 1)  # eje horizontal: izquierda ↔ derecha
+roi = img_bgr[80:200, 100:280]  # filas y columnas; límite derecho excluido
+assert np.array_equal(trasladada[170, 160], img_bgr[150, 120])
+assert np.array_equal(volteada, img_bgr[:, ::-1]) and roi.shape == (120, 180, 3)
+print(f"Geometría OK: {w}×{h} → {new_w}×{new_h}; recorte {roi.shape}")
+mostrar(escaladas, columnas=3)
+mostrar([("Rotación", rotada), ("Traslación", trasladada), ("Volteo", volteada), ("Recorte", roi)])
 ```
 
-**Verificación**: la rotación no debe recortar esquinas; comprueba que `new_w` y `new_h` crecieron respecto al original.
+**Comprueba y responde:** el lienzo cambia de 400×300 a 497×460 (ancho×alto). ¿Por qué no basta con usar la matriz de rotación sobre el lienzo original? ¿Qué detalles se pierden al trasladar y por qué? Compara los bordes de las tres reducciones: ¿qué interpolación usarías para una máscara con etiquetas discretas, y por qué?
 
 ## Paso 4 — Ruido, filtrado y realce
 
+La semilla fija permite repetir el ensayo. En cada fila, Gauss, mediana y bilateral reciben exactamente la misma imagen ruidosa. Usa la imagen limpia como referencia y compara también los paneles: la mediana puede eliminar impulsos aislados, el gaussiano suaviza variaciones locales y el bilateral pondera tanto distancia espacial como diferencia de intensidad.
+
 ```python
-rng = np.random.default_rng(0)
+# Filtrado: usa la misma entrada ruidosa para todos los filtros de cada fila.
+# La semilla permite repetir la comparación y controlar el azar.
+def ruido_gaussiano(imagen, sigma, rng):
+    # Suma en flotante para evitar desbordamiento de uint8.
+    ruido = rng.normal(0, sigma, imagen.shape)  # media cero, sigma en niveles de gris
+    return np.clip(imagen.astype(np.float32) + ruido, 0, 255).astype(np.uint8)
 
-def add_gaussian_noise(img, sigma=20):
-    noise = rng.normal(0, sigma, img.shape).astype(np.float32)
-    return np.clip(img.astype(np.float32) + noise, 0, 255).astype(np.uint8)
 
-def add_salt_pepper(img, amount=0.02):
-    out = img.copy()
-    n = int(amount * img.size / img.shape[2])
-    ys = rng.integers(0, img.shape[0], n)
-    xs = rng.integers(0, img.shape[1], n)
-    out[ys, xs] = 255
-    ys = rng.integers(0, img.shape[0], n)
-    xs = rng.integers(0, img.shape[1], n)
-    out[ys, xs] = 0
-    return out
+def ruido_sal_pimienta(imagen, proporcion, rng):
+    # Selecciona posiciones únicas y aplica el mismo impulso a los tres canales.
+    salida = imagen.copy()
+    pixeles = imagen.shape[0] * imagen.shape[1]
+    n = round(proporcion * pixeles)
+    indices = rng.choice(pixeles, n, replace=False)
+    plano = salida.reshape(-1, salida.shape[2])
+    plano[indices[:n // 2]] = 255  # sal
+    plano[indices[n // 2:]] = 0  # pimienta
+    return salida
 
-noisy_g = add_gaussian_noise(img_bgr, sigma=25)
-noisy_sp = add_salt_pepper(img_bgr, amount=0.02)
 
-blur_g = cv2.GaussianBlur(noisy_g, (5, 5), sigmaX=1.5)
-median_sp = cv2.medianBlur(noisy_sp, 5)
+def nitidez(imagen):
+    # Mide variación de segundas derivadas sobre un solo canal.
+    gris = cv2.cvtColor(imagen, cv2.COLOR_BGR2GRAY)
+    return float(cv2.Laplacian(gris, cv2.CV_64F).var())  # conserva respuestas negativas
 
-fig, axes = plt.subplots(1, 4, figsize=(16, 4))
-for ax, im, title in zip(
-    axes,
-    [noisy_g, blur_g, noisy_sp, median_sp],
-    ["Ruido gaussiano", "GaussBlur 5x5", "Sal y pimienta", "Mediana 5"],
-):
-    ax.imshow(cv2.cvtColor(im, cv2.COLOR_BGR2RGB)); ax.set_title(title); ax.axis("off")
-plt.tight_layout(); plt.show()
 
-# Realce: comparación de nitidez con varianza del Laplaciano
-def sharpness(img):
-    return cv2.Laplacian(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+def filtrar(imagen):
+    # Aplica por separado los tres suavizados.
+    return {
+        "Gauss": cv2.GaussianBlur(imagen, (5, 5), 1.5),  # ventana 5×5, sigma espacial 1.5
+        "Mediana": cv2.medianBlur(imagen, 5),  # ventana 5×5
+        "Bilateral": cv2.bilateralFilter(imagen, 9, 50, 50),  # diámetro, sigma color, sigma espacio
+    }
 
-sharpen_kernel = np.array([[0, -1, 0], [-1, 5, -1], [0, -1, 0]])
-sharpened = cv2.filter2D(blur_g, -1, sharpen_kernel)
+# Recorre todos los niveles de ruido y conserva dos filas para inspección visual.
+rng = np.random.default_rng(0)  # semilla fija
+casos = [(f"Gauss σ={sig}", ruido_gaussiano(img_bgr, sig, rng)) for sig in (15, 25, 40)]
+casos += [(f"Sal/pimienta {p:.0%}", ruido_sal_pimienta(img_bgr, p, rng)) for p in (0.01, 0.03)]
+print(f"Referencia limpia: {nitidez(img_bgr):.1f}")
+print("Ruido | Sin filtro | Gauss | Mediana | Bilateral")
+for nombre, ruidosa in casos:
+    resultados = filtrar(ruidosa)
+    variantes = {"Sin filtro": ruidosa, **resultados}
+    assert all(im.shape == img_bgr.shape and im.dtype == np.uint8 for im in variantes.values())
+    print(f"{nombre} | " + " | ".join(f"{nitidez(im):.1f}" for im in variantes.values()))
+    if nombre in ("Gauss σ=25", "Sal/pimienta 3%"):
+        mostrar(list(variantes.items()))
+    if nombre == "Gauss σ=25":
+        suavizada = resultados["Gauss"]
 
-print("nitidez original :", round(sharpness(img_bgr), 1))
-print("nitidez difuminada:", round(sharpness(blur_g), 1))
-print("nitidez realzada :", round(sharpness(sharpened), 1))
+# Realza la imagen suavizada; el kernel mantiene la suma de pesos en 1.
+realce = np.array([[0, -1, 0], [-1, 5, -1], [0, -1, 0]], dtype=np.float32)
+realzada = cv2.filter2D(suavizada, -1, realce)  # -1 conserva la profundidad de entrada
+assert np.isfinite(nitidez(realzada)) and not np.array_equal(realzada, suavizada)
+print(f"Realce OK: varianza antes={nitidez(suavizada):.1f}, después={nitidez(realzada):.1f}")
+mostrar([("Suavizada", suavizada), ("Realzada", realzada)], columnas=2)
 ```
 
-**Pregunta guiada**: ¿por qué el filtro de mediana es superior al gaussiano para sal y pimienta? ¿Qué filtro elegirías para ruido gaussiano y por qué?
+**Comprueba y responde:** ¿qué filtro elimina mejor los puntos de sal y pimienta sin borrar el contorno? ¿Cuál prefieres con ruido gaussiano y cómo cambia tu respuesta al aumentar σ? Una varianza alta del Laplaciano puede deberse tanto a bordes como a ruido; una baja puede indicar que se borraron detalles. ¿Qué aspecto de los paneles apoya o contradice el orden numérico? Tras el realce, compara con la imagen suavizada: ¿se reforzó el borde, el ruido residual o ambos?
 
 ## Paso 5 — Umbralización y morfología
 
@@ -273,7 +333,7 @@ def segmentar_objetos(ruta, min_area=200, kernel_size=5):
 
     return img, mask, objetos
 
-img, mask, objetos = segmentar_objetos("imagen.jpg")
+img, mask, objetos = segmentar_objetos(ruta_sintetica)
 print(f"{len(objetos)} objetos válidos")
 for i, o in enumerate(objetos, 1):
     print(f"  objeto {i}: bbox={o['bbox']} area={o['area']:.0f} centro={o['centro']}")
