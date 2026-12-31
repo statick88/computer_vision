@@ -4,6 +4,10 @@ Al terminar podrás identificar la versión del material que usas, ejecutar una 
 
 Para empezar, elige **una** ruta: Google Colab, que funciona en el navegador, o un entorno local con Jupyter Notebook, Spyder o VS Code. La práctica de nivelación funciona con CPU: no necesitas GPU ni instalar todos los editores.
 
+Elige una de las dos rutas del diagrama. Si no quieres instalar nada, abre Colab. Si prefieres trabajar en tu equipo, prepara Python allí. En ambos casos basta el procesador principal (CPU).
+
+![Elaboración propia a partir de [Google Colab](https://research.google.com/colaboratory/faq.html). [Descargar para Excalidraw](images/diagrams/SETUP/rutas.excalidraw){download="rutas.excalidraw"}](images/diagrams/SETUP/rutas.svg){fig-alt="¿Dónde vas a ejecutar tu primer programa? En el navegador → Abre Google Colab → Prueba de color; En tu equipo → Prepara Python → Prueba de color."}
+
 ## Cuadernos en Colab {#cuadernos-en-colab}
 
 - [Ejemplo resuelto y Práctica guiada en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb)
@@ -24,6 +28,10 @@ Google Colab permite ejecutar notebooks en la nube con **GPU gratuita** (sujeta 
 
 ### Pasos básicos
 
+Para la prueba de color no necesitas una tarjeta gráfica (GPU). Si otra práctica pide una, consulta la línea «CUDA disponible»: True indica que PyTorch puede usar una GPU compatible y False que no la detecta.
+
+![Elaboración propia a partir de [Google Colab](https://research.google.com/colaboratory/faq.html). [Descargar para Excalidraw](images/diagrams/SETUP/dispositivo.excalidraw){download="dispositivo.excalidraw"}](images/diagrams/SETUP/dispositivo.svg){fig-alt="¿Necesitas una tarjeta gráfica para empezar? Primera prueba → Usa el procesador → Puedes empezar; Si te piden GPU → Solicita una en Colab → Verifica si aparece."}
+
 1. Abre [colab.research.google.com](https://colab.research.google.com) con una cuenta de Google.
 2. Crea un **nuevo notebook** o abre el enlace del laboratorio que estés realizando.
 3. Para la nivelación, deja el entorno en CPU. Si una práctica posterior requiere GPU, selecciónala en `Entorno de ejecución` → `Cambiar tipo de entorno de ejecución`, si está disponible.
@@ -40,6 +48,10 @@ if torch.cuda.is_available():
 
 ### Instalar las librerías del curso
 
+Una biblioteca reúne herramientas que tu programa puede usar. La instrucción `import` intenta cargarlas. Si Python avisa que falta una, instala esa biblioteca y vuelve a ejecutar la celda para comprobar que el aviso desapareció.
+
+![Elaboración propia a partir de [IPython: %pip](https://github.com/ipython/ipython/blob/8.30.0/IPython/core/magics/packaging.py). [Descargar para Excalidraw](images/diagrams/SETUP/importar.excalidraw){download="importar.excalidraw"}](images/diagrams/SETUP/importar.svg){fig-alt="¿Qué haces si Python no encuentra una herramienta? Funciona → No reinstales nada → Sigue con la prueba; Falta un paquete → Instala solo ese paquete → Prueba otra vez; Lo actualizaste → Si ya estaba en uso → Reinicia y prueba."}
+
 Para la nivelación, prueba primero los `import` del ejemplo: Colab suele traer OpenCV, NumPy y Matplotlib. No reinstales OpenCV si la prueba funciona. Instala **Ultralytics** solo para las prácticas que lo pidan:
 
 ```python
@@ -52,11 +64,20 @@ Si necesitas instalar o actualizar una biblioteca que ya importaste, reinicia el
 ## Colab no guarda tus archivos para siempre
 
 Los archivos que creas o descargas dentro del entorno de ejecución son temporales. Aunque guardes el cuaderno, guarda sus resultados por separado en **Google Drive** o descárgalos antes de salir.
+
+Piensa en una receta y en el plato terminado. Guardar el cuaderno conserva la receta, pero no necesariamente la imagen que generaste. Antes de salir, comprueba que puedes abrir el archivo desde Drive o desde tu equipo.
+
+![Elaboración propia a partir de [Google Colab](https://research.google.com/colaboratory/faq.html). [Descargar para Excalidraw](images/diagrams/SETUP/persistencia.excalidraw){download="persistencia.excalidraw"}](images/diagrams/SETUP/persistencia.svg){fig-alt="¿Qué podrías perder al cerrar Colab? El cuaderno → Guarda una copia → con las instrucciones; Las imágenes creadas → Descárgalas o cópialas → a Google Drive."}
+
 :::
 
 ## Opción 2: Entorno Local
 
 ### 1. Crear un entorno virtual
+
+Un entorno virtual es una carpeta que separa las herramientas de un proyecto de las de otros. Sigue solo la fila de tu sistema y usa el comando de abajo. Si la ruta que muestra `sys.executable` incluye `cv-env`, elegiste el entorno de la práctica.
+
+![Elaboración propia a partir de [Python: venv](https://docs.python.org/3/library/venv.html). [Descargar para Excalidraw](images/diagrams/SETUP/entorno.excalidraw){download="entorno.excalidraw"}](images/diagrams/SETUP/entorno.svg){fig-alt="¿Cómo eliges el Python de esta práctica? Linux o macOS → Activa desde bin → Python de cv-env; Windows → Activa desde Scripts → Python de cv-env."}
 
 ```bash
 python3 -m venv cv-env
@@ -74,6 +95,10 @@ Para reactivar `cv-env` en otra terminal, ejecuta el comando de activación desd
 
 ### 2. Instalar dependencias
 
+Para empezar, NumPy permite crear la imagen con números, OpenCV transformar sus colores y Matplotlib mostrarla. Si la prueba funciona, ya tienes lo necesario para este módulo.
+
+![Elaboración propia a partir de [PyTorch](https://pytorch.org/get-started/locally/). [Descargar para Excalidraw](images/diagrams/SETUP/paquetes.excalidraw){download="paquetes.excalidraw"}](images/diagrams/SETUP/paquetes.svg){fig-alt="¿Qué instalas hoy y qué puede esperar? Para empezar → OpenCV, NumPy → y Matplotlib; Más adelante → Añade solo lo que → pida la práctica; Si pide PyTorch → Elige la versión → para tu equipo."}
+
 ```bash
 python -m pip install opencv-python numpy matplotlib
 ```
@@ -84,6 +109,10 @@ Si ya instalaste PyTorch y Ultralytics para las prácticas posteriores, puedes u
 
 ::: {.panel-tabset}
 ## Verificación
+
+Dos programas del mismo equipo pueden usar copias distintas de Python. La ruta indica cuál ejecutó la prueba y el número de versión identifica la biblioteca que cargó. Guarda los dos datos junto al resultado.
+
+![Elaboración propia a partir de [Python: sys.executable](https://docs.python.org/3/library/sys.html#sys.executable). [Descargar para Excalidraw](images/diagrams/SETUP/versiones.excalidraw){download="versiones.excalidraw"}](images/diagrams/SETUP/versiones.svg){fig-alt="¿Qué datos necesita otra persona para repetir tu prueba? Ubica Python → Consulta la ruta → con sys.executable; Carga la biblioteca → Por ejemplo, → import cv2; Anota la versión → Consulta el número → con cv2.__version__."}
 
 ```python
 import cv2
@@ -97,6 +126,10 @@ print("Ultralytics:", ultralytics.__version__)
 
 ## GPU NVIDIA
 
+Una tarjeta disponible es como una mesa libre: todavía tienes que llevar allí los materiales. Un tensor es un conjunto de números. Si `tensor.device` muestra `cpu`, esos números siguen en el procesador principal, aunque CUDA esté disponible.
+
+![Elaboración propia a partir de [PyTorch: CUDA](https://github.com/pytorch/pytorch/blob/v2.8.0/docs/source/notes/cuda.rst). [Descargar para Excalidraw](images/diagrams/SETUP/cuda.excalidraw){download="cuda.excalidraw"}](images/diagrams/SETUP/cuda.svg){fig-alt="¿La tarjeta está disponible o ya estás trabajando con ella? Disponibilidad → ¿Hay una GPU que → PyTorch pueda usar?; Ubicación de los datos → ¿Están en la CPU → o en la GPU?."}
+
 ```python
 import torch
 
@@ -105,6 +138,10 @@ print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "N
 ```
 
 ## Apple Silicon (macOS)
+
+MPS es la vía que usa PyTorch para trabajar con los gráficos de una Mac compatible. Si la comprobación devuelve False, puedes continuar la nivelación con la CPU. No necesitas instalar CUDA.
+
+![Elaboración propia a partir de [PyTorch: MPS](https://github.com/pytorch/pytorch/blob/v2.8.0/docs/source/notes/mps.rst). [Descargar para Excalidraw](images/diagrams/SETUP/mps.excalidraw){download="mps.excalidraw"}](images/diagrams/SETUP/mps.svg){fig-alt="¿Puedes usar el procesador gráfico de tu Mac? ¿Funciona MPS? → Sí: elige mps → Usa los gráficos; ¿Funciona MPS? → No: elige cpu → Usa el procesador."}
 
 ```python
 import torch
@@ -116,6 +153,10 @@ print("MPS disponible:", torch.backends.mps.is_available())
 :::
 
 ### 3. Verificar OpenCV con una imagen de prueba
+
+Cada punto de la imagen, llamado píxel, tiene tres números. Al intercambiar el primero y el último, el verde sigue en el medio. Ver verde confirma que el programa dibuja, pero no demuestra que distinga rojo de azul.
+
+![Elaboración propia a partir de [OpenCV: conversiones de color](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](images/diagrams/SETUP/verde.excalidraw){download="verde.excalidraw"}](images/diagrams/SETUP/verde.svg){fig-alt="¿Por qué el verde no cambia al invertir los canales? Imagen inicial → 200 × 200 puntos → con tres valores; Azul, verde, rojo → (0, 200, 0) → Verde en el centro; Rojo, verde, azul → (0, 200, 0) → Verde en el centro."}
 
 ```python
 import cv2
@@ -136,11 +177,20 @@ plt.show()
 ## ¿Dónde ejecutar código fuera de Colab?
 
 Puedes ejecutar esta prueba en Jupyter, en VS Code con la extensión de Jupyter o como un script `.py`. Debes obtener la forma `(200, 200, 3)`; si tu entorno muestra figuras, verás una imagen verde. `cv2.imshow` requiere soporte de ventanas y no es necesario para esta prueba.
+
+Lee la forma de izquierda a derecha: 200 filas, 200 columnas y 3 valores de color por píxel. Si solo tienes texto, puedes confirmar el tamaño, pero esos tres números no te dicen de qué color es la imagen.
+
+![Elaboración propia a partir de [OpenCV](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp) y [Matplotlib: imshow](https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.imshow.html). [Descargar para Excalidraw](images/diagrams/SETUP/visualizar.excalidraw){download="visualizar.excalidraw"}](images/diagrams/SETUP/visualizar.svg){fig-alt="¿Cómo compruebas el resultado si no aparece una ventana? Con imagen → Observa el resultado → Un cuadrado verde; Solo texto → Busca la palabra Forma → (200, 200, 3)."}
+
 :::
 
 ## Git y GitHub: registra una práctica que otro pueda repetir
 
 **Git** registra cambios en tu equipo; **GitHub** aloja copias del repositorio y permite revisarlas. Un `commit` no sube nada por sí solo. Haz este ejercicio en una **bifurcación propia** del [repositorio de prácticas](https://github.com/statick88/computer_vision_practicas), no en el repositorio del curso. Para la nivelación basta un `README.md` breve: no incluyas credenciales, entornos virtuales ni datasets.
+
+Una bifurcación es tu copia del proyecto en GitHub. Clonarla te permite trabajar en tu equipo. Una rama separa tus cambios de la versión principal: úsala para describir la prueba sin modificar el material original.
+
+![Elaboración propia a partir de [GitHub Flow](https://docs.github.com/es/get-started/using-github/github-flow). [Descargar para Excalidraw](images/diagrams/SETUP/rama.excalidraw){download="rama.excalidraw"}](images/diagrams/SETUP/rama.svg){fig-alt="¿Cómo practicas sin cambiar el trabajo de los demás? Tu copia en GitHub → Crea una copia → en tu cuenta; Tu equipo → Descarga la copia → con git clone; Tu rama → Abre una línea → de trabajo aparte."}
 
 1. Clona tu bifurcación sustituyendo `TU-USUARIO` por tu nombre de usuario de GitHub. `git rev-parse --short HEAD` muestra la revisión desde la que partiste.
 
@@ -163,7 +213,17 @@ git log -1 --oneline
 
 3. Sube la rama **a tu bifurcación** con `git push -u origin nivelacion/diagnostico-color`. En GitHub, abre un pull request cuya **rama base también esté en tu bifurcación**. Revisa **Files changed**: solo debería aparecer el cambio del `README.md`. Puedes practicar el flujo en [GitHub Skills](https://github.com/skills/introduction-to-github) si no tienes una bifurcación del curso.
 
+Después de guardar el cambio en tu equipo, todavía falta enviarlo con git push. En GitHub, abre una solicitud de revisión (pull request) dentro de tu propia copia y comprueba que solo cambió README.md.
+
+![Elaboración propia a partir de [GitHub Flow](https://docs.github.com/es/get-started/using-github/github-flow). [Descargar para Excalidraw](images/diagrams/SETUP/commit.excalidraw){download="commit.excalidraw"}](images/diagrams/SETUP/commit.svg){fig-alt="¿En qué momento llegan tus cambios a GitHub? Revisa → Compara el archivo → antes y después; Guarda en tu equipo → git commit registra → el cambio local; Sube a GitHub → git push envía → la rama."}
+
+![Después de subir la rama, busca **Compare & pull request**. Captura oficial de [GitHub Docs](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request), sin modificaciones, [CC BY 4.0](https://github.com/github/docs/blob/main/LICENSE).](images/diagrams/SETUP/compare.png){fig-alt="Aviso de GitHub tras un push, con el botón Compare & pull request a la derecha."}
+
 ## Jupyter Notebook, Spyder y VS Code
+
+Ejecuta `import sys; print(sys.executable)` en el programa que elegiste. Si funciona en uno y falla en otro, compara las rutas: si apuntan a entornos distintos, una biblioteca instalada en el primero puede faltar en el segundo.
+
+![Elaboración propia a partir de [Python: sys.executable](https://docs.python.org/3/library/sys.html#sys.executable). [Descargar para Excalidraw](images/diagrams/SETUP/editores.excalidraw){download="editores.excalidraw"}](images/diagrams/SETUP/editores.svg){fig-alt="¿Tus programas están usando el mismo Python? Jupyter → Ejecuta una celda → Compara la ruta; Spyder → Usa la consola → Compara la ruta; VS Code → Ejecuta tu archivo → Compara la ruta."}
 
 | Herramienta | Qué configurar | Cómo comprobarlo |
 |---|---|---|
@@ -198,6 +258,10 @@ plt.show()
 
 **Comprueba tu ejecución:** la forma debe ser `(32, 32, 3)` en ambos casos. El píxel central pasa de `(0, 0, 255)` en BGR a `(255, 0, 0)` en RGB. Las dimensiones no cambian, pero en la figura el cuadrado de la derecha se ve rojo en lugar de azul.
 
+Matplotlib lee los números como rojo, verde y azul. El 0 significa que ese color está apagado y el 255 que está al máximo en esta imagen. OpenCV entrega primero el azul. Al invertir los extremos, el 255 pasa del lugar del azul al del rojo y el cuadrado mantiene su tamaño.
+
+![Elaboración propia a partir de [OpenCV](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp) y [Matplotlib: imshow](https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.imshow.html). [Descargar para Excalidraw](images/diagrams/SETUP/pixel.excalidraw){download="pixel.excalidraw"}](images/diagrams/SETUP/pixel.svg){fig-alt="¿Por qué el mismo cuadrado se ve primero azul y luego rojo? Sin convertir: azul → (0, 0, 255) → El azul recibe 255; Después de convertir: rojo → (255, 0, 0) → El rojo recibe 255."}
+
 **Entrega:** reinicia el núcleo o abre una terminal limpia y repite la prueba. Cambia el cuadrado a azul sin modificar la conversión. En tu entrega, incluye el comando o núcleo utilizado, la salida y una explicación de qué cambió. Otra persona debe poder repetirlo siguiendo solo tu `README.md`.
 
 ## Convención de Código del Curso
@@ -217,6 +281,10 @@ random.seed(seed)
 np.random.seed(seed)
 torch.manual_seed(seed)
 ```
+
+Una semilla fija el punto de partida de una secuencia de números que parece aleatoria. Cada biblioteca tiene su propio generador. Usa el mismo valor al repetir el ensayo, pero no esperes que las tres produzcan los mismos números ni que todos los equipos den resultados idénticos.
+
+![Elaboración propia a partir de [PyTorch: reproducibilidad](https://github.com/pytorch/pytorch/blob/v2.8.0/docs/source/notes/randomness.rst). [Descargar para Excalidraw](images/diagrams/SETUP/semilla.excalidraw){download="semilla.excalidraw"}](images/diagrams/SETUP/semilla.svg){fig-alt="¿Cómo vuelves al mismo punto de partida? Semilla: 42 → random.seed → Python; Semilla: 42 → np.random.seed → NumPy; Semilla: 42 → torch.manual_seed → PyTorch."}
 
 ## Preguntas de Comprensión
 
