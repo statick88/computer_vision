@@ -21,7 +21,7 @@ function Meta(m)
   if m["code-appendix-title"] ~= nil then
     codeAppendixTitle = pandoc.utils.stringify(m["code-appendix-title"])
   else
-    codeAppendixTitle = pandoc.Str("Code Appendix")
+    codeAppendixTitle = ""
   end
 
   if m["code-appendix-header-level"] ~= nil then
@@ -73,8 +73,9 @@ end
 function Pandoc(doc)
 
   if codeAppendixWrite then
-    appendixHeader = pandoc.Header(codeAppendixHeaderLevel, codeAppendixTitle)
-    doc.blocks:extend(pandoc.List({appendixHeader}))
+    if codeAppendixTitle ~= "" then
+      doc.blocks:insert(pandoc.Header(codeAppendixHeaderLevel, codeAppendixTitle))
+    end
     doc.blocks:extend(pandoc.List(appendix))
   end
 
