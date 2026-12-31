@@ -79,3 +79,5 @@ Cada sesión sigue un patrón pedagógico consistente:
 ## Créditos y Licencia
 
 Este curso fue creado por **Diego Saavedra García** con la metodología **Statick: 90% práctico, 100% aplicable**. Consulta la sección de [licencia y términos de uso](licencia.qmd) y la sección [acerca del autor](about.qmd).
+
+![GEM / BEPS SMART RESEARCH](images/gem.png){width=135px fig-alt="GEM / BEPS SMART RESEARCH"}
