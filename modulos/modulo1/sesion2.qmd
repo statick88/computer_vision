@@ -19,8 +19,17 @@ draft: false
 ## Cuadernos en Colab {#cuadernos-en-colab}
 
 - [Ejemplo resuelto y Práctica guiada en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/feature_matching.ipynb)
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/feature_matching.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion2/lupa-feature-matching.excalidraw){download="lupa-feature-matching.excalidraw"}](../../images/diagrams/sesion2/lupa-feature-matching.svg){fig-alt="Ejemplo · ¿Dónde aparece el círculo? En la lupa: cv2.circle(scene, (220, 75), 34, 210, 2). Su centro está a 220 píxeles del borde izquierdo y a 75 del superior."}
+
 - [Ejercicio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/matching_exercise.ipynb)
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/matching_exercise.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion2/lupa-matching-exercise.excalidraw){download="lupa-matching-exercise.excalidraw"}](../../images/diagrams/sesion2/lupa-matching-exercise.svg){fig-alt="Ejercicio · ¿Qué cambia entre pruebas? En la lupa: modificá únicamente la oclusión. Tapa una parte de la tarjeta sin cambiar su posición ni su tamaño."}
+
 - [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/matching_challenge_submission.ipynb)
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session02-feature-matching/matching_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion2/lupa-matching-challenge-submission.excalidraw){download="lupa-matching-challenge-submission.excalidraw"}](../../images/diagrams/sesion2/lupa-matching-challenge-submission.svg){fig-alt="Desafío · ¿Puede confundirse el detector? En la lupa: distractor parecido. Incluye una figura similar a la que buscas y comprueba cuál localiza."}
+
 - [L02 · Características y correspondencias](../../lab-practicos/2_caracteristicas_matching.qmd#cuadernos-en-colab)
 
 Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
@@ -64,6 +73,10 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 En la Sesión 1 segmentabas píxeles por intensidad o color. Esa estrategia funciona cuando el objeto se distingue del fondo de forma simple, pero falla cuando la iluminación cambia, cuando el objeto se mueve o cuando hay que reconocerlo entre muchos parecidos. La solución es extraer **características**: representaciones compactas y estables de la información relevante de la imagen.
 
+¿Quieres saber dónde acaba una pared, medir un orificio o reconocer una tarjeta girada? Sigue la rama del borde, del contorno (o Hough para líneas y círculos) o de los puntos locales, respectivamente.
+
+![Elaboración propia a partir de [OpenCV: detectores y descriptores](https://github.com/opencv/opencv/blob/4.10.0/modules/features2d/include/opencv2/features2d.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion2/mapa-pistas.excalidraw){download="mapa-pistas.excalidraw"}](../../images/diagrams/sesion2/mapa-pistas.svg){fig-alt="Mapa de decisión: un salto de gris señala un borde, los dos anillos de una O muestran su contorno exterior y su agujero, y los círculos con flechas marcan detalles en una esquina."}
+
 | Tipo de característica | Representa | Herramientas | Robustez |
 |------------------------|------------|--------------|----------|
 | **Bordes** | Cambios bruscos de intensidad | Sobel, Laplacian, Canny | Buena ante cambios de iluminación si se normaliza |
@@ -97,6 +110,10 @@ $$\nabla^2 I = \frac{\partial^2 I}{\partial x^2} + \frac{\partial^2 I}{\partial 
 
 Los **cruces por cero** de su respuesta pueden señalar bordes. El operador continuo es isotrópico; su aproximación discreta no lo es exactamente. Es sensible al ruido, por lo que conviene suavizar primero, por ejemplo con un filtro gaussiano. `cv2.Laplacian(blur, cv2.CV_64F)` con el `ksize=1` predeterminado usa el stencil de arriba.
 
+Al cruzar del lado oscuro al claro, Sobel alcanza un máximo en la dirección del cambio, perpendicular al borde. El laplaciano cambia de signo; ¿dónde pasa de positivo a negativo? Suavizar primero reduce las respuestas al ruido.
+
+![Elaboración propia a partir de [OpenCV: derivadas de Sobel](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/sobel_derivatives/sobel_derivatives.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/derivadas.excalidraw){download="derivadas.excalidraw"}](../../images/diagrams/sesion2/derivadas.svg){fig-alt="Un salto de oscuro a claro produce un pico en la magnitud de Sobel y dos lóbulos de signo contrario en el laplaciano."}
+
 ### 2.3 Detector de Canny en cuatro etapas
 
 Canny es el detector de bordes de referencia porque optimiza simultáneamente buena detección, buena localización y una sola respuesta por borde. Sus etapas:
@@ -115,6 +132,10 @@ edges = cv2.Canny(blurred, threshold1=50, threshold2=150)
 
 Regla práctica: $T_2 / T_1 \approx 2\text{--}3$. Umbrales altos → menos bordes, más limpios; umbrales bajos → más bordes, más ruido. Canny es la base para contornos y Hough.
 
+Imagina que atraviesas la franja de izquierda a derecha: Canny suaviza, calcula el gradiente, conserva el pico y después usa dos umbrales. ¿Por qué se queda un tramo débil junto a uno fuerte, pero no el punto aislado?
+
+![Elaboración propia a partir de [OpenCV: Canny](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/canny_detector/canny_detector.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/canny-etapas.excalidraw){download="canny-etapas.excalidraw"}](../../images/diagrams/sesion2/canny-etapas.svg){fig-alt="Una franja de gradiente ancho se reduce a su máximo; dos vecinos débiles unidos a un píxel fuerte quedan y se marca el débil aislado como descartado."}
+
 ### 2.4 Contornos, jerarquía y regiones de interés (ROI)
 
 `cv2.findContours` extrae las curvas cerradas de una imagen binaria (resultado de Canny o de una umbralización). Devuelve una lista de contornos y una **jerarquía** que describe cómo se anidan (útil para objetos con agujeros):
@@ -125,6 +146,12 @@ contours, hierarchy = cv2.findContours(edges, cv2.RETR_TREE, cv2.CHAIN_APPROX_SI
 
 - Modos: `RETR_EXTERNAL` (solo contornos externos), `RETR_LIST` (todos, sin jerarquía), `RETR_TREE` (jerarquía completa).
 - Método: `CHAIN_APPROX_SIMPLE` comprime segmentos horizontales/verticales/diagonales a sus puntos extremos.
+
+¿Qué frontera faltaría con `RETR_EXTERNAL`? `RETR_LIST` devuelve las dos sin relacionarlas; `RETR_TREE` conserva el agujero como hijo. `CHAIN_APPROX_SIMPLE` ahorra puntos intermedios en tramos rectos; con una ROI solo analizas el recorte.
+
+![Elaboración propia a partir de [OpenCV: jerarquía de contornos](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contours_hierarchy/py_contours_hierarchy.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/jerarquia-aro.excalidraw){download="jerarquia-aro.excalidraw"}](../../images/diagrams/sesion2/jerarquia-aro.svg){fig-alt="Dos contornos concéntricos distinguen borde exterior y agujero; se muestran extremos de tramos rectos y un recorte que enmarca una figura."}
+
+![En este esquema de [OpenCV 4.10.0](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contours_hierarchy/images/hierarchy.png), sigue los números de fuera hacia dentro: los números identifican contornos, y los rectángulos muestran cuáles están dentro de otros. Imagen oficial sin modificaciones, [licencia Apache 2.0](../../images/diagrams/sesion2/opencv-apache-2.0.txt).](../../images/diagrams/sesion2/opencv-jerarquia.png){fig-alt="Esquema oficial de OpenCV: dos trazos arriba y rectángulos numerados abajo; dos figuras claras están dentro del rectángulo interior." width="450"}
 
 Propiedades que se calculan sobre un contorno:
 
@@ -138,6 +165,10 @@ Propiedades que se calculan sobre un contorno:
 
 Una **ROI (Región de Interés)** es una subregión de la imagen que se procesa o analiza por separado: `roi = img[y:y+h, x:x+w]`. Es fundamental para la eficiencia y para pipelines por etapas (por ejemplo, primero detectar la placa del carro y solo entonces leer los caracteres).
 
+La caja girada se ajusta a la inclinación; el círculo mínimo contiene toda la figura. La circularidad compara área y perímetro, mientras `approxPolyDP` simplifica el contorno. ¿Cuántos vértices quedan en el ejemplo?
+
+![Elaboración propia a partir de [OpenCV: propiedades de los contornos](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contour_features/py_contour_features.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/medidas-contorno.excalidraw){download="medidas-contorno.excalidraw"}](../../images/diagrams/sesion2/medidas-contorno.svg){fig-alt="Una caja girada encierra un cuadrilátero inclinado dentro de la caja fija; un círculo encierra un triángulo; una curva de nueve puntos se aproxima con tres vértices."}
+
 ### 2.5 Transformada de Hough
 
 Hough convierte la búsqueda de formas en una **votación en el espacio de parámetros**. Para líneas, una recta $y = mx + b$ tiene un problema: $m$ y $b$ no representan bien líneas verticales. Por eso se usa la forma normal:
@@ -149,6 +180,12 @@ $$\rho = x\cos\theta + y\sin\theta$$
 </div>
 
 donde $\rho$ es la distancia perpendicular con signo y $\theta$ es el ángulo de la normal ($0 \leq \theta < \pi$). Cada punto del borde $(x, y)$ vota por todas las combinaciones $(\rho, \theta)$ que cumplen la ecuación: una **sinusoide** en el espacio de Hough. Los puntos colineales generan sinusoides que se intersectan en un mismo $(\rho, \theta)$; esa intersección con muchos votos corresponde a una línea detectada.
+
+¿Por qué tres puntos con x = 3 dan el mismo voto para θ = 0? Las curvas coinciden en ρ = 3. `HoughLines` devuelve los parámetros de la recta y `HoughLinesP` devuelve extremos de segmentos y tolera huecos pequeños.
+
+![Elaboración propia a partir de [OpenCV: Hough para líneas](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/hough_lines/hough_lines.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/votos-recta.excalidraw){download="votos-recta.excalidraw"}](../../images/diagrams/sesion2/votos-recta.svg){fig-alt="Tres puntos sobre una vertical comparten normal horizontal y su intersección de votos está en theta cero y rho tres; otro panel marca los extremos de tramos separados por un hueco."}
+
+En la [gráfica oficial del tutorial de OpenCV](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/hough_lines/images/Hough_Lines_Tutorial_Theory_2.jpg), busca el cruce de los tres votos y léelo como un solo par de parámetros. El tutorial acredita a Ana Huamán y remite a *Learning OpenCV* en la explicación teórica.
 
 ```python
 import numpy as np
@@ -171,6 +208,10 @@ circles = cv2.HoughCircles(blurred, cv2.HOUGH_GRADIENT, dp=1.2,
 
 `param2` es el acumulador mínimo (cuántos votos se necesitan para aceptar un círculo): si sale vacío, redúcelo; si detecta de más, auméntalo. Hough sirve para escenas estructuradas (líneas de carretera, tuberías, monedas), no para objetos de forma arbitraria.
 
+Los gradientes ayudan a proponer centros; solo se comprueban radios permitidos. ¿Aparecieron círculos de más? Subir `param2` exige más evidencia; `minDist` evita aceptar centros demasiado juntos.
+
+![Elaboración propia a partir de [OpenCV: Hough para círculos](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/hough_circle/hough_circle.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/votos-circulo.excalidraw){download="votos-circulo.excalidraw"}](../../images/diagrams/sesion2/votos-circulo.svg){fig-alt="Flechas de un borde circular convergen en el centro; dos radios compiten y el mayor pasa por los puntos detectados; tres círculos en una pieza tienen centros distintos."}
+
 ### 2.6 Keypoints, descriptores y feature matching
 
 Un **keypoint (punto de interés)** es un punto de la imagen que es distinguible, estable y repetible: esquinas, blobs, cambios de textura. Un **detector** localiza estos puntos; un **descriptor** construye un vector que describe su vecindario y permite compararlos entre imágenes.
@@ -182,11 +223,19 @@ Un **keypoint (punto de interés)** es un punto de la imagen que es distinguible
 | **AKAZE** | Difusión no lineal | Binario M-LDB | Escala, rotación | Medio | Disponible según la compilación |
 | **BRISK** | AGAST | Binario | Escala, rotación | Bajo | Alternativa de bajo costo |
 
+¿Qué es más fácil de volver a encontrar: una esquina o el centro liso de la tarjeta? SIFT representa gradientes con números; ORB usa FAST y pirámide, AKAZE difusión no lineal y BRISK AGAST. Sus descriptores binarios se comparan contando bits distintos.
+
+![Elaboración propia a partir de [OpenCV: detectores y descriptores](https://github.com/opencv/opencv/blob/4.10.0/modules/features2d/include/opencv2/features2d.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion2/puntos-locales.excalidraw){download="puntos-locales.excalidraw"}](../../images/diagrams/sesion2/puntos-locales.svg){fig-alt="Círculos con flecha marcan escalas y orientaciones de una esquina; el mismo detalle gira; dos cadenas binarias difieren en dos posiciones."}
+
 **Cómo funciona SIFT en esencia:**
 
 1. **Detector**: construye una pirámide de imágenes suavizadas (escala) y calcula la diferencia de gaussianas (DoG) entre niveles; los keypoints son extremos locales en espacio y escala. Se refina y se descartan bordes/baja respuesta.
 2. **Orientación**: para cada keypoint se calcula un histograma de orientaciones del gradiente en su vecindario; la dirección dominante da **invariancia a rotación**.
 3. **Descriptor**: se divide la ventana, orientada y ajustada a la escala del keypoint, en una cuadrícula de $4\times4$ celdas, con orientaciones relativas a la orientación principal → vector de $4\times4\times8 = 128$ dimensiones, normalizado → **robustez a cambios moderados de iluminación**.
+
+SIFT busca extremos en las diferencias de gaussianas y refina los candidatos. Orienta la ventana con el giro dominante y normaliza 4 × 4 × 8 = 128 valores. ¿Qué pasaría si la cuadrícula no girara con el detalle?
+
+![Elaboración propia a partir de [Lowe (2004): SIFT](https://www.cs.ubc.ca/~lowe/papers/ijcv04.pdf). [Descargar para Excalidraw](../../images/diagrams/sesion2/ventana-sift.excalidraw){download="ventana-sift.excalidraw"}](../../images/diagrams/sesion2/ventana-sift.svg){fig-alt="El detalle circular aparece en tres tamaños; la ventana gira con su flecha; una cuadrícula de 16 celdas reúne direcciones locales."}
 
 **Matching.** Para comparar descriptores:
 
@@ -202,6 +251,10 @@ $$d_1 < r\,d_2 \qquad (\text{por ejemplo, } r = 0.75)$$
 </div>
 
 Si el segundo mejor candidato es casi tan bueno como el primero, la coincidencia probablemente es repetitiva (una reja, una fachada llena de ventanas) y debe descartarse. Este filtro es la diferencia entre cientos de correspondencias ruidosas y decenas de correspondencias útiles.
+
+BF compara cada descriptor con todos los de la otra imagen; FLANN busca vecinos aproximados. Usa L2 con SIFT y Hamming con descriptores binarios. ¿Por qué se descarta el segundo caso aunque tenga un candidato más cercano?
+
+![Elaboración propia a partir de [OpenCV: comparación de descriptores](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_feature2d/py_matcher/py_matcher.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/vecinos-lowe.excalidraw){download="vecinos-lowe.excalidraw"}](../../images/diagrams/sesion2/vecinos-lowe.svg){fig-alt="Barras de 3 y 8 unidades dan un ganador claro; barras de 6 y 7 quedan demasiado cerca y se descartan."}
 
 ### 2.7 Reconocimiento con características locales: homografía y RANSAC
 
@@ -220,6 +273,10 @@ Se necesitan al menos **4 correspondencias**; en un conjunto mínimo, no puede h
 3. Cuenta cuántas correspondencias cumplen el modelo dentro de una tolerancia (reproyección $< \varepsilon$, por ejemplo, 3 px).
 4. Repite $N$ veces y se queda con el modelo con más inliers.
 5. Reajusta $H$ con todos los inliers.
+
+RANSAC prueba homografías con grupos de cuatro correspondencias bien repartidas, cuenta las que quedan cerca de su proyección y reajusta con las compatibles. ¿Por qué cuatro puntos sobre una sola raya no bastan?
+
+![Elaboración propia a partir de [OpenCV: matching y homografía](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_feature2d/py_feature_homography/py_feature_homography.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/ransac-plano.excalidraw){download="ransac-plano.excalidraw"}](../../images/diagrams/sesion2/ransac-plano.svg){fig-alt="Cuatro enlaces unen un rectángulo con una vista inclinada; un enlace se desvía fuera de ella; una proyección cae cerca de la marca observada y otra fuera de la tolerancia."}
 
 En el ejemplo, `template_gray` y `scene_gray` son la plantilla y la escena, ambas de un canal y tipo `uint8`. Si la estimación es válida, `projected` contiene las cuatro esquinas proyectadas sobre la escena.
 
@@ -265,6 +322,10 @@ else:
 Construirás un sistema que detectará bordes, líneas y círculos en una escena sintética y después reconocerá un objeto (una "tarjeta" con una figura) dentro de una escena con ruido de rotación, escala y parcialmente ocluida. Todo con OpenCV y datos generados en el cuaderno.
 
 ### Paso 1 — Escena sintética con formas y bordes
+
+Pasa la escena a gris y suavízala antes de comparar Sobel, laplaciano y Canny. Las magnitudes se reescalan para mostrarlas: no son los valores que usa Canny. ¿Qué detector deja la línea más fina?
+
+![Elaboración propia a partir de [OpenCV: laplaciano](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/laplace_operator/laplace_operator.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/escena-bordes.excalidraw){download="escena-bordes.excalidraw"}](../../images/diagrams/sesion2/escena-bordes.svg){fig-alt="Carretera de dos líneas, tres monedas y un polígono; el perfil de Sobel es ancho y el panel de Canny conserva su máximo."}
 
 ```python
 import cv2
@@ -316,6 +377,10 @@ print("Píxeles de borde Canny:", int((edges > 0).sum()))
 
 ### Paso 2 — Contornos, jerarquía y clasificación por forma
 
+Aquí se miran las fronteras exteriores, se omiten áreas menores de 150 y se prueba la circularidad antes de contar vértices. ¿Por qué un trazo grueso puede acabar etiquetado como línea?
+
+![Elaboración propia a partir de [OpenCV: propiedades de los contornos](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contour_features/py_contour_features.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/clasificar-carretera.excalidraw){download="clasificar-carretera.excalidraw"}](../../images/diagrams/sesion2/clasificar-carretera.svg){fig-alt="Dos segmentos gruesos, un contorno aproximado con tres vértices y una silueta encerrada por un círculo."}
+
 ```python
 contours, hierarchy = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 print("Contornos externos:", len(contours))
@@ -357,6 +422,10 @@ plt.show()
 
 ### Paso 3 — Transformada de Hough para líneas y círculos
 
+El origen del recorte corresponde a (20, 20) de la escena: suma 20 a cada coordenada al dibujar. Para los círculos se usa todo `blur`, sin ese traslado. ¿Dónde quedarían las líneas si olvidaras el desplazamiento?
+
+![Elaboración propia a partir de [OpenCV: Hough para líneas](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/hough_lines/hough_lines.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/hough-recorte.excalidraw){download="hough-recorte.excalidraw"}](../../images/diagrams/sesion2/hough-recorte.svg){fig-alt="Un rectángulo interior marca el origen del recorte, se señalan los extremos de dos tramos y las flechas de un círculo marcan centro y radio."}
+
 ```python
 # Buscar segmentos en una región recortada del mapa de bordes (ROI)
 road_roi = edges[20:340, 20:470]
@@ -397,6 +466,10 @@ plt.show()
 **Observa:** si `HoughCircles` detecta círculos falsos, sube `param2`; si no detecta los tres reales, bájalo. `minDist` evita detecciones duplicadas del mismo círculo. Prueba `dp=1` vs `dp=2` y compara tiempo y precisión.
 
 ### Paso 4 — Keypoints y descriptores: SIFT vs ORB
+
+Compara cantidad de puntos, dimensión y tiempo sobre la misma tarjeta; incluye AKAZE si está disponible. Un círculo grande indica otra escala, no necesariamente una coincidencia mejor. ¿Dónde cuesta encontrar puntos útiles?
+
+![Elaboración propia a partir de [OpenCV: detectores y descriptores](https://github.com/opencv/opencv/blob/4.10.0/modules/features2d/include/opencv2/features2d.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion2/tarjeta-descriptores.excalidraw){download="tarjeta-descriptores.excalidraw"}](../../images/diagrams/sesion2/tarjeta-descriptores.svg){fig-alt="Círculos y flechas en cruces, una cuadrícula con orientaciones de gradiente y dos cadenas con dos bits distintos."}
 
 ```python
 import time
@@ -448,6 +521,10 @@ plt.show()
 **Observa:** el radio de cada círculo dibujado indica la **escala** y la línea el ángulo de **orientación** del keypoint. Los keypoints se concentran en esquinas y cruces de la rejilla, no en zonas planas. ORB suele ser más rápido y usa descriptores binarios de 32 bytes (256 bits); SIFT produce 128 floats (512 bytes).
 
 ### Paso 5 — Feature matching con ratio test y homografía
+
+Incluso con una oclusión parcial, se filtran pares ambiguos y se comprueba la geometría antes de proyectar las esquinas. El IoU divide la zona común por toda la zona cubierta: ¿sería 1 si el contorno quedara desplazado?
+
+![Elaboración propia a partir de [OpenCV: matching y homografía](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_feature2d/py_feature_homography/py_feature_homography.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/tarjeta-proyectada.excalidraw){download="tarjeta-proyectada.excalidraw"}](../../images/diagrams/sesion2/tarjeta-proyectada.svg){fig-alt="El detalle gira, los enlaces buscan la vista inclinada y dos máscaras se solapan en una zona sombreada."}
 
 ```python
 # Build a scene containing a rotated, scaled and slightly occluded version of the card
@@ -527,6 +604,10 @@ else:
 **Observa:** el ratio test necesita dos vecinos para comparar sus distancias. Cuatro coincidencias son un mínimo, no una garantía: si los puntos no permiten estimar la transformación, el ejemplo no dibuja la tarjeta ni calcula IoU. Si se obtiene una homografía, usa el IoU para evaluar cuánto se aproxima el contorno proyectado al de referencia. Repite el experimento reemplazando SIFT por ORB (`cv2.ORB_create`, `cv2.NORM_HAMMING`) y compara número de buenos matches e inliers.
 
 ### Paso 6 — Reflexión sobre el pipeline
+
+Cuenta los orificios y compara sus radios con la tolerancia declarada. Si el borde es débil, ¿falta realmente un orificio o la medición es dudosa? Distingue el rechazo claro del caso que merece revisión.
+
+![Elaboración propia a partir de [OpenCV: Hough para círculos](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/hough_circle/hough_circle.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion2/inspeccion-orificios.excalidraw){download="inspeccion-orificios.excalidraw"}](../../images/diagrams/sesion2/inspeccion-orificios.svg){fig-alt="La primera pieza tiene tres orificios iguales; en la segunda uno es mayor y otro falta; una flecha indica dónde volver a medir el radio."}
 
 **Aplicación formativa: inspección de una pieza.** Usa la región de interés y la detección de círculos del paso 3 como si inspeccionaras orificios. Declara antes de medir cuántos orificios esperas y qué tolerancia de radio acepta tu ejemplo. Con tus resultados, explica cuándo aceptarías una pieza, cuándo la rechazarías y cuándo enviarías una detección ambigua a revisión manual. Esta reflexión no añade un entregable al desafío.
 
