@@ -24,6 +24,8 @@ draft: false
 
 Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
+Las capturas anotadas están junto al [ejemplo resuelto](#fig-s12-lupa-normalizar-y-validar) y al [inicio de la plantilla del desafío](#fig-s12-lupa-campos-y-rutas).
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -73,6 +75,9 @@ Hasta ahora los modelos producían **etiquetas** (clase, caja, máscara). La IA 
 
 La idea clave es la **representación conjunta**: en CLIP, una imagen y su texto generan vectores en el mismo espacio; una imagen y su descripción apuntan en dirección parecida (coseno alto). En un LMM hay un **puente**: codificador visual → proyector → tokens que el LLM consume junto con el texto.
 
+
+![Elaboración propia a partir de [Radford et al. (2021)](https://arxiv.org/abs/2103.00020), [Li et al. (2022)](https://arxiv.org/abs/2201.12086), [LLaVA](https://arxiv.org/abs/2304.08485). [Descargar para Excalidraw](../../images/diagrams/sesion12/entradas-y-salidas.excalidraw){download="entradas-y-salidas.excalidraw"}](../../images/diagrams/sesion12/entradas-y-salidas.svg){#fig-s12-entradas-y-salidas fig-alt="Una factura sintética se usa para clasificar entre textos, describir, responder una pregunta, dialogar y extraer JSON; cada tarea pide una salida distinta."}
+
 ### 12.2 CLIP: aprendizaje contrastivo y clasificación zero-shot
 
 **CLIP** (*Contrastive Language-Image Pre-training*, Radford et al., 2021) se entrenó con ~400 millones de pares (imagen, texto) de internet. Tiene dos torres:
@@ -90,6 +95,9 @@ $$\mathcal{L} = \frac{1}{2}\left[\underbrace{-\frac{1}{N}\sum_{i=1}^{N}\log\frac
 
 Es una clasificación de $N$ clases donde la etiqueta correcta de la imagen $i$ es su propio texto. No hay etiquetas manuales: el **texto que acompaña a la imagen en la web** es la supervisión.
 
+
+![Elaboración propia a partir de [Radford et al. (2021)](https://arxiv.org/abs/2103.00020). [Descargar para Excalidraw](../../images/diagrams/sesion12/diagonal-contrastiva.excalidraw){download="diagonal-contrastiva.excalidraw"}](../../images/diagrams/sesion12/diagonal-contrastiva.svg){#fig-s12-diagonal-contrastiva fig-alt="Matriz didáctica de tres imágenes y tres textos. Los positivos están en la diagonal. InfoNCE usa filas para imagen a texto y columnas para texto a imagen."}
+
 **Clasificación zero-shot.** Para clasificar una imagen entre $K$ clases descritas en texto:
 
 1. Construye un *prompt* por clase y plantilla, p. ej., `"a photo of a {class}"`.
@@ -98,6 +106,9 @@ Es una clasificación de $N$ clases donde la etiqueta correcta de la imagen $i$ 
 4. Si usas varias plantillas, promedia los logits por clase y aplica un único `softmax` entre las $K$ clases. Predice la clase con mayor probabilidad.
 
 Las **plantillas** importan: `"a photo of a {class}"` funciona mejor que solo `{class}` porque se parece a las descripciones que vio en entrenamiento; plantillas por dominio (`"a satellite photo of {class}"`, `"a medical radiograph of {class}"`) mejoran la precisión. **Limitaciones**: falla en conteo exacto, orientación fina, texto en la imagen, clases muy específicas (razas, productos, variedades) y puede heredar sesgos sociales de los datos de la web.
+
+
+![Elaboración propia a partir de [Radford et al. (2021)](https://arxiv.org/abs/2103.00020). [Descargar para Excalidraw](../../images/diagrams/sesion12/logits-antes-softmax.excalidraw){download="logits-antes-softmax.excalidraw"}](../../images/diagrams/sesion12/logits-antes-softmax.svg){#fig-s12-logits-antes-softmax fig-alt="Ejemplo aritmético, no salida de CLIP: dos logits por clase se promedian antes de aplicar un solo softmax. Círculo gana con media 4, cuadrado queda en 1 y triángulo en 0."}
 
 ### 12.3 Image captioning y VQA
 
@@ -113,6 +124,9 @@ Ninguna mide perfectamente la **verdad** de la descripción; un caption puede se
 
 **VQA**: responder una pregunta sobre la imagen. Modelos tipo BLIP-VQA atienden la pregunta y la imagen y generan una respuesta corta. La evaluación suele ser *accuracy* contra respuestas humanas (o exact-match normalizado). Los **sesgos** son conocidos: responder "sí" o "blanco" con frecuencia alta, o depender del contexto de la pregunta más que de la imagen.
 
+
+![Elaboración propia a partir de [Li et al. (2022)](https://arxiv.org/abs/2201.12086). [Descargar para Excalidraw](../../images/diagrams/sesion12/captioning-y-vqa.excalidraw){download="captioning-y-vqa.excalidraw"}](../../images/diagrams/sesion12/captioning-y-vqa.svg){#fig-s12-captioning-y-vqa fig-alt="Escena dibujada con tres macetas. Captioning describe sin pregunta; VQA recibe “¿Cuántas macetas hay?” y responde “Tres”. La fluidez de una descripción no prueba su veracidad."}
+
 ### 12.4 Modelos de Lenguaje Multimodales (LMM)
 
 Un **LMM** combina un codificador visual con un LLM:
@@ -125,6 +139,9 @@ Ejemplos abiertos: **LLaVA**, **Qwen2-VL**, **InternVL**; cerrados: **GPT-4o**, 
 
 - **Capacidad** cero-shot enorme: pueden describir, responder, extraer datos de documentos y razonar sobre diagramas **sin fine-tuning**.
 - **Riesgo**: **alucinaciones** (describen objetos o valores que no existen), sensibilidad a la redacción del *prompt*, coste por token y dependencia de un proveedor. Por eso se evalúan como cualquier modelo: **conjunto de evaluación etiquetado, métricas por campo/tarea y revisión de errores**, no por impresión cualitativa.
+
+
+![Elaboración propia a partir de [LLaVA](https://arxiv.org/abs/2304.08485), [BLIP-2](https://arxiv.org/abs/2301.12597). [Descargar para Excalidraw](../../images/diagrams/sesion12/puente-visual.excalidraw){download="puente-visual.excalidraw"}](../../images/diagrams/sesion12/puente-visual.svg){#fig-s12-puente-visual fig-alt="Parches de una foto de un triángulo se codifican y proyectan al espacio del LLM. Los tokens visuales se procesan junto con la pregunta textual; una respuesta todavía puede alucinar."}
 
 ### 12.5 Extracción documental: OCR, layout y validación
 
@@ -144,6 +161,11 @@ Los documentos (facturas, formularios, recibos, cédulas) son un caso empresaria
 
 **Métricas por campo** (no solo accuracy global): *exact match* por campo (un campo es correcto solo si el valor normalizado coincide exactamente), **precisión por campo** (de los extraídos, cuántos son correctos), **recall** (de los existentes, cuántos se extrajeron) y **tasa de derivación a revisión humana**. Un modelo con 98 % de caracteres correctos puede fallar 20 % de los totales si un error de un dígito cae en el campo total.
 
+
+![Elaboración propia a partir de [Tesseract](https://tesseract-ocr.github.io/), [TrOCR](https://arxiv.org/abs/2109.10282), [LayoutLMv3](https://arxiv.org/abs/2204.07845), [Donut](https://arxiv.org/abs/2111.15664). [Descargar para Excalidraw](../../images/diagrams/sesion12/factura-ocr-layout.excalidraw){download="factura-ocr-layout.excalidraw"}](../../images/diagrams/sesion12/factura-ocr-layout.svg){#fig-s12-factura-ocr-layout fig-alt="Una factura de ejemplo pasa por rectificación, lectura OCR, ubicación del total y verificación contable. Una incidencia se deriva a revisión humana."}
+
+![Elaboración propia a partir de [práctica guiada](#ejemplo-s12) y [LayoutLMv3](https://arxiv.org/abs/2204.07845). [Descargar para Excalidraw](../../images/diagrams/sesion12/metricas-documentales.excalidraw){download="metricas-documentales.excalidraw"}](../../images/diagrams/sesion12/metricas-documentales.svg){#fig-s12-metricas-documentales fig-alt="Ejemplo hipotético: 98 % de caracteres correctos y 80 % de totales exactos. La precisión, el recall y la tasa de revisión responden preguntas diferentes."}
+
 ### 12.6 Integración con IA generativa
 
 Cuatro patrones de integración con LLM generativos:
@@ -157,6 +179,9 @@ Cuatro patrones de integración con LLM generativos:
 
 Buenas prácticas: pedir **JSON con esquema**, validar con `jsonschema`, **citar evidencia** (caja/región de donde salió el dato), **no confiar sin verificación** y registrar los datos para evaluar. El *prompt* no es un contrato de fiabilidad; la validación programática sí.
 
+
+![Elaboración propia a partir de [Radford et al. (2021)](https://arxiv.org/abs/2103.00020), [JSON Schema](https://json-schema.org/understanding-json-schema/) y [Tesseract](https://tesseract-ocr.github.io/). [Descargar para Excalidraw](../../images/diagrams/sesion12/evidencia-y-json.excalidraw){download="evidencia-y-json.excalidraw"}](../../images/diagrams/sesion12/evidencia-y-json.svg){#fig-s12-evidencia-y-json fig-alt="Un prompt pide extraer un total. RAG recupera fichas comparables, OCR lee una región y el esquema verifica tipos. La coincidencia con la región y la regla contable se comprueban aparte."}
+
 ### 12.7 Riesgos, evaluación y gobierno
 
 - **Alucinaciones**: un LMM puede inventar un total o un objeto. Mitigación: *grounding* (extraer con OCR/detector y usar el LMM para interpretar, no para inventar datos), esquemas y verificaciones.
@@ -165,6 +190,9 @@ Buenas prácticas: pedir **JSON con esquema**, validar con `jsonschema`, **citar
 - **Coste y latencia**: un ViT-B tarda milisegundos; un LMM de API puede tardar segundos y cobrar por token de entrada (una imagen de alta resolución consume muchos tokens).
 - **Evaluación**: conjunto fijo etiquetado, métricas por tarea (exact match, F1 de campo, accuracy de VQA), análisis de errores por subgrupo y **pruebas de regresión** al cambiar de modelo o de *prompt*.
 - **Gobierno**: registrar qué modelo, versión, datos y prompt se usaron; definir un responsable humano para decisiones sensibles (crédito, salud, derecho).
+
+
+![Elaboración propia a partir de [LLaVA](https://arxiv.org/abs/2304.08485) y [NIST AI RMF](https://www.nist.gov/itl/ai-risk-management-framework). [Descargar para Excalidraw](../../images/diagrams/sesion12/auditar-modelo.excalidraw){download="auditar-modelo.excalidraw"}](../../images/diagrams/sesion12/auditar-modelo.svg){#fig-s12-auditar-modelo fig-alt="Hoja de revisión de un cambio de modelo. Se comparan versiones con el mismo conjunto; se revisan totales inventados, brechas por subgrupo, PII, coste y latencia. Se documenta quién decide."}
 
 ### 12.8 Casos empresariales
 
@@ -178,6 +206,9 @@ Buenas prácticas: pedir **JSON con esquema**, validar con `jsonschema`, **citar
 | Educación | Accesibilidad de contenido visual | Captioning y alt-text asistidos con revisión |
 
 **Regla práctica**: empieza por el **problema más simple que cumpla la métrica** (a veces un clasificador CNN bien entrenado supera a un LMM caro), y escala a multimodal cuando necesitas interacción o flexibilidad lingüística.
+
+
+![Elaboración propia a partir de [contenido de la sesión](#contenido-teórico), [Radford et al. (2021)](https://arxiv.org/abs/2103.00020) y [Tesseract](https://tesseract-ocr.github.io/). [Descargar para Excalidraw](../../images/diagrams/sesion12/elegir-por-metrica.excalidraw){download="elegir-por-metrica.excalidraw"}](../../images/diagrams/sesion12/elegir-por-metrica.svg){#fig-s12-elegir-por-metrica fig-alt="Se comparan seis casos: búsqueda en retail, lectura en banca, inspección en manufactura, peritaje en seguros, triaje asistido en salud y descripción accesible en educación."}
 
 ---
 
@@ -216,6 +247,9 @@ images[0].save("clip_circle.png")   # guarda un ejemplo para el paso 3
 
 **Por qué funciona sin entrenamiento**: CLIP no conoce "circle" como etiqueta; compara la imagen con el texto proyectado al mismo espacio.
 
+
+![Elaboración propia a partir de [Radford et al. (2021)](https://arxiv.org/abs/2103.00020), [código de la sesión](#práctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion12/formas-sinteticas.excalidraw){download="formas-sinteticas.excalidraw"}](../../images/diagrams/sesion12/formas-sinteticas.svg){#fig-s12-formas-sinteticas fig-alt="Tres imágenes blancas de 128 por 128 píxeles con formas azules: círculo, cuadrado y triángulo. Se preparan en ese orden y solo se guarda la primera en clip_circle.png."}
+
 ### Paso 2 — Clasificación zero-shot y plantillas de prompt
 
 ```python
@@ -240,6 +274,8 @@ for c, row in zip(classes, probs):
     pred = classes[row.argmax()]
     print(f"{c:9s} -> {pred:9s} ({row.max():.2f})")
 ```
+
+![Elaboración propia a partir de [Transformers: CLIP](https://huggingface.co/docs/transformers/model_doc/clip), [código de la sesión](#práctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion12/ejes-del-tensor.excalidraw){download="ejes-del-tensor.excalidraw"}](../../images/diagrams/sesion12/ejes-del-tensor.svg){#fig-s12-ejes-del-tensor fig-alt="Tres clases por tres plantillas producen nueve textos por imagen. Se reorganizan los logits de 3 por 9 a 3 por 3 por 3, se promedian plantillas y se aplica softmax entre clases."}
 
 ### Paso 3 — ¿Ayudan las plantillas? Medición controlada
 
@@ -268,6 +304,9 @@ print(f"Plantilla simple: {acc_raw:.2%} | Ensamble de plantillas: {acc_tpl:.2%}"
 ```
 
 Anota ambas cifras: son tu primera medición cuantitativa del efecto del *prompt*.
+
+
+![Elaboración propia a partir de [Radford et al. (2021)](https://arxiv.org/abs/2103.00020), [código de la sesión](#práctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion12/comparar-plantillas.excalidraw){download="comparar-plantillas.excalidraw"}](../../images/diagrams/sesion12/comparar-plantillas.svg){#fig-s12-comparar-plantillas fig-alt="Con semilla 0 se crean 30 imágenes variadas en forma, tamaño y color. Una plantilla y el ensamble usan las mismas treinta etiquetas y la misma métrica; el gráfico no da resultados de accuracy."}
 
 ### Paso 4 — Recuperación imagen-texto con embeddings CLIP
 
@@ -303,6 +342,9 @@ print("Mejor imagen:", classes[(img_emb @ query.T).argmax()])
 
 **Clave de ingeniería**: la similitud coseno entre vectores normalizados es el producto punto; con 1 millón de imágenes, esto se resuelve con un índice vectorial (FAISS, pgvector, Qdrant) en milisegundos.
 
+
+![Elaboración propia a partir de [Radford et al. (2021)](https://arxiv.org/abs/2103.00020), [código de la sesión](#práctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion12/buscar-en-el-catalogo.excalidraw){download="buscar-en-el-catalogo.excalidraw"}](../../images/diagrams/sesion12/buscar-en-el-catalogo.svg){#fig-s12-buscar-en-el-catalogo fig-alt="Tres embeddings de imagen y cuatro de texto producen una matriz 3 por 4 mediante producto punto normalizado. Su máximo por fila elige un texto. Una nueva consulta de texto puntúa las tres imágenes y elige una."}
+
 ### Paso 5 — Image captioning con BLIP
 
 ```python
@@ -325,6 +367,9 @@ for c, img in zip(classes, images):
 ```
 
 **Interpretación**: el modo condicional (`prompt="this is a drawing of"`) sesga la salida; el incondicional describe libremente. Los captions pueden ser fluidos y **falsos** a la vez (p. ej., confundir un triángulo con un círculo), así que se evalúan con un conjunto etiquetado, no "a ojo".
+
+
+![Elaboración propia a partir de [Li et al. (2022)](https://arxiv.org/abs/2201.12086), [código de la sesión](#práctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion12/blip-con-y-sin-prompt.excalidraw){download="blip-con-y-sin-prompt.excalidraw"}](../../images/diagrams/sesion12/blip-con-y-sin-prompt.svg){#fig-s12-blip-con-y-sin-prompt fig-alt="BLIP recibe un triángulo azul. Una rama no aporta texto, la otra da el inicio this is a drawing of. Se verifica la forma nombrada contra la imagen; no se simulan captions de BLIP."}
 
 ### Paso 6 — Validación de campos extraídos y métricas por campo {#ejemplo-s12}
 
@@ -377,6 +422,8 @@ def validate(inv, today="2026-12-17"):
     return errors
 ```
 
+![Elaboración propia sobre una captura de Google Colab: [cuaderno con el ejemplo resuelto](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session12-multimodal/field_validation_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion12/lupa-normalizar-y-validar.excalidraw){download="lupa-normalizar-y-validar.excalidraw"}](../../images/diagrams/sesion12/lupa-normalizar-y-validar.svg){#fig-s12-lupa-normalizar-y-validar fig-alt="Primera celda completa del ejemplo de Colab fijado. La flecha marca la comprobación de importes ausentes. El cuaderno usa float; el ebook usa Decimal y valida las fechas de calendario."}
+
 Simula tres salidas de OCR (una correcta, una con un dígito cambiado en el total y una con un campo perdido) y mide exact match **por campo**:
 
 ```python
@@ -399,7 +446,12 @@ for i, p in enumerate(preds):
     print(f"Factura {i}: errores de validación -> {validate(p)}")
 ```
 
+![Elaboración propia sobre una captura de Google Colab: [cuaderno con el ejemplo resuelto](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session12-multimodal/field_validation_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion12/lupa-medicion-por-campo.excalidraw){download="lupa-medicion-por-campo.excalidraw"}](../../images/diagrams/sesion12/lupa-medicion-por-campo.svg){#fig-s12-lupa-medicion-por-campo fig-alt="Segunda celda completa del ejemplo de Colab fijado. La flecha apunta al cálculo de coincidencias campo a campo entre preds y GOLD."}
+
 El **exact match global** es 13/15 (≈87 %), pero `iva` y `total` fallan 1 de 3 veces cada uno. Las reglas detectan, sin mirar la imagen, `total_no_cuadra` en la factura de índice 1 y `campo_faltante` por el IVA ausente en la de índice 2.
+
+
+![Elaboración propia a partir de [práctica guiada](#ejemplo-s12). [Datos y validación](https://github.com/statick88/computer_vision/blob/85d96407938cbba34a3946f00c68b0444f272889/modulos/modulo5/sesion12.qmd#L331-L402). [Descargar para Excalidraw](../../images/diagrams/sesion12/tres-facturas-simuladas.excalidraw){download="tres-facturas-simuladas.excalidraw"}](../../images/diagrams/sesion12/tres-facturas-simuladas.svg){#fig-s12-tres-facturas-simuladas fig-alt="Tres diccionarios RAW frente a GOLD: la factura 0 coincide en todo; en la 1 el total esperado es 297.50 frente a 279.50; en la 2 falta el IVA de 15.20. NIT, fecha y subtotal aciertan 3 de 3, IVA y total 2 de 3: 13 de 15."}
 
 > **Opcional (Colab)**: instala `pytesseract` (`apt-get install -y tesseract-ocr`) y aplica `pytesseract.image_to_string(img, config="--psm 6")` a una factura dibujada con PIL. Compara el texto crudo con la salida de `normalize`. Verás los errores típicos: `O/0`, `l/1`, puntos de miles perdidos y columnas saltadas. La lección: **el OCR es un proveedor ruidoso; la validación y la revisión humana son parte del contrato**.
 
@@ -417,11 +469,25 @@ El **exact match global** es 13/15 (≈87 %), pero `iva` y `total` fallan 1 de 3
 
 Construye un **pipeline de extracción documental** de punta a punta que reciba imágenes de facturas, extraiga campos, los valide y mida su desempeño **por campo**. El pipeline debe funcionar sobre datos que no viste al diseñarlo.
 
+![Elaboración propia sobre una captura de Google Colab: [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session12-multimodal/multimodal_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion12/lupa-campos-y-rutas.excalidraw){download="lupa-campos-y-rutas.excalidraw"}](../../images/diagrams/sesion12/lupa-campos-y-rutas.svg){#fig-s12-lupa-campos-y-rutas fig-alt="Primera celda de código del desafío, completa. La flecha marca CAMPOS, la lista de campos que las referencias y las predicciones deben compartir."}
+
 1. **Dataset**. Genera o consigue al menos **15 facturas** con ruido realista (rotación leve, sombreado, fondo gris, compresión JPEG) usando PIL/OpenCV, con su *ground truth* JSON al lado. Si usas facturas reales públicas, documenta la fuente y anonimiza datos personales.
+
+   ![Elaboración propia sobre una captura de Google Colab: [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session12-multimodal/multimodal_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion12/lupa-dataset-facturas.excalidraw){download="lupa-dataset-facturas.excalidraw"}](../../images/diagrams/sesion12/lupa-dataset-facturas.svg){#fig-s12-lupa-dataset-facturas fig-alt="Celda TODO completa para preparar el dataset del desafío. La flecha señala la instrucción de registrar la partición y las convenciones de anotación."}
+
 2. **Etapa 1 — OCR o detección**. Usa Tesseract, TrOCR, Donut, LayoutLMv3 o un LMM vía API. Documenta la decisión: costo, privacidad, latencia, precisión esperada y por qué es el *más simple que cumple la métrica* (ver teoría 12.8).
 3. **Etapa 2 — Extracción de campos**. Aplica expresiones regulares y, cuando el texto crudo no baste, usa la posición de las cajas (`image_to_data`) o un modelo de layout. Extrae al menos estos campos: `nit`, `fecha`, `subtotal`, `iva`, `total`.
+
+   ![Elaboración propia sobre una captura de Google Colab: [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session12-multimodal/multimodal_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion12/lupa-extraer-campos.excalidraw){download="lupa-extraer-campos.excalidraw"}](../../images/diagrams/sesion12/lupa-extraer-campos.svg){#fig-s12-lupa-extraer-campos fig-alt="Celda TODO completa para extraer campos. La flecha señala la instrucción de registrar por factura los campos extraídos, incluidos los nulos."}
+
 4. **Etapa 3 — Validación**. Implementa reglas de negocio: formato de NIT, fecha no futura, aritmética `subtotal + iva ≈ total` y detección de duplicados por NIT+fecha+total. Cada factura debe salir etiquetada como `auto_ok`, `revisar` o `rechazada`, con los errores que dispararon cada estado.
+
+   ![Elaboración propia sobre una captura de Google Colab: [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session12-multimodal/multimodal_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion12/lupa-estados-y-alertas.excalidraw){download="lupa-estados-y-alertas.excalidraw"}](../../images/diagrams/sesion12/lupa-estados-y-alertas.svg){#fig-s12-lupa-estados-y-alertas fig-alt="Celda TODO completa para validación. La flecha señala la instrucción de vincular el estado y las alertas de cada factura a su imagen."}
+
 5. **Etapa 4 — Métricas por campo**. Reporta **exact match por campo**, **precisión y recall por campo** (tratando la extracción fallida como un valor nulo) y **tasa de facturas que requieren revisión humana** (`revisar` + `rechazada`). No reportes solo el promedio global: un promedio de 90 % puede esconder un campo con 50 %.
+
+   ![Elaboración propia a partir de [plantilla del desafío](#fig-s12-lupa-campos-y-rutas). [Consigna original](https://github.com/statick88/computer_vision/blob/85d96407938cbba34a3946f00c68b0444f272889/modulos/modulo5/sesion12.qmd#L418-L425). [Descargar para Excalidraw](../../images/diagrams/sesion12/metricas-del-desafio.excalidraw){download="metricas-del-desafio.excalidraw"}](../../images/diagrams/sesion12/metricas-del-desafio.svg){#fig-s12-metricas-del-desafio fig-alt="Plan, sin resultados: para cada campo se cruza la referencia con la predicción, contando coincidencias, valores errados y nulos. Para la tasa de revisión se cuentan los estados revisar y rechazada sobre el total."}
+
 6. **Análisis de errores**. Selecciona los **3 errores más frecuentes**, muestra el recorte de imagen que los originó y propón una acción concreta (nueva regla, preprocesamiento, cambio de motor OCR o umbral de confianza).
 7. **Informe breve** (una página): diagrama del pipeline, tabla de métricas por campo, análisis de errores y decisión argumentada de hasta dónde puede automatizarse sin intervención humana.
 

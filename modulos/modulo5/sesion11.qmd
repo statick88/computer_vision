@@ -80,6 +80,10 @@ donde $Q \in \mathbb{R}^{n \times d_k}$, $K \in \mathbb{R}^{n \times d_k}$, $V \
 
 **Complejidad**: la matriz $QK^{\top}$ es $n\times n$, por lo que el tiempo y la memoria son $O(n^2 d_k)$. En una imagen de $224\times224$ con parches de $16\times16$, $n=196$: la matriz es $196\times196$, manejable. Con parches de $8\times8$, $n=784$ y la matriz crece a $784^2\approx 614\,000$ entradas por cabeza y por capa.
 
+![Elaboración propia a partir de [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762). [Descargar para Excalidraw](../../images/diagrams/sesion11/atencion-tabla-de-mezclas.excalidraw){download="atencion-tabla-de-mezclas.excalidraw"}](../../images/diagrams/sesion11/atencion-tabla-de-mezclas.svg){fig-alt="Ejemplo didáctico, no salida del cuaderno. Para tres tokens, el softmax por fila convierte las puntuaciones escaladas en una matriz 3 por 3. Se multiplica por V, de tres por cuatro, y se obtienen tres salidas de cuatro componentes."}
+
+![Elaboración propia a partir de [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762), [Dosovitskiy et al. (2020)](https://arxiv.org/abs/2010.11929). [Descargar para Excalidraw](../../images/diagrams/sesion11/coste-cuadricula-y-cls.excalidraw){download="coste-cuadricula-y-cls.excalidraw"}](../../images/diagrams/sesion11/coste-cuadricula-y-cls.svg){fig-alt="En la imagen de 224 por 224, parches de 16 producen 196 parches y 197 tokens; parches de 8 producen 784 parches y 785 tokens. La matriz con CLS contiene 38 809 o 616 225 entradas por cabeza, respectivamente."}
+
 ### 11.2 Multi-head attention
 
 Una sola cabeza de atención solo puede promediar relaciones de un tipo. **Multi-head attention** proyecta $Q,K,V$ a $h$ subespacios de dimensión $d_k = d/h$ (p. ej., $h=12$, $d=768$, $d_k=64$), aplica atención en paralelo en cada cabeza y concatena las salidas:
@@ -92,11 +96,15 @@ $$\mathrm{MultiHead}(X) = \mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)
 
 Cada cabeza aprende un patrón distinto: una puede enfocarse en vecinos espaciales, otra en contraste de color, otra en relaciones de largo alcance. La concatenación se proyecta con $W^O$ a la dimensión original.
 
+![Elaboración propia a partir de [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762). [Descargar para Excalidraw](../../images/diagrams/sesion11/cabezas-en-paralelo.excalidraw){download="cabezas-en-paralelo.excalidraw"}](../../images/diagrams/sesion11/cabezas-en-paralelo.svg){fig-alt="En un esquema de tres cabezas, cada cabeza proyecta los mismos tokens a su propio Q, K y V. Tres patrones ilustrativos se concatenan y la proyección de salida devuelve el ancho original."}
+
 Un bloque Transformer completo añade alrededor de la atención:
 
 - **LayerNorm** (normaliza por token, no por batch).
 - **Conexiones residuales**: $x + \mathrm{Sublayer}(x)$.
 - **MLP por token**: dos capas densas con activación GELU, dimensión intermedia típicamente $4d$.
+
+![Elaboración propia a partir de [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762), [Dosovitskiy et al. (2020)](https://arxiv.org/abs/2010.11929). [Descargar para Excalidraw](../../images/diagrams/sesion11/bloque-con-dos-residuales.excalidraw){download="bloque-con-dos-residuales.excalidraw"}](../../images/diagrams/sesion11/bloque-con-dos-residuales.svg){fig-alt="Diagrama de un bloque pre-normalizado: se suma la entrada a la salida de la atención multicabeza; se repite con el MLP. La atención mezcla tokens y el MLP actúa por separado sobre cada token."}
 
 ### 11.3 Vision Transformer (ViT)
 
@@ -114,6 +122,10 @@ Secuencia de entrada: $z_0 = [\,x_{\mathrm{CLS}};\; x_{p}^{1}E;\; \dots;\; x_{p}
 
 </div>
 
+![Elaboración propia a partir de [Dosovitskiy et al. (2020)](https://arxiv.org/abs/2010.11929). [Descargar para Excalidraw](../../images/diagrams/sesion11/vit-de-la-imagen-a-la-clase.excalidraw){download="vit-de-la-imagen-a-la-clase.excalidraw"}](../../images/diagrams/sesion11/vit-de-la-imagen-a-la-clase.svg){fig-alt="Un parche RGB de 16 por 16 aporta 768 valores antes de la proyección. La secuencia de 197 tokens de ViT-Base incluye CLS; se suman posiciones, se aplican doce bloques y solo se lee CLS para clasificar."}
+
+![Elaboración propia a partir de [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762), [Dosovitskiy et al. (2020)](https://arxiv.org/abs/2010.11929). [Descargar para Excalidraw](../../images/diagrams/sesion11/posicion-intercambio.excalidraw){download="posicion-intercambio.excalidraw"}](../../images/diagrams/sesion11/posicion-intercambio.svg){fig-alt="CLS conserva su lugar al permutar dos parches. Sin posiciones distintas las salidas de los parches se permutan, pero los logits de CLS se conservan. Con posiciones distintas, la misma permutación puede cambiar los logits."}
+
 **Sesgo inductivo.** Una CNN asume localidad y traducción-equivarianza (el mismo filtro en todas las posiciones); un ViT no asume nada espacial salvo lo que aprenden los embeddings posicionales. Por eso ViT necesita **grandes volúmenes de datos** (ImageNet-21k, JFT-300M) o **destilación/regularización fuerte** para igualar a una CNN en ImageNet-1k; en cambio, con datos masivos o modelos preentrenados, la atención global captura relaciones de largo alcance y escala mejor.
 
 ### 11.4 CNN vs ViT: cuándo usar cada una
@@ -130,6 +142,8 @@ Secuencia de entrada: $z_0 = [\,x_{\mathrm{CLS}};\; x_{p}^{1}E;\; \dots;\; x_{p}
 
 Regla práctica: si no tienes el preentrenamiento y los datos de un laboratorio grande, las opciones realistas son una **CNN o un ViT preentrenado**. Si partes de un ViT preentrenado (ImageNet-21k / CLIP / DINOv2), suele superar a la CNN con el mismo coste de fine-tuning.
 
+![Elaboración propia a partir de [Dosovitskiy et al. (2020)](https://arxiv.org/abs/2010.11929), [ConvNeXt](https://arxiv.org/abs/2201.03545). [Descargar para Excalidraw](../../images/diagrams/sesion11/cnn-y-vit-alcance.excalidraw){download="cnn-y-vit-alcance.excalidraw"}](../../images/diagrams/sesion11/cnn-y-vit-alcance.svg){fig-alt="En una CNN el mismo filtro local se reutiliza por toda la imagen y el campo receptivo crece al apilar capas. En un ViT global un parche accede directamente al resto desde el primer bloque. Swin usa ventanas y constituye una excepción."}
+
 ### 11.5 Modelos modernos
 
 - **DeiT** (*Data-efficient image Transformers*, Touvron et al., 2020): entrena ViT en ImageNet-1k sin millones de imágenes usando **destilación** desde una CNN profesora y *data augmentation* fuerte (RandAugment, Mixup, CutMix, borrado aleatorio).
@@ -138,7 +152,17 @@ Regla práctica: si no tienes el preentrenamiento y los datos de un laboratorio 
 - **DINOv2** (Oquab et al., 2023): ViT autosupervisado con destilación; sus características generalizan sin etiquetas y se usan como *backbone* congelado para segmentación, profundidad o recuperación.
 - **Modelos fundacionales de visión** (CLIP, SigLIP): se estudian en la Sesión 12; se entrenan contrastando imagen y texto y habilitan clasificación *zero-shot*.
 
+![Elaboración propia a partir de [Touvron et al. (DeiT)](https://arxiv.org/abs/2012.12877). [Descargar para Excalidraw](../../images/diagrams/sesion11/deit-profesor-alumno.excalidraw){download="deit-profesor-alumno.excalidraw"}](../../images/diagrams/sesion11/deit-profesor-alumno.svg){fig-alt="El ViT estudiante usa la etiqueta para supervisar CLS y la clase predicha por una CNN profesora para supervisar un token de destilación. Ambas señales se usan durante el entrenamiento."}
+
+![Elaboración propia a partir de [Liu et al. (Swin)](https://arxiv.org/abs/2103.14030). [Descargar para Excalidraw](../../images/diagrams/sesion11/swin-ventana-desplazada.excalidraw){download="swin-ventana-desplazada.excalidraw"}](../../images/diagrams/sesion11/swin-ventana-desplazada.svg){fig-alt="Cuadrícula de seis por seis con ventanas de tres por tres. Dos parches juntos pero en ventanas distintas quedan en una misma ventana interior tras el desplazamiento esquemático de un parche. La fusión posterior reduce la resolución."}
+
+![Elaboración propia a partir de [Liu et al. (ConvNeXt)](https://arxiv.org/abs/2201.03545). [Descargar para Excalidraw](../../images/diagrams/sesion11/convnext-bloque-convolucional.excalidraw){download="convnext-bloque-convolucional.excalidraw"}](../../images/diagrams/sesion11/convnext-bloque-convolucional.svg){fig-alt="Bloque ConvNeXt: convolución espacial depthwise de siete por siete, LayerNorm, expansión, GELU y proyección, más un atajo residual. No forma una matriz de atención entre parches."}
+
+![Elaboración propia a partir de [Oquab et al. (DINOv2)](https://arxiv.org/abs/2304.07193). [Descargar para Excalidraw](../../images/diagrams/sesion11/dinov2-vistas-y-rasgos.excalidraw){download="dinov2-vistas-y-rasgos.excalidraw"}](../../images/diagrams/sesion11/dinov2-vistas-y-rasgos.svg){fig-alt="Distintas vistas de la misma imagen alimentan profesor y estudiante ViT. La auto-destilación entrena representaciones sin etiquetas de clase, que después pueden usarse con un codificador congelado."}
+
 Tendencia transversal: **preentrenamiento masivo + fine-tuning ligero** (head o LoRA/adaptadores), igual que en la Sesión 5 con CNN.
+
+![Elaboración propia a partir de [CLIP](https://arxiv.org/abs/2103.00020), [SigLIP](https://arxiv.org/abs/2303.15343), [práctica de esta sesión](#ejemplo-s11). [Descargar para Excalidraw](../../images/diagrams/sesion11/imagen-texto-y-transferencia.excalidraw){download="imagen-texto-y-transferencia.excalidraw"}](../../images/diagrams/sesion11/imagen-texto-y-transferencia.svg){fig-alt="CLIP y SigLIP comparan representaciones de imagen y texto. Para clasificación sin ejemplos etiquetados de la tarea, se comparan candidatos textuales. Otro camino de transferencia usa etiquetas nuevas y entrena solo la cabeza o adaptadores."}
 
 ### 11.6 Inferencia con un ViT preentrenado
 
@@ -154,6 +178,8 @@ print("Clases:", len(weights.meta["categories"]))
 ```
 
 Un detalle propio de ViT: `vit_b_16` expone `model.heads.head` (una capa lineal) y `model.conv_proj` (el *patch embedding*); para fine-tuning se congela el codificador y se reemplaza `model.heads.head` por `nn.Linear(dim, num_classes)`.
+
+![Elaboración propia a partir de [torchvision: ViT-B/16](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.vit_b_16.html). [Descargar para Excalidraw](../../images/diagrams/sesion11/vit-pesos-y-preproceso.excalidraw){download="vit-pesos-y-preproceso.excalidraw"}](../../images/diagrams/sesion11/vit-pesos-y-preproceso.svg){fig-alt="El código selecciona SWAG E2E y toma la transformación del objeto de pesos: ese preset usa recorte 384, frente a 224 para V1. En la transferencia descrita se congela el codificador y se cambia la cabeza lineal."}
 
 ---
 
@@ -187,7 +213,11 @@ print("out:", out.shape, "| attn:", attn.shape)
 print("filas suman 1:", attn.sum(-1))
 ```
 
+![Elaboración propia sobre una captura de Google Colab: [cuaderno resuelto](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session11-vision-transformer/attention_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion11/lupa-atencion-colab.excalidraw){download="lupa-atencion-colab.excalidraw"}](../../images/diagrams/sesion11/lupa-atencion-colab.svg){#fig-colab-atencion-s11 fig-alt="Captura de la celda completa del ejemplo resuelto. La flecha a la izquierda marca el renglón que normaliza las puntuaciones con softmax en el último eje. Al final de la celda se imprimen las formas y la suma por fila."}
+
 Comprueba que cada fila de `attn` suma 1 y que `out` tiene la misma forma que `V`. Cambia `d_k` a 64 y observa (con `print(scores.std())`) cómo la división por $\sqrt{d_k}$ mantiene la escala de las puntuaciones.
+
+![Elaboración propia a partir de [práctica de esta sesión](#ejemplo-s11), [cuaderno resuelto](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session11-vision-transformer/attention_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion11/paso1-formas-de-atencion.excalidraw){download="paso1-formas-de-atencion.excalidraw"}](../../images/diagrams/sesion11/paso1-formas-de-atencion.svg){fig-alt="El ejemplo de PyTorch verifica que attn es de tres por tres y que cada fila suma uno. La salida out es de tres por cuatro. Las celdas sombreadas solo identifican una fila, no representan pesos de la ejecución."}
 
 ### Paso 2 — Multi-head attention
 
@@ -226,6 +256,8 @@ with torch.no_grad():
 
 **Fíjate** en el `reshape` y el `permute`: separar la dimensión `embed_dim` en `(num_heads, head_dim)` es lo que permite que cada cabeza opere en su subespacio. La operación final devuelve la forma de entrada para poder usar conexiones residuales.
 
+![Elaboración propia a partir de [práctica de esta sesión](#ejemplo-s11), [Vaswani et al. (2017)](https://arxiv.org/abs/1706.03762). [Descargar para Excalidraw](../../images/diagrams/sesion11/paso2-ejes-de-mha.excalidraw){download="paso2-ejes-de-mha.excalidraw"}](../../images/diagrams/sesion11/paso2-ejes-de-mha.svg){fig-alt="La proyección fusionada de Q, K y V convierte la entrada de forma 2 por 10 por 32 en 2 por 10 por 96. Reshape y permute dan 3 por 2 por 4 por 10 por 8; recombinar cabezas y proyectar devuelve 2 por 10 por 32. Con una cabeza se comparan rutas con las mismas proyecciones."}
+
 ### Paso 3 — Patch embedding con `Conv2d` y embedding posicional
 
 ```python
@@ -248,6 +280,8 @@ print("tokens:", tokens.shape)  # esperado: (4, 16, 64) -> 4x4 parches
 ```
 
 La misma `Conv2d(3, 768, kernel_size=16, stride=16)` aplicada a $224\times224$ produce $(14\times14)=196$ tokens de dimensión 768: es exactamente la primera capa de ViT-Base. Compara: un parche de $8\times8$ en $32\times32$ da 16 tokens; en $224\times224$ daría 784 tokens y la matriz de atención crecería de $196^2$ a $784^2\approx 614\,000$ entradas por cabeza.
+
+![Elaboración propia a partir de [práctica de esta sesión](#ejemplo-s11), [Dosovitskiy et al. (2020)](https://arxiv.org/abs/2010.11929). [Descargar para Excalidraw](../../images/diagrams/sesion11/paso3-proyeccion-sin-solapar.excalidraw){download="paso3-proyeccion-sin-solapar.excalidraw"}](../../images/diagrams/sesion11/paso3-proyeccion-sin-solapar.svg){fig-alt="Cuatro imágenes RGB de 32 por 32, con núcleo y stride de ocho, producen un tensor 4 por 64 por 4 por 4. Aplanar la rejilla y transponer produce 4 por 16 por 64, todavía sin CLS."}
 
 ### Paso 4 — Mini-ViT completo (clasificación de 3 clases)
 
@@ -317,6 +351,8 @@ with torch.no_grad():
 
 Pasa imágenes a `model(images)`, no tokens: el modelo proyecta los parches internamente. En `eval()` el *dropout* se desactiva. Con posiciones en cero, intercambiar dos parches deja fijos los logits de `[CLS]` salvo redondeo. Al distinguir las posiciones, el intercambio cambia los logits en este ejemplo, aunque no necesariamente la clase predicha.
 
+![Elaboración propia a partir de [práctica de esta sesión](#ejemplo-s11), [Dosovitskiy et al. (2020)](https://arxiv.org/abs/2010.11929). [Descargar para Excalidraw](../../images/diagrams/sesion11/paso4-diecisiete-tokens.excalidraw){download="paso4-diecisiete-tokens.excalidraw"}](../../images/diagrams/sesion11/paso4-diecisiete-tokens.svg){fig-alt="La rejilla de cuatro por cuatro recorre los parches en orden de fila. CLS más dieciséis parches da diecisiete tokens. Después de dos bloques, la cabeza lee solo CLS para producir cuatro por tres logits en el lote. El intercambio de los parches 1 y 2 sirve para comprobar la sensibilidad a las posiciones."}
+
 ### Paso 5 — Entrenamiento rápido sobre un dataset sintético de parches
 
 Para que el mini-ViT aprenda algo real en CPU, genera un dataset de 3 clases en el que cada imagen de $32\times32$ tiene una forma en una cuadrícula $4\times4$: círculo (clase 0), cuadrado (clase 1) o triángulo (clase 2), con posición y color aleatorios.
@@ -377,6 +413,8 @@ for epoch in range(8):
 
 Compara la curva de validación con la CNN de la Sesión 4 (`ShapeCNN`) sobre el mismo dataset. Con datos sintéticos pequeños, el mini-ViT suele necesitar **más épocas o más datos** que la CNN para alcanzar la misma precisión: esa es la manifestación práctica del menor sesgo inductivo. Si la brecha es grande, prueba `depth=1` o aumenta `n_per_class` a 1000: observa si la brecha se reduce o se invierte.
 
+![Elaboración propia a partir de [práctica de esta sesión](#ejemplo-s11). [Generador y partición](https://github.com/statick88/computer_vision/blob/85d96407938cbba34a3946f00c68b0444f272889/modulos/modulo5/sesion11.qmd#L340-L359). [Descargar para Excalidraw](../../images/diagrams/sesion11/paso5-datos-formas-y-split.excalidraw){download="paso5-datos-formas-y-split.excalidraw"}](../../images/diagrams/sesion11/paso5-datos-formas-y-split.svg){fig-alt="Tres ejemplos dibujados de formas en imágenes de 32 por 32. El generador produce 300 imágenes de cada clase, mezcla 900 ejemplos y reserva 720 para entrenar y 180 para validar. La comparación con ShapeCNN mantiene los datos y la métrica."}
+
 ### Paso 6 — Comparar un ViT preentrenado con una CNN (precisión vs latencia)
 
 ```python
@@ -412,6 +450,8 @@ for k, v in results.items():
 
 El cronómetro mide solo la inferencia en CPU: el preprocesamiento y el calentamiento quedan fuera. Todos los modelos parten de la misma imagen sintética, pero cada variante usa su resolución y normalización: 224 × 224 en las variantes V1 y 384 × 384 en SWAG E2E. Registra esa diferencia al comparar latencias. Para la exactitud, consulta `weights.meta["_metrics"]` (accuracy@1 y accuracy@5); una sola imagen sintética no mide precisión. Documenta modelo, resolución de entrada, parámetros, latencia relativa en CPU y accuracy@1 reportada.
 
+![Elaboración propia a partir de [práctica de esta sesión](#ejemplo-s11), [torchvision: ViT-B/16](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.vit_b_16.html), [torchvision: ResNet-18](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html). [Descargar para Excalidraw](../../images/diagrams/sesion11/paso6-que-mide-el-benchmark.excalidraw){download="paso6-que-mide-el-benchmark.excalidraw"}](../../images/diagrams/sesion11/paso6-que-mide-el-benchmark.svg){fig-alt="Se prepara una imagen gris; V1 recorta a 224 y SWAG E2E a 384. Se dejan fuera del cronómetro la transformación y tres inferencias de calentamiento. En CPU se cronometra la media de veinte inferencias, lote uno. La exactitud top-1 y top-5 se consulta en los metadatos ImageNet y no se mide con la imagen gris."}
+
 ---
 
 ## Práctica independiente / Desafío Anti-IA
@@ -434,6 +474,8 @@ El cronómetro mide solo la inferencia en CPU: el preprocesamiento y el calentam
 **Entregables**: notebook o script `.py` reproducible, tests de forma y equivalencia, resultados de 3 semillas (tabla CSV o DataFrame), curva accuracy vs datos, gráfico, informe breve.
 
 </div>
+
+![Elaboración propia sobre una captura de Google Colab: [cuaderno del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session11-vision-transformer/vit_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion11/lupa-consigna-colab.excalidraw){download="lupa-consigna-colab.excalidraw"}](../../images/diagrams/sesion11/lupa-consigna-colab.svg){#fig-colab-desafio-s11 fig-alt="Captura de la celda TODO 1 de la plantilla. La anotación remite a las pruebas de normalización y de formas para una sola cabeza, sin mostrar una solución."}
 
 ---
 
