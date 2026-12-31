@@ -204,19 +204,19 @@ print(iou([0, 0, 10, 10], [5, 0, 15, 10]))   # 1/3 partial overlap
 
 ```python
 def nms(boxes, scores, labels, iou_threshold=0.5):
-    """Per-class Non-Maximum Suppression. Returns indices kept."""
+    """Aplica NMS por clase y devuelve los índices de las cajas conservadas."""
     keep = []
     for cls in np.unique(labels):
         idx = np.where(labels == cls)[0]
-        order = idx[np.argsort(-scores[idx])]     # highest confidence first
+        order = idx[np.argsort(-scores[idx])]     # mayor confianza primero
         while len(order) > 0:
             best = order[0]
             keep.append(best)
             rest = order[1:]
-            # Keep boxes that do NOT overlap the selected one
+            # Conserva las cajas cuyo IoU no supera el umbral
             order = np.array([j for j in rest
-                              if iou(boxes[best], boxes[j]) <= iou_threshold])
-    return np.array(sorted(keep))
+                              if iou(boxes[best], boxes[j]) <= iou_threshold], dtype=int)
+    return np.array(sorted(keep), dtype=int)
 
 boxes = np.array([
     [100, 100, 200, 220],   # A1: person
@@ -239,22 +239,22 @@ print("Kept indices:", kept)   # A1 (0), B1 (3) and C1 (4) — A2/A3 suppressed
 ```python
 def match_detections(det_boxes, det_scores, det_labels,
                      gt_boxes, gt_labels, iou_threshold=0.5):
-    """Greedy matching in confidence order. Returns TP/FP arrays and FN count."""
+    """Empareja por confianza. Devuelve un vector de TP y los conteos de FP y FN."""
     order = np.argsort(-det_scores)
     matched_gt = np.zeros(len(gt_boxes), dtype=bool)
     tp = np.zeros(len(det_boxes), dtype=bool)
 
     for i in order:
-        best_iou, best_j = 0.0, -1
+        best_iou, best_j = -1.0, None
         for j in range(len(gt_boxes)):
             if matched_gt[j] or gt_labels[j] != det_labels[i]:
                 continue
             v = iou(det_boxes[i], gt_boxes[j])
             if v > best_iou:
                 best_iou, best_j = v, j
-        if best_iou >= iou_threshold:
+        if best_j is not None and best_iou >= iou_threshold:
             tp[i] = True
-            matched_gt[best_j] = True        # each GT can be matched once
+            matched_gt[best_j] = True        # cada anotación se usa una sola vez
     fn = int((~matched_gt).sum())
     fp = int((~tp).sum())
     return tp, fp, fn

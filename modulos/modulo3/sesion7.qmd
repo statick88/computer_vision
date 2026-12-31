@@ -186,7 +186,7 @@ Un benchmark honesto tiene reglas. Sin ellas, dos personas obtienen cifras incom
 
 1. **Warm-up**: ejecuta 3–5 inferencias de calentamiento y descártalas (la primera incluye inicialización de kernels y carga de pesos).
 2. **Fija las condiciones**: modelo, `imgsz`, `conf`, `iou`, `batch=1`, dispositivo (CPU/GPU), precisión (FP32/FP16) y versiones.
-3. **Mide el modelo y el bucle por separado**: suma los tres tiempos de `results.speed` para calcular el FPS del modelo. Para el FPS del bucle, divide los fotogramas procesados por el tiempo de pared y declara qué operaciones abarca el cronómetro.
+3. **Mide el modelo y el bucle por separado**: suma los tres tiempos de `results.speed` por fotograma y estima el FPS del modelo como 1000 dividido por la media de esas sumas en milisegundos. Para el FPS del bucle, divide los fotogramas procesados por el tiempo de pared en segundos y declara qué operaciones abarca el cronómetro.
 4. **Reporta variabilidad**: media, mediana y percentil 95 de la latencia, no solo el mejor caso.
 5. **Usa datos representativos**: un video real del dominio, no una sola foto fácil.
 6. **Declara el hardware**: "20 FPS" sin CPU/GPU no significa nada.
@@ -351,14 +351,17 @@ out_w, out_h, fps_out, n_frames = W, H, 20, 80
 writer = cv2.VideoWriter("demo.mp4", cv2.VideoWriter_fourcc(*"mp4v"),
                          fps_out, (out_w, out_h))
 
-for i in range(n_frames):
-    t = i / (n_frames - 1)                  # 0 -> 1
-    x0 = int(t * (BW - out_w))              # paneo horizontal
-    y0 = int(0.5 * (BH - out_h))            # centro vertical
-    frame = big[y0:y0 + out_h, x0:x0 + out_w].copy()
-    writer.write(frame)
-
-writer.release()
+try:
+    if not writer.isOpened():
+        raise OSError("No se pudo crear demo.mp4 con el códec mp4v.")
+    for i in range(n_frames):
+        t = i / (n_frames - 1)                  # 0 -> 1
+        x0 = int(t * (BW - out_w))              # paneo horizontal
+        y0 = int(0.5 * (BH - out_h))            # centro vertical
+        frame = big[y0:y0 + out_h, x0:x0 + out_w].copy()
+        writer.write(frame)
+finally:
+    writer.release()
 print("demo.mp4 creado:", n_frames, "fotogramas a", fps_out, "FPS")
 ```
 
@@ -368,54 +371,62 @@ Ahora procesa el video cuadro a cuadro, dibuja con tu propia función, calcula e
 import time
 
 cap = cv2.VideoCapture("demo.mp4")
-fps_in = cap.get(cv2.CAP_PROP_FPS)
-frame_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-frame_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-
-writer = cv2.VideoWriter("demo_annotated.mp4", cv2.VideoWriter_fourcc(*"mp4v"),
-                         fps_in, (frame_w, frame_h))
-
-# Calentamiento: descarta las primeras inferencias
-for _ in range(3):
-    model.predict(source=img, conf=0.35, verbose=False)
-
+writer = None
 records = []
-t_start = time.perf_counter()
-n_frames_processed = 0
+try:
+    if not cap.isOpened():
+        raise OSError("No se pudo abrir demo.mp4.")
+    fps_in = cap.get(cv2.CAP_PROP_FPS)
+    frame_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    frame_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if not np.isfinite(fps_in) or fps_in <= 0 or frame_w <= 0 or frame_h <= 0:
+        raise OSError("demo.mp4 no informa dimensiones o FPS válidos.")
+    writer = cv2.VideoWriter("demo_annotated.mp4", cv2.VideoWriter_fourcc(*"mp4v"),
+                             fps_in, (frame_w, frame_h))
+    if not writer.isOpened():
+        raise OSError("No se pudo crear demo_annotated.mp4 con el códec mp4v.")
 
-while True:
-    ok, frame = cap.read()
-    if not ok:
-        break
-    res = model.predict(source=frame, conf=0.35, iou=0.7, verbose=False)[0]
-    annotated = draw_detections(frame, res.boxes, res.names)
-    writer.write(annotated)
+    # Calentamiento: descarta las primeras inferencias
+    for _ in range(3):
+        model.predict(source=img, conf=0.35, iou=0.7, verbose=False)
 
-    confs = res.boxes.conf.cpu().numpy()
-    records.append({
-        "n": len(res.boxes),
-        "n_person": int((res.boxes.cls.cpu().numpy() == 0).sum()),
-        "mean_conf": float(confs.mean()) if len(confs) else 0.0,
-        "preprocess_ms": res.speed["preprocess"],
-        "inference_ms": res.speed["inference"],
-        "postprocess_ms": res.speed["postprocess"],
-    })
-    n_frames_processed += 1
+    t_start = time.perf_counter()
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        res = model.predict(source=frame, conf=0.35, iou=0.7, verbose=False)[0]
+        annotated = draw_detections(frame, res.boxes, res.names)
+        writer.write(annotated)
 
-elapsed = time.perf_counter() - t_start
-cap.release()
-writer.release()
+        confs = res.boxes.conf.cpu().numpy()
+        records.append({
+            "n": len(res.boxes),
+            "n_person": int((res.boxes.cls.cpu().numpy() == 0).sum()),
+            "mean_conf": float(confs.mean()) if len(confs) else 0.0,
+            "preprocess_ms": res.speed["preprocess"],
+            "inference_ms": res.speed["inference"],
+            "postprocess_ms": res.speed["postprocess"],
+        })
+    elapsed = time.perf_counter() - t_start
+    if not records:
+        raise OSError("No se pudo decodificar ningún fotograma de demo.mp4.")
+finally:
+    cap.release()
+    if writer is not None:
+        writer.release()
 
 df = pd.DataFrame(records)
-df["model_fps"] = 1000.0 / (df["preprocess_ms"] + df["inference_ms"] + df["postprocess_ms"])
+df["model_ms"] = df["preprocess_ms"] + df["inference_ms"] + df["postprocess_ms"]
 
-print(f"Fotogramas procesados: {n_frames_processed}")
-print(f"Tiempo de pared: {elapsed:.2f} s -> {n_frames_processed / elapsed:.1f} FPS de extremo a extremo")
-print(df[["n", "n_person", "mean_conf", "inference_ms", "model_fps"]].describe().round(2))
+print(f"Fotogramas procesados: {len(records)}")
+print(f"Tiempo de pared: {elapsed:.2f} s -> {len(records) / elapsed:.1f} FPS del bucle de video")
+print(f"Modelo: {1000 / df['model_ms'].mean():.1f} FPS estimados")
+print(df[["n", "n_person", "mean_conf", "inference_ms", "model_ms"]].describe().round(2))
 print("Primeros fotogramas:\n", df[["n", "n_person", "mean_conf"]].head(8).to_string(index=False))
 ```
 
-**Observa:** la línea que imprime «FPS de extremo a extremo» mide en realidad el **FPS del bucle de video** (`n_frames_processed / elapsed`). El cronómetro abarca la lectura y decodificación, la predicción, el dibujo, las llamadas a `writer.write` y la recolección de estadísticas. No incluye la apertura del video, el calentamiento ni el cierre: `cap.release()` y `writer.release()` se ejecutan después de calcular `elapsed`. Por su parte, `model_fps` se calcula por fotograma a partir de la suma de `preprocess_ms`, `inference_ms` y `postprocess_ms`; `inference_ms` mide solo la inferencia.
+**Observa:** el **FPS del bucle de video** (`len(records) / elapsed`) incluye lectura y decodificación (también el intento final de lectura), predicción, dibujo, llamadas a `writer.write` y recolección de estadísticas. Excluye la apertura, el calentamiento y el cierre, incluido el vaciado final del codificador. Los **FPS estimados del modelo** se obtienen como `1000 / media(model_ms)`; `model_ms` suma las tres etapas de `res.speed`, mientras que `inference_ms` mide solo la inferencia. Ninguna de esas dos columnas mide la entrada o salida de video.
 
 Además, `n` varía entre fotogramas: el paneo corta objetos en los bordes y eso hace fluctuar las detecciones.
 
@@ -451,7 +462,7 @@ En Colab puedes usar el fragmento de cámara del navegador (JavaScript) o subir 
 ### Paso 10 — Reflexión
 
 1. Con `conf=0.10` aparece un falso positivo; con `conf=0.75` desaparece una persona real. ¿Qué umbral elegirías para un sistema de conteo de aforo y por qué?
-2. ¿Qué tareas mide el reloj de pared del bucle que no entran en `model_fps`? ¿Qué partes del bucle se pueden optimizar sin cambiar el modelo?
+2. ¿Qué tareas mide el reloj de pared del bucle que no entran en `model_ms`? ¿Qué partes del bucle se pueden optimizar sin cambiar el modelo?
 3. Al reducir `imgsz` de 640 a 320, ¿qué esperas que ocurra con latencia, detecciones de personas lejanas y confianza?
 4. En el video sintético, algunas personas aparecen cortadas por el borde. ¿Cómo podrías filtrar detecciones truncadas usando solo las coordenadas de la caja y el tamaño de la imagen?
 
@@ -467,7 +478,7 @@ En Colab puedes usar el fragmento de cámara del navegador (JavaScript) o subir 
 2. Procesa el video completo con tu función y tu dibujo manual (colores por clase, etiqueta legible, contador por fotograma) y guarda: (a) el video anotado; (b) un CSV por fotograma con `frame`, `n_person`, `n_bus` (u otras clases presentes), `mean_conf`, `inference_ms`, `pipeline_ms`.
 3. **Sensibilidad a umbrales**: evalúa al menos 4 valores de `conf` ($0.10, 0.25, 0.50, 0.75$) y 3 de `iou` ($0.30, 0.50, 0.70$). Reporta una tabla con detecciones totales, conteo por clase y **estabilidad** (desviación estándar del conteo entre fotogramas). Explica con evidencia qué pares de umbrales producen duplicados, pérdidas de recall o conteos inestables.
 4. **Auditoría manual de errores**: selecciona al menos 5 fotogramas (p. ej., cada 15) y anota a mano las detecciones correctas, los falsos positivos y los objetos omitidos (criterio explícito: misma clase y $\mathrm{IoU} \geq 0.5$). Calcula precision y recall aproximados del modelo a `conf=0.25` y `conf=0.50`. Presenta dos recortes de error (un falso positivo y un falso negativo) con una hipótesis de causa (objeto pequeño, oclusión, borde, confusión de clase, dominio) y una propuesta de mitigación.
-5. **Comparación de modelos**: mide `yolo11n` y `yolo11s` sobre los mismos 30 fotogramas en el mismo dispositivo (con 3–5 inferencias de calentamiento descartadas y `imgsz=640`, `batch=1`). Reporta número de parámetros (`sum(p.numel() for p in model.model.parameters())`), latencia media y p95 de inferencia, FPS del modelo, FPS de extremo a extremo (solo inferencia sobre frames precargados) y número medio de detecciones. Construye una tabla y recomienda un modelo para un caso de borde (*edge*) con justificación tipo Pareto.
+5. **Comparación de modelos**: mide `yolo11n` y `yolo11s` sobre los mismos 30 fotogramas en el mismo dispositivo (con 3–5 inferencias de calentamiento descartadas y `imgsz=640`, `batch=1`). Reporta número de parámetros (`sum(p.numel() for p in model.model.parameters())`), latencia media y p95 de inferencia, FPS del modelo, FPS de la llamada a `predict` (tiempo de pared sobre fotogramas precargados, sin lectura, dibujo ni escritura) y número medio de detecciones. Construye una tabla y recomienda un modelo para un caso de borde (*edge*) con justificación tipo Pareto.
 
 **Entregable:** cuaderno con el código completo, el video anotado, el CSV, la tabla de sensibilidad, la tabla de auditoría manual con los recortes de error, el benchmark de los dos modelos y una conclusión de máximo 8 líneas. **Prohibido:** usar el guardado o el dibujo integrado de Ultralytics, reportar FPS sin declarar hardware, `imgsz`, dispositivo y protocolo de calentamiento, o presentar la auditoría manual sin criterios explícitos. Si usas un asistente de IA para revisar, decláralo y demuestra que puedes reproducir a mano el filtrado y la métrica de un fotograma.
 

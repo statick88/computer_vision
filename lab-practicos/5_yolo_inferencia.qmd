@@ -164,33 +164,41 @@ print("agnóstico:", len(res_agn.boxes))
 
 ## Paso 6 — Video sintético: procesamiento frame a frame
 
-Para no depender de descargas grandes, generamos un video de 80 frames con objetos en movimiento.
+Para no depender de descargas grandes, generamos un video de 80 fotogramas con figuras en movimiento. Es un **control negativo**: los círculos y rectángulos no son objetos de las clases COCO del modelo. Cero detecciones es un resultado válido; si aparece alguna, revisa si es una falsa alarma. Este clip no permite medir falsos negativos ni calcular recall.
 
 ```python
 def make_video(path="demo.mp4", n_frames=80, size=(640, 360), fps=20):
     """Genera un video sintético con círculos y rectángulos en movimiento."""
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     vw = cv2.VideoWriter(path, fourcc, fps, size)
-    w, h = size
-    for i in range(n_frames):
-        frame = np.full((h, w, 3), 30, dtype=np.uint8)
-        x = int(40 + (w - 160) * i / max(n_frames - 1, 1))
-        cv2.circle(frame, (x, h // 3), 40, (0, 180, 255), -1)
-        cv2.rectangle(frame, (w - x - 80, 2 * h // 3 - 30),
-                      (w - x, 2 * h // 3 + 30), (80, 200, 80), -1)
-        cv2.putText(frame, f"frame {i:03d}", (10, 24),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
-        vw.write(frame)
-    vw.release()
+    try:
+        if not vw.isOpened():
+            raise OSError(f"No se pudo crear {path} con el códec mp4v.")
+        w, h = size
+        for i in range(n_frames):
+            frame = np.full((h, w, 3), 30, dtype=np.uint8)
+            x = int(40 + (w - 160) * i / max(n_frames - 1, 1))
+            cv2.circle(frame, (x, h // 3), 40, (0, 180, 255), -1)
+            cv2.rectangle(frame, (w - x - 80, 2 * h // 3 - 30),
+                          (w - x, 2 * h // 3 + 30), (80, 200, 80), -1)
+            cv2.putText(frame, f"fotograma {i:03d}", (10, 24),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+            vw.write(frame)
+    finally:
+        vw.release()
 
 make_video()
 cap = cv2.VideoCapture("demo.mp4")
-print("frames:", int(cap.get(cv2.CAP_PROP_FRAME_COUNT)),
-      "fps:", cap.get(cv2.CAP_PROP_FPS))
-cap.release()
+try:
+    if not cap.isOpened():
+        raise OSError("No se pudo abrir demo.mp4.")
+    print("fotogramas:", int(cap.get(cv2.CAP_PROP_FRAME_COUNT)),
+          "fps:", cap.get(cv2.CAP_PROP_FPS))
+finally:
+    cap.release()
 ```
 
-**Verificación**: `frames: 80 fps: 20.0`.
+**Verificación**: `fotogramas: 80 fps: 20.0`.
 
 ## Paso 7 — Procesar el video y medir latencia real
 
@@ -198,31 +206,47 @@ cap.release()
 import time
 
 cap = cv2.VideoCapture("demo.mp4")
-writer = cv2.VideoWriter("demo_annotated.mp4",
-                         cv2.VideoWriter_fourcc(*"mp4v"), 20,
-                         (int(cap.get(3)), int(cap.get(4))))
-
+writer = None
 latencies, n_det = [], []
-while True:
-    t0 = time.perf_counter()
-    ok, frame = cap.read()
-    if not ok:
-        break
-    res = model(frame, verbose=False, conf=0.25)[0]
-    writer.write(res.plot())
-    latencies.append((time.perf_counter() - t0) * 1000)
-    n_det.append(len(res.boxes))
+try:
+    if not cap.isOpened():
+        raise OSError("No se pudo abrir demo.mp4.")
+    fps_in = cap.get(cv2.CAP_PROP_FPS)
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if not np.isfinite(fps_in) or fps_in <= 0 or width <= 0 or height <= 0:
+        raise OSError("demo.mp4 no informa dimensiones o FPS válidos.")
+    writer = cv2.VideoWriter("demo_annotated.mp4",
+                             cv2.VideoWriter_fourcc(*"mp4v"), fps_in, (width, height))
+    if not writer.isOpened():
+        raise OSError("No se pudo crear demo_annotated.mp4 con el códec mp4v.")
 
-cap.release(); writer.release()
+    t_start = time.perf_counter()
+    while True:
+        t0 = time.perf_counter()
+        ok, frame = cap.read()
+        if not ok:
+            break
+        res = model(frame, verbose=False, conf=0.25)[0]
+        writer.write(res.plot())
+        latencies.append((time.perf_counter() - t0) * 1000)
+        n_det.append(len(res.boxes))
+    elapsed = time.perf_counter() - t_start
+    if not latencies:
+        raise OSError("No se pudo decodificar ningún fotograma de demo.mp4.")
+finally:
+    cap.release()
+    if writer is not None:
+        writer.release()
 
 lat = np.array(latencies)
-print(f"frames procesados: {len(lat)}")
+print(f"fotogramas procesados: {len(lat)}")
 print(f"latencia media: {lat.mean():.1f} ms | p95: {np.percentile(lat, 95):.1f} ms")
-print(f"FPS efectivo: {1000/lat.mean():.1f}")
-print(f"detecciones por frame: {np.mean(n_det):.1f}")
+print(f"FPS del bucle de video: {len(lat) / elapsed:.1f}")
+print(f"detecciones por fotograma: {np.mean(n_det):.1f}")
 ```
 
-**Verificación**: se registra una latencia por fotograma procesado, desde `cap.read()` hasta el retorno de `writer.write()`. Incluye lectura, llamada a YOLO (preprocesamiento, inferencia y posprocesamiento), dibujo y llamada de escritura. No incluye la apertura del video, el cierre del codificador ni la lectura fallida al final. Compara esta medición con `res.speed["inference"]` del Paso 2, que solo informa el tiempo de inferencia. A 20 FPS dispones de 50 ms por fotograma: usa la media para estimar el rendimiento sostenido y el p95 para detectar demoras puntuales.
+**Verificación**: la latencia por fotograma va desde `cap.read()` hasta el retorno de `writer.write()` e incluye la llamada a YOLO y el dibujo. Los FPS efectivos del bucle dividen los fotogramas procesados por el tiempo de pared del bucle, que también incluye el conteo y el último intento de lectura. Ninguna de las dos mediciones incluye la apertura ni el vaciado final del codificador. La medición sí incluye la primera predicción: indica que no hubo calentamiento explícito en este paso. `res.speed["inference"]`, en cambio, solo mide la inferencia. Para la fuente de 20 FPS, compara el rendimiento del bucle con 20 FPS y usa el p95 para ver si las demoras puntuales superan el presupuesto de 50 ms por fotograma.
 
 **Pregunta guiada**: si el video fuente es de 20 FPS, ¿el sistema procesa en tiempo real? ¿Qué harías para alcanzarlo: modelo más pequeño, entrada más pequeña, saltar frames o GPU?
 
@@ -247,7 +271,7 @@ for i, res in enumerate(model("demo.mp4", stream=True, verbose=False)):
 # cap.release(); cv2.destroyAllWindows()
 ```
 
-**Verificación**: `stream=True` devuelve un generador; el primer elemento ya es un `Results` con detecciones. Sin `stream=True`, Ultralytics procesa todo el video antes de devolver la lista.
+**Verificación**: `stream=True` devuelve un generador; el primer elemento ya es un `Results`, aunque no contenga detecciones. Sin `stream=True`, Ultralytics procesa todo el video antes de devolver la lista.
 
 **Pregunta guiada**: ¿por qué `stream=True` importa más en un video de 10 minutos que en uno de 80 frames? Piensa en memoria y en cuándo puedes empezar a mostrar resultados.
 
@@ -259,7 +283,7 @@ Entrega `lab5_yolo_<tunombre>.ipynb` con:
 2. **Anatomía de `Results`**: tabla con forma y significado de `xyxy`, `conf`, `cls`, `orig_shape` para la imagen de prueba.
 3. **Barrido de umbrales**: tabla completa `conf × iou → n`, gráfica del conteo y conclusión de qué umbrales usarías para conteo de personas.
 4. **Video**: `demo_annotated.mp4` generado, latencia media/p95 y FPS efectivo, con diagnóstico de si cumple 20 FPS.
-5. **Auditoría manual de errores**: elige 3 frames del video anotado, inspecciona visualmente las detecciones y documenta un falso positivo o falso negativo por frame (si no hay ninguno, documenta por qué el video sintético es un caso fácil).
+5. **Auditoría manual de errores**: elige 3 fotogramas con objetos de clases COCO de otro clip (por ejemplo, el paneo sobre `bus.jpg` de la Sesión 7). Antes de consultar las predicciones, dibuja y etiqueta a mano las cajas de referencia de todos los objetos de las clases que vas a auditar. Empareja las predicciones en orden de confianza con cajas libres de la misma clase e IoU ≥ 0.5; cada anotación se usa una vez. Registra las predicciones sin pareja como FP y las anotaciones sin recuperar como FN. Muestra la evidencia por fotograma, incluso cuando no haya errores. Reporta aparte cualquier falsa alarma del control negativo de figuras.
 
 | Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
 |---|---|---|---|---|
