@@ -89,14 +89,14 @@ En OpenCV una imagen es un `numpy.ndarray` de tipo `uint8` con forma:
 import cv2
 import numpy as np
 
-img = np.zeros((120, 200, 3), dtype=np.uint8)  # 120 filas (alto), 200 columnas (ancho)
-print(img.shape, img.dtype)                     # (120, 200, 3) uint8
-print("Bytes:", img.size * img.itemsize)         # 120*200*3 = 72 000 bytes
+img_bgr = np.zeros((120, 200, 3), dtype=np.uint8)  # 120 filas (alto), 200 columnas (ancho)
+print(img_bgr.shape, img_bgr.dtype)               # (120, 200, 3) uint8
+print("Bytes:", img_bgr.nbytes)                    # 120*200*3 = 72 000 bytes
 ```
 
-**Resolución** es el número de píxeles en ancho × alto (por ejemplo, 1920 × 1080). Una imagen de 1920 × 1080 RGB de 8 bits ocupa $1920 \times 1080 \times 3 = 6\,220\,800$ bytes ≈ 5.9 MB en memoria. La memoria de un modelo de visión se calcula casi siempre con esta cuenta: *alto × ancho × canales × bytes por elemento*. Cuando un tensor se pasa a `float32`, cada elemento pasa de 1 byte a 4 bytes: multiplica por cuatro.
+**Resolución** es el número de píxeles en ancho × alto (por ejemplo, 1920 × 1080). Una imagen de 1920 × 1080 RGB de 8 bits ocupa $1920 \times 1080 \times 3 = 6\,220\,800$ bytes ≈ 5,93 MiB en memoria. El tamaño de un tensor denso se calcula con esta cuenta: *alto × ancho × canales × bytes por elemento*. Cuando un tensor se pasa a `float32`, cada elemento pasa de 1 byte a 4 bytes: multiplica por cuatro.
 
-Un detalle crítico de OpenCV: `cv2.imread()` devuelve **BGR**. Si mezclas OpenCV con Matplotlib o con modelos de PyTorch (que esperan RGB), obtendrás colores incorrectos sin ningún error visible. La conversión es explícita:
+Un detalle crítico de OpenCV: `cv2.imread()` devuelve **BGR** al leer en color con la opción predeterminada. Si entregas ese arreglo a Matplotlib o a un modelo que espera RGB, obtendrás colores incorrectos sin ningún error visible. La conversión es explícita:
 
 ```python
 rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
@@ -112,7 +112,7 @@ El **espacio de color** es una forma de organizar la información de color. Cada
 | **HSV** | H (tono), S (saturación), V (valor/brillo) | Segmentar por color, tolerar cambios de iluminación | H es circular: rojos aparecen cerca de 0 y de 179 |
 | **Gris** | Intensidad luminosa | Detección de bordes, formas, plantillas | Se pierde el color |
 
-En OpenCV, HSV usa 8 bits: `H` en `[0, 179]`, `S` y `V` en `[0, 255]`. La conversión a grises más usada (Recomendación ITU-R BT.601) es:
+Para imágenes de 8 bits convertidas con `cv2.COLOR_BGR2HSV`: `H` en `[0, 179]`, `S` y `V` en `[0, 255]`. La conversión a grises más usada (Recomendación ITU-R BT.601) es:
 
 <div class="formula-box">
 
@@ -120,11 +120,11 @@ $$Y = 0{,}299\,R + 0{,}587\,G + 0{,}114\,B$$
 
 </div>
 
-Los coeficientes no son iguales porque el ojo humano es más sensible al verde que al azul. `cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)` implementa exactamente esta ponderación.
+Los coeficientes no son iguales porque el ojo humano es más sensible al verde que al azul. `cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)` aplica esta ponderación, con redondeo para imágenes de 8 bits.
 
 **Ejemplo resuelto 1.** Para segmentar un post-it naranja sobre una mesa clara, usar HSV es más robusto que RGB: el tono (H) del naranja permanece relativamente estable cuando baja la luz, aunque bajen la saturación y el brillo. Un rango típico para naranja es `H ∈ [5, 20]`, `S ∈ [100, 255]`, `V ∈ [100, 255]`.
 
-**Ejemplo resuelto 2.** Para contar piezas metálicas en una banda transportadora sin importar su color (todas son grises/plateadas), la escala de grises es suficiente y reduce el costo de cómputo tres veces.
+**Ejemplo resuelto 2.** Para contar piezas metálicas en una banda transportadora sin importar su color (todas son grises/plateadas), la escala de grises puede ser suficiente y usa un tercio de la memoria de una imagen BGR del mismo tamaño y tipo.
 
 ### 1.4 Transformaciones geométricas
 
@@ -133,7 +133,7 @@ Las transformaciones geométricas mueven píxeles de posición. Se aplican con *
 - **Traslación** por $(t_x, t_y)$: matriz afín $\begin{bmatrix}1 & 0 & t_x\\0 & 1 & t_y\end{bmatrix}$.
 - **Escalado** por $(s_x, s_y)$: matriz $\begin{bmatrix}s_x & 0 & 0\\0 & s_y & 0\end{bmatrix}$.
 - **Rotación** de ángulo $\theta$ alrededor de un centro: `cv2.getRotationMatrix2D(center, angle, scale)`.
-- **Transformación afín** general (3 puntos no colineales) y **proyectiva/homografía** (4 puntos), que verás en la Sesión 2.
+- **Transformación afín** general (3 puntos no colineales) y **proyectiva/homografía** (4 correspondencias, sin tres puntos colineales en ninguna de las dos imágenes), que verás en la Sesión 2.
 
 Conceptos que debes dominar al aplicar un warp:
 
@@ -143,11 +143,11 @@ Conceptos que debes dominar al aplicar un warp:
 
 ### 1.5 Filtrado, ruido y mejora de imágenes
 
-Un **filtro espacial** reemplaza cada píxel por una combinación de sus vecinos. La operación matemática es una **convolución** (en OpenCV, en realidad una correlación):
+Un **filtro espacial** reemplaza cada píxel por una combinación de sus vecinos. En un filtro lineal, `cv2.filter2D` aplica una **correlación** (no invierte el kernel):
 
 <div class="formula-box">
 
-$$(I * K)(x, y) = \sum_{i=-r}^{r}\sum_{j=-r}^{r} I(x+i,\, y+j)\, K(i, j)$$
+$$F(x, y) = \sum_{i=-r}^{r}\sum_{j=-r}^{r} I(x+i,\, y+j)\, K(i, j)$$
 
 </div>
 
@@ -263,7 +263,7 @@ hsv_c = cv2.cvtColor(color_img, cv2.COLOR_BGR2HSV)
 print("Valor HSV del centro rojo (H, S, V):", hsv_c[60, 60])
 ```
 
-**Observa:** el rojo puro tiene `H ≈ 0` (y también cerca de 179 por ser circular). Por eso los rangos de rojo suelen definirse con dos intervalos: `H ∈ [0, 10] ∪ [170, 179]`.
+**Observa:** el rojo puro da `H = 0`. Los tonos cercanos al rojo pueden quedar a ambos lados del salto entre 179 y 0. Por eso los rangos de rojo suelen definirse con dos intervalos: `H ∈ [0, 10] ∪ [170, 179]`.
 
 ### Paso 3 — Transformaciones geométricas
 
@@ -330,12 +330,11 @@ rng = np.random.default_rng(42)
 # 1) Gaussian noise (sigma = 25)
 noisy = np.clip(img.astype(np.float32) + rng.normal(0, 25, img.shape), 0, 255).astype(np.uint8)
 
-# 2) Salt & pepper noise on 4% of pixels
+# 2) Ruido sal y pimienta: afecta a todos los canales del píxel
 sp = img.copy()
-mask = rng.random((h, w)) < 0.04
-ys, xs = np.where(mask)
-for y, x, ch in zip(ys, xs, rng.integers(0, 3, size=len(ys))):
-    sp[y, x, ch] = 0 if (y + x) % 2 == 0 else 255
+impulses = rng.random(img.shape[:2])
+sp[impulses < 0.02] = 0
+sp[(0.02 <= impulses) & (impulses < 0.04)] = 255
 
 # Filters
 gauss   = cv2.GaussianBlur(noisy, (5, 5), sigmaX=1.5)
@@ -346,7 +345,7 @@ def mae(a, b):
     """Mean absolute error between two images (uint8)."""
     return float(np.mean(np.abs(a.astype(np.float32) - b.astype(np.float32))))
 
-print(f"Ruido gaussiano -> MAE sin filtrar {mae(gauss*0+noisy, img):.2f} | "
+print(f"Ruido gaussiano -> MAE sin filtrar {mae(noisy, img):.2f} | "
       f"gauss {mae(gauss, img):.2f} | bilateral {mae(bilateral, img):.2f}")
 print(f"Sal y pimienta -> MAE sin filtrar {mae(sp, img):.2f} | mediana {mae(median, img):.2f}")
 ```
@@ -356,7 +355,7 @@ print(f"Sal y pimienta -> MAE sin filtrar {mae(sp, img):.2f} | mediana {mae(medi
 ### Paso 5 — Histograma y mejora de contraste
 
 ```python
-# Simulate low-contrast version: compress intensities to [110, 160]
+# Comprimir las intensidades a un intervalo de 51 niveles
 low = (img.astype(np.float32) * 0.2 + 110).astype(np.uint8)
 eq  = cv2.equalizeHist(cv2.cvtColor(low, cv2.COLOR_BGR2GRAY))
 clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
@@ -373,8 +372,9 @@ plt.show()
 ### Paso 6 — Umbralización Otsu + morfología + conteo
 
 ```python
-# Add light Gaussian noise, then build a robust binary mask
-noisy_scene = np.clip(img.astype(np.float32) + rng.normal(0, 18, img.shape), 0, 255).astype(np.uint8)
+# Añadir ruido leve con una semilla propia para poder repetir esta celda
+segmentation_rng = np.random.default_rng(43)
+noisy_scene = np.clip(img.astype(np.float32) + segmentation_rng.normal(0, 18, img.shape), 0, 255).astype(np.uint8)
 gray_noisy = cv2.cvtColor(noisy_scene, cv2.COLOR_BGR2GRAY)
 blurred = cv2.GaussianBlur(gray_noisy, (5, 5), 1.2)
 
@@ -399,11 +399,11 @@ vis = cv2.cvtColor(closed, cv2.COLOR_GRAY2BGR)
 for c in contours_clean:
     if cv2.contourArea(c) >= 300:
         x, y, bw, bh = cv2.boundingRect(c)
-        cv2.rectangle(vis, (x, y), (x + bw, y + bh), (0, 255, 0), 2)
+        cv2.rectangle(vis, (x, y), (x + bw - 1, y + bh - 1), (0, 255, 0), 2)
 plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)); plt.axis("off"); plt.show()
 ```
 
-**Resultado esperado:** la imagen tiene **4 objetos** (dos círculos, un rectángulo y un triángulo). La morfología de apertura elimina los píxeles de ruido que sobrevivieron al umbral, y el filtro por área descarta componentes pequeños. Ajusta el tamaño del kernel a `(3, 3)` y `(11, 11)` y observa qué ocurre con el círculo pequeño: ese es el trade-off entre eliminar ruido y preservar objetos pequeños.
+**Resultado esperado:** la imagen tiene **4 objetos** (dos círculos, un rectángulo y un triángulo). Con esta semilla, Otsu ya separa las cuatro figuras: la apertura puede suavizar las siluetas sin cambiar el conteo. Compara las máscaras con kernels `(3, 3)` y `(11, 11)`. Prueba después una apertura con `(65, 65)`, más grande que el círculo pequeño: comprueba qué figuras se pierden.
 
 ---
 
@@ -416,7 +416,7 @@ Resuelve el siguiente problema **sin usar IA generativa** ni copiar código de r
 **Consigna.** Construye una función `segmentar_y_contar(img_bgr) -> dict` que reciba una escena sintética con figuras geométricas (círculos, cuadrados y triángulos de distintos tamaños) sobre fondo oscuro, con **ruido gaussiano y sal y pimienta simultáneos** y posibles huecos internos en las figuras. La función debe devolver `{"n_objetos": int, "n_circulos": int, "n_cuadrados": int, "n_triangulos": int}` usando **solo OpenCV clásico** (suavizado, umbralización, morfología, contornos y análisis de forma como `approxPolyDP` o circularidad). Requisitos:
 
 1. Genera tu propio conjunto de prueba con al menos **12 imágenes** que varíen entre sí: número de figuras (3 a 10), intensidad de ruido (σ entre 10 y 35), porcentaje de sal y pimienta (1% a 6%) y figuras con huecos.
-2. Tu pipeline debe alcanzar al menos **90% de exactitud** en el conteo total y en la clasificación por forma sobre tu conjunto.
+2. Tu pipeline debe alcanzar al menos **90% de imágenes con conteo total exacto** y **90% de imágenes con los tres conteos por forma exactos**. Calcula ambos porcentajes sobre el total de imágenes.
 3. Entrega una tabla de resultados por imagen (ground truth vs. predicción), la identificación de al menos **dos casos de fallo** con su causa técnica y una propuesta de mejora concreta.
 4. Prohibido: modelos preentrenados, APIs de visión, redes neuronales o herramientas de IA generativa para escribir el código. Puedes consultar la documentación oficial de OpenCV.
 
@@ -461,7 +461,7 @@ La limitación de este enfoque es que las reglas (umbrales, kernels, áreas) las
   <strong>Respuestas de autoevaluación:</strong>
   <details>
     <summary>Ver respuestas</summary>
-    1. En uint8: 640 × 480 × 3 × 1 byte = 921 600 bytes (≈ 0.88 MB). En float32: 921 600 × 4 = 3 686 400 bytes (≈ 3.52 MB).<br>
+    1. En uint8: 640 × 480 × 3 × 1 byte = 921 600 bytes (≈ 0,88 MiB). En float32: 921 600 × 4 = 3 686 400 bytes (≈ 3,52 MiB).<br>
     2. Porque la mediana es un estadístico de orden robusto a valores extremos: los píxeles 0 o 255 no desplazan el resultado más allá del valor central del vecindario. El gaussiano, al ser un promedio ponderado, reparte la energía de cada píxel extremo entre sus vecinos y deja manchas difusas.<br>
     3. La apertura (erosión seguida de dilatación) elimina componentes pequeños y píxeles aislados; el cierre (dilatación seguida de erosión) rellena huecos y conecta regiones cercanas. Para puntos blancos aislados usa apertura; para agujeros internos usa cierre.
   </details>
