@@ -1,6 +1,6 @@
 ---
 title: "Quiz Módulo 4: Segmentación y Tracking"
-subtitle: "Sesiones 7-8 — Segmentación Semántica/Instancia, SAM, Tracking Multi-Objeto, Métricas"
+subtitle: "Sesiones 9–10 — Segmentación Semántica/Instancia, SAM, Tracking Multi-Objeto, Métricas"
 author: "Computer Vision - De Píxeles a IA Multimodal"
 format:
   html:
@@ -63,13 +63,13 @@ D) Pixel-wise classification sin RoI
 
 ## Pregunta 5 — Segment Anything Model (SAM) (Bloom: Analizar)
 
-SAM (Meta AI) usa **promptable segmentation**: point prompts, box prompts, text prompts.
+La interfaz estándar de SAM (Meta AI) permite guiar la segmentación con puntos, cajas o una máscara previa.
 
 El **Image Encoder** (ViT-H/ViT-L/ViT-B) genera embeddings de imagen. El **Prompt Encoder** procesa prompts. El **Mask Decoder** (transformer ligero) predice máscaras.
 
 ¿Qué permite **zero-shot generalization** a objetos/dominios no vistos?
 
-A) Entrenamiento en 1B+ máscaras (SA-1B) con **prompt engineering** diverso\
+A) Entrenamiento con más de mil millones de máscaras (SA-1B) y distintas indicaciones visuales\
 B) Uso exclusivo de box prompts  
 C) Backbone ResNet en lugar de ViT  
 D) Fine-tuning obligatorio por dominio  
@@ -114,7 +114,7 @@ D) Entrenamiento end-to-end diferenciable
 
 Un tracker tiene **MOTA alta (0.85)** pero **IDF1 baja (0.45)**. ¿Qué problema tiene?
 
-A) **Muchos identity switches** (pierde/reasigna IDs), aunque detecta bien  
+A) Baja continuidad de las identidades pese a una buena detección global.\
 B) Muchas falsas detecciones (FP)  
 C) Muchas detecciones perdidas (FN)  
 D) Baja velocidad  
@@ -138,11 +138,11 @@ D) Entrenamiento end-to-end
 
 ## Pregunta 10 — Segmentación + Tracking: MOTS / MOTSChallenge (Bloom: Aplicar)
 
-En **MOTS** (Multi-Object Tracking and Segmentation), cada track tiene una **máscara por frame**. Métrica principal: **sMOTSA** (segmentation MOTS Accuracy).
+En **MOTS** (Multi-Object Tracking and Segmentation), cada track tiene una **máscara por frame**. Métrica principal: **sMOTSA** (soft Multi-Object Tracking and Segmentation Accuracy).
 
 ¿Qué penaliza sMOTSA adicionalmente vs MOTA?
 
-A) **Error de segmentación** (IoU máscara < threshold) además de FP/FN/ID switches  
+A) La falta de solapamiento incluso en pares válidos: cada acierto aporta su IoU de máscaras en vez de 1.\
 B) Solo ID switches  
 C) Velocidad de inferencia  
 D) Tamaño de máscara  
@@ -153,7 +153,7 @@ D) Tamaño de máscara
 
 Diseñas un sistema para **segmentar y trackear herramientas quirúrgicas** en video laparoscópico (10 clases, oclusiones frecuentes, 30 FPS requeridos).
 
-Arquitectura **recomendada**:
+Supón que los FPS indicados se midieron en el equipo de destino. ¿Qué opción cumple la velocidad requerida y mantiene IDs?
 
 A) Mask R-CNN (ResNet-50-FPN) + DeepSORT (Re-ID) → 15 FPS, alta precisión  
 B) **YOLOv8-seg (nano/small) + ByteTrack** → 30+ FPS, buena precisión, sin Re-ID  
@@ -182,18 +182,18 @@ D) Usar backbone más grande
 
 | Pregunta | Respuesta | Objetivo Sesión | Nivel Bloom |
 |----------|-----------|-----------------|-------------|
-| 1 | A | Sesión 7 | Entender |
-| 2 | B | Sesión 7 | Analizar |
-| 3 | B | Sesión 7 | Evaluar |
-| 4 | A | Sesión 7 | Entender |
-| 5 | A | Sesión 8 | Analizar |
-| 6 | A | Sesión 7 | Entender |
-| 7 | A | Sesión 8 | Analizar |
-| 8 | A | Sesión 8 | Evaluar |
-| 9 | A | Sesión 8 | Entender |
-| 10 | A | Sesión 8 | Aplicar |
-| 11 | B | Sesión 8 | Crear |
-| 12 | A | Sesión 8 | Evaluar |
+| 1 | A | Sesión 9 | Entender |
+| 2 | B | Sesión 9 | Analizar |
+| 3 | B | Sesión 9 | Evaluar |
+| 4 | A | Sesión 9 | Entender |
+| 5 | A | Sesión 9 | Analizar |
+| 6 | A | Sesión 9 | Entender |
+| 7 | A | Sesión 10 | Analizar |
+| 8 | A | Sesión 10 | Evaluar |
+| 9 | A | Sesión 10 | Entender |
+| 10 | A | Sesión 10 | Aplicar |
+| 11 | B | Sesión 10 | Crear |
+| 12 | A | Sesión 10 | Evaluar |
 
 </details>
 
@@ -203,10 +203,10 @@ D) Usar backbone más grande
 
 - **11-12 correctas**: ✅ Dominio sólido — listo para Módulo 5
 - **9-10 correctas**: ⚠️ Repasar: SAM prompting, métricas de tracking (IDF1, HOTA), ByteTrack
-- **<9 correctas**: 🔴 Revisar Labs 4-5 y sesiones 7-8 antes de continuar
+- **<9 correctas**: 🔴 Revisar Labs 7–8 y sesiones 9–10 antes de continuar
 
 ---
 
 ::: {.callout-tip}
-**Para profundizar**: Revisa `lab-practicos/4_segmentation_sam.qmd` y `lab-practicos/5_tracking_video.qmd` — ejercicios de SAM prompting, ByteTrack y evaluación MOTS.
+**Para profundizar**: Revisa [Lab 7: segmentación con U-Net](../lab-practicos/7_segmentacion_unet.qmd) y [Lab 8: seguimiento en video](../lab-practicos/8_tracking_video.qmd).
 :::
