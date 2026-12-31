@@ -92,10 +92,10 @@ Es una clasificación de $N$ clases donde la etiqueta correcta de la imagen $i$ 
 
 **Clasificación zero-shot.** Para clasificar una imagen entre $K$ clases descritas en texto:
 
-1. Construye $K$ *prompts*: `"a photo of a {class}"` con cada nombre de clase.
-2. Codifica todos los prompts con la torre de texto y promedia si usas varias plantillas (*prompt ensembling*).
-3. Codifica la imagen con la torre visual.
-4. Calcula similitudes coseno; la clase con mayor similitud es la predicción (equivalente a un `softmax` con temperatura).
+1. Construye un *prompt* por clase y plantilla, p. ej., `"a photo of a {class}"`.
+2. Codifica los *prompts* con la torre de texto y la imagen con la torre visual.
+3. Calcula los logits de imagen-texto (similitudes coseno escaladas por la temperatura).
+4. Si usas varias plantillas, promedia los logits por clase y aplica un único `softmax` entre las $K$ clases. Predice la clase con mayor probabilidad.
 
 Las **plantillas** importan: `"a photo of a {class}"` funciona mejor que solo `{class}` porque se parece a las descripciones que vio en entrenamiento; plantillas por dominio (`"a satellite photo of {class}"`, `"a medical radiograph of {class}"`) mejoran la precisión. **Limitaciones**: falla en conteo exacto, orientación fina, texto en la imagen, clases muy específicas (razas, productos, variedades) y puede heredar sesgos sociales de los datos de la web.
 
@@ -232,7 +232,7 @@ def zero_shot_probs(model, processor, images, class_names, templates):
     out = model(**inputs)                       # out.logits_per_image: (n_images, n_texts)
     logits = out.logits_per_image.cpu()
     n_img, n_cls, n_tpl = len(images), len(class_names), len(templates)
-    logits = logits.view(n_img, n_cls, n_tpl).mean(dim=2)   # promedio de plantillas
+    logits = logits.view(n_img, n_cls, n_tpl).mean(dim=2)   # media de logits por clase
     return logits.softmax(dim=1)
 
 probs = zero_shot_probs(model, processor, images, classes, TEMPLATES)
@@ -248,7 +248,7 @@ import random
 random.seed(0)
 COLORS = [(40, 90, 200), (200, 60, 40), (30, 150, 70), (20, 20, 20)]
 test_imgs, test_labels = [], []
-for _ in range(30):                              # 30 ejemplos por clase
+for _ in range(30):                              # 30 imágenes en total
     c = random.choice(classes)
     test_imgs.append(draw_shape(c, size=random.choice([96, 128, 160]),
                                 color=random.choice(COLORS)))
@@ -330,8 +330,12 @@ for c, img in zip(classes, images):
 
 Este paso empieza con campos ya extraídos y separados en tres diccionarios `RAW`. No lee imágenes ni ejecuta OCR: comprueba únicamente la normalización, las reglas y la coincidencia exacta **por campo**. En el reto sí deberás extraer los datos de imágenes de facturas y evaluar el flujo completo desde esa entrada.
 
+Los importes se leen como `Decimal`: acepta dígitos, `$` inicial opcional y un punto decimal con uno o dos dígitos, sin separadores de miles. Por ejemplo, `$1234.56` es válido; `$1.234,56` no se convierte a `1.23`, sino que queda sin valor (`None`) y activa `campo_faltante`. Las fechas `DD/MM/AAAA`, `DD-MM-AAAA` o `AAAA-MM-DD` deben existir en el calendario; se normalizan a `AAAA-MM-DD`.
+
 ```python
 import re
+from datetime import date
+from decimal import Decimal
 
 FIELDS = ["nit", "fecha", "subtotal", "iva", "total"]
 
@@ -340,22 +344,35 @@ def normalize(field, value):
         return None
     s = str(value).strip()
     if field in {"subtotal", "iva", "total"}:
-        s = re.sub(r"[^\d.]", "", s)            # quita $, puntos de miles, espacios
-        return round(float(s), 2) if s else None
+        m = re.fullmatch(r"\$?([0-9]+(?:\.[0-9]{1,2})?)", s)
+        return Decimal(m.group(1)) if m else None
     if field == "fecha":
-        m = re.match(r"(\d{2})[/-](\d{2})[/-](\d{4})", s)
-        return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else s
+        m = re.fullmatch(r"([0-9]{2})([/-])([0-9]{2})\2([0-9]{4})", s)
+        if m:
+            day, _, month, year = m.groups()
+            s = f"{year}-{month}-{day}"
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", s):
+            return None
+        try:
+            return date.fromisoformat(s).isoformat()
+        except ValueError:
+            return None
     return s.upper().replace(" ", "")           # NIT: "900 123 456-7" -> "900123456-7"
 
 def validate(inv, today="2026-12-17"):
     errors = []
     if not re.fullmatch(r"\d{9}-\d", inv["nit"] or ""):
         errors.append("nit_format")
-    if inv["fecha"] is None or inv["fecha"] > today:
+    limit = date.fromisoformat(today)
+    try:
+        invoice_date = date.fromisoformat(inv["fecha"] or "")
+    except ValueError:
+        invoice_date = None
+    if invoice_date is None or invoice_date > limit:
         errors.append("fecha_invalida")
     if None in (inv["subtotal"], inv["iva"], inv["total"]):
         errors.append("campo_faltante")
-    elif abs(inv["subtotal"] + inv["iva"] - inv["total"]) > 0.01:
+    elif abs(inv["subtotal"] + inv["iva"] - inv["total"]) > Decimal("0.01"):
         errors.append("total_no_cuadra")
     return errors
 ```
@@ -364,9 +381,9 @@ Simula tres salidas de OCR (una correcta, una con un dígito cambiado en el tota
 
 ```python
 GOLD = [
-    {"nit": "900123456-7", "fecha": "2026-03-15", "subtotal": 100.0, "iva": 19.0, "total": 119.0},
-    {"nit": "800555123-4", "fecha": "2026-04-02", "subtotal": 250.0, "iva": 47.5, "total": 297.5},
-    {"nit": "901222333-1", "fecha": "2026-05-20", "subtotal": 80.0, "iva": 15.2, "total": 95.2},
+    {"nit": "900123456-7", "fecha": "2026-03-15", "subtotal": Decimal("100"), "iva": Decimal("19"), "total": Decimal("119")},
+    {"nit": "800555123-4", "fecha": "2026-04-02", "subtotal": Decimal("250"), "iva": Decimal("47.50"), "total": Decimal("297.50")},
+    {"nit": "901222333-1", "fecha": "2026-05-20", "subtotal": Decimal("80"), "iva": Decimal("15.20"), "total": Decimal("95.20")},
 ]
 RAW = [
     {"nit": "900 123 456-7", "fecha": "15/03/2026", "subtotal": "$100", "iva": "19", "total": "119"},
@@ -382,7 +399,7 @@ for i, p in enumerate(preds):
     print(f"Factura {i}: errores de validación -> {validate(p)}")
 ```
 
-Observa que el **exact match global** (~87 %) esconde que `iva` y `total` fallan 33 % cada uno. Y el error `total_no_cuadra` de la factura 1 se detecta **sin mirar la imagen**.
+El **exact match global** es 13/15 (≈87 %), pero `iva` y `total` fallan 1 de 3 veces cada uno. Las reglas detectan, sin mirar la imagen, `total_no_cuadra` en la factura de índice 1 y `campo_faltante` por el IVA ausente en la de índice 2.
 
 > **Opcional (Colab)**: instala `pytesseract` (`apt-get install -y tesseract-ocr`) y aplica `pytesseract.image_to_string(img, config="--psm 6")` a una factura dibujada con PIL. Compara el texto crudo con la salida de `normalize`. Verás los errores típicos: `O/0`, `l/1`, puntos de miles perdidos y columnas saltadas. La lección: **el OCR es un proveedor ruidoso; la validación y la revisión humana son parte del contrato**.
 
