@@ -120,7 +120,7 @@ o, si se comparan centroides, $C_{ij} = \lVert \hat{c}_i - c_j \rVert_2$. El **a
 
 Reglas prácticas:
 
-- **Compuerta de gating**: si $C_{ij}$ supera un umbral (p. ej., IoU < 0.3), no se permite el emparejamiento aunque el húngaro lo sugiera; esa detección crea un *track* nuevo y esa trayectoria queda sin medición.
+- **Compuerta de gating**: un par bajo el umbral de IoU no cuenta como emparejamiento. Priorizamos el número de pares válidos y, en caso de empate, su IoU total. Solo las detecciones que quedan sin pareja crean un *track* nuevo.
 - **Costes combinados**: se puede usar una suma ponderada de IoU + distancia coseno entre *embeddings* de apariencia.
 - El húngaro resuelve un óptimo global; un emparejamiento voraz (*greedy*) por filas es más rápido pero puede elegir mal cuando hay cruces.
 
@@ -166,7 +166,7 @@ Con trayectorias estables se construyen analíticas de negocio:
 
 $$s(P) = (x_2 - x_1)(y - y_1) - (y_2 - y_1)(x - x_1)$$
 
-indica de qué lado de la recta está $P$. Si $s(c_{t-1})$ y $s(c_t)$ tienen signos opuestos, el centroide cruzó la línea en el fotograma $t$. El sentido (entrada/salida) lo da el signo del cambio, y contar una vez por track evita dobles conteos.
+indica de qué lado de la recta está $P$. Si $s(c_t)$ tiene signo opuesto al de la última observación fuera de la recta, registramos un cruce en el fotograma $t$. Ignoramos $s=0$: tocar la línea y volver al mismo lado no es cruzar. El sentido (entrada/salida) lo da el signo del cambio, y contar una vez por track evita dobles conteos.
 
 </div>
 
@@ -235,21 +235,22 @@ def iou(a, b):
     inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
     area_a = (a[2] - a[0]) * (a[3] - a[1])
     area_b = (b[2] - b[0]) * (b[3] - b[1])
-    return inter / (area_a + area_b - inter + 1e-6)
+    union = area_a + area_b - inter
+    return inter / union if union > 0 else 0.0
 
 def associate(track_boxes, det_boxes, iou_thresh=0.3):
-    """Devuelve pares (idx_track, idx_det) con IoU >= umbral, óptimos (húngaro)."""
+    """Maximiza el número de pares válidos y luego la suma de sus IoU."""
     if len(track_boxes) == 0 or len(det_boxes) == 0:
         return []
-    cost = np.zeros((len(track_boxes), len(det_boxes)))
-    for i, tb in enumerate(track_boxes):
-        for j, db in enumerate(det_boxes):
-            cost[i, j] = 1.0 - iou(tb, db)
-    rows, cols = linear_sum_assignment(cost)
-    return [(i, j) for i, j in zip(rows, cols) if 1.0 - cost[i, j] >= iou_thresh]
+    ious = np.array([[iou(tb, db) for db in det_boxes] for tb in track_boxes])
+    valid = ious >= iou_thresh
+    bonus = 1 + min(ious.shape)
+    scores = np.where(valid, bonus + ious, 0.0)
+    rows, cols = linear_sum_assignment(-scores)
+    return [(i, j) for i, j in zip(rows, cols) if valid[i, j]]
 ```
 
-**Fíjate** en que la compuerta `iou_thresh` se aplica *después* de resolver la asignación óptima con todos los pares. Prueba a cambiar el umbral a 0.1 y 0.8 para ver cuántos pares sobreviven.
+**Fíjate**: la bonificación de cada par válido supera cualquier diferencia en la suma de IoU. Con la matriz `[[1, 1/3], [1/3, 0]]` y umbral 0.3, elegimos los dos pares cruzados; la diagonal tiene mayor IoU total, pero solo un par válido.
 
 ### Paso 3 — Rastreador de centroides con velocidad
 
@@ -259,6 +260,7 @@ class Track:
         self.id = tid
         self.box = box.astype(np.float32).copy()
         self.vel = np.zeros(2, dtype=np.float32)
+        self.last_center = self.center()
         self.hits = 1
         self.misses = 0
 
@@ -272,9 +274,11 @@ class Track:
         self.box = np.array([c[0] - w / 2, c[1] - h / 2, c[0] + w / 2, c[1] + h / 2], dtype=np.float32)
 
     def update(self, box):
-        old_c = self.center()
         self.box = box.astype(np.float32).copy()
-        self.vel = 0.7 * self.vel + 0.3 * (self.center() - old_c)  # suavizado exponencial
+        center = self.center()
+        delta = (center - self.last_center) / (self.misses + 1)
+        self.vel = 0.7 * self.vel + 0.3 * delta
+        self.last_center = center
         self.hits += 1
         self.misses = 0
 
@@ -292,18 +296,18 @@ class CentroidTracker:
         matched_d = {j for _, j in pairs}
         for i, j in pairs:
             self.tracks[i].update(detections[j]["box"])
+        for i, t in enumerate(self.tracks):
+            if i not in matched_t:
+                t.misses += 1
         for j, d in enumerate(detections):
             if j not in matched_d:
                 self.tracks.append(Track(self.next_id, d["box"]))
                 self.next_id += 1
-        for i, t in enumerate(self.tracks):
-            if i not in matched_t:
-                t.misses += 1
         self.tracks = [t for t in self.tracks if t.misses <= self.max_age]
         return [(t.id, t.box.copy()) for t in self.tracks if t.misses == 0]
 ```
 
-**Observa:** `predict` desplaza la caja según la velocidad estimada antes de asociar; `update` corrige el centro y suaviza la velocidad; los tracks sin detección envejecen (`misses`) hasta `max_age` y dejan de reportarse mientras están perdidos, pero siguen vivos para reasociarse.
+**Observa:** `predict` desplaza la caja antes de asociar. `update` estima la velocidad a partir de dos centros medidos y divide por los fotogramas transcurridos (`misses + 1`), no usa el residuo respecto al centro predicho. Un track nuevo se reporta de inmediato; uno sin detección deja de reportarse y se elimina cuando `misses > max_age`.
 
 ### Paso 4 — Conteo de cruces de línea
 
@@ -320,6 +324,8 @@ for t, (dets, gts) in enumerate(frames):
     for tid, box in active:
         c = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
         s = side_of_line(c, line)
+        if s == 0:
+            continue
         if tid in last_side and tid not in counted and np.sign(s) != np.sign(last_side[tid]):
             counted.add(tid)
             crossings.append((tid, t))
@@ -329,7 +335,7 @@ print("Cruces (id, fotograma):", crossings)
 print("Total cruzados:", len(counted))
 ```
 
-Se cuenta como **cruce** cuando el signo de `side_of_line` cambia para el mismo id, y solo una vez por id (`counted`). En las trayectorias de referencia, los tres objetos cruzan la línea vertical $x=160$: el 1 y el 2 van hacia la derecha y el 3, hacia la izquierda. Compara esos tres cruces de referencia con el resultado del rastreador: perder un objeto o cambiarle el identificador puede alterar el conteo.
+Se cuenta como **cruce** cuando dos observaciones sucesivas fuera de la recta tienen signos opuestos para el mismo id, y solo una vez por id (`counted`). En las trayectorias de referencia, los tres objetos cruzan la línea vertical $x=160$: el 1 y el 2 van hacia la derecha y el 3, hacia la izquierda. Compara esos tres cruces de referencia con el resultado del rastreador: perder un objeto o cambiarle el identificador puede alterar el conteo.
 
 ### Paso 5 — Evaluación: MOTA e ID switches
 
@@ -351,13 +357,14 @@ def evaluate_tracker(frames, line, tracker_factory=CentroidTracker):
             last_match[gid] = ids[j]
         fn += len(gts) - len(matched_gt)
         fp += len(active) - len(pairs)
-    mota = 1 - (fn + fp + idsw) / gt_total
-    return {"MOTA": round(mota, 3), "FN": fn, "FP": fp, "IDSW": idsw, "GT": gt_total}
+    mota = round(1 - (fn + fp + idsw) / gt_total, 3) if gt_total else None
+    return {"MOTA": mota, "FN": fn, "FP": fp, "IDSW": idsw, "GT": gt_total}
 
-print(evaluate_tracker(frames, line))
+for age in (0, 15):
+    print(age, evaluate_tracker(frames, line, lambda: CentroidTracker(max_age=age)))
 ```
 
-Compara el resultado con `max_age=0` (sin memoria: cada oclusión crea un id nuevo) y con `max_age=15`. Verás cómo la memoria reduce FN e IDSW durante la oclusión del objeto 1. Prueba también `iou_thresh=0.9` para forzar asociaciones fallidas y observa la reacción en cadena.
+**FN** cuenta cada objeto verdadero sin track emparejado en ese fotograma. Durante la oclusión del objeto 1 hay 8 FN con ambos valores de `max_age`: conservar un track perdido no lo hace visible. La memoria puede evitar un ID switch al reaparecer si la asociación recupera el track anterior. Si `GT = 0`, MOTA no está definida (`None`), pero sí se cuentan los FP. Prueba también `iou_thresh=0.9` para forzar asociaciones fallidas.
 
 ### Paso 6 — Seguimiento real con Ultralytics (Colab)
 
@@ -383,7 +390,7 @@ for frame_idx, r in enumerate(results):
 
 ### Paso 7 — Reflexión
 
-1. ¿Por qué el objeto 1 con `max_age=0` genera un id nuevo tras la oclusión y cómo lo evita `max_age=15`? ¿Qué riesgo introduce un `max_age` demasiado grande?
+1. ¿Por qué el objeto 1 con `max_age=0` genera un id nuevo tras la oclusión? ¿Cuándo permite `max_age=15` conservarlo y qué riesgo introduce un valor demasiado grande?
 2. Si dos objetos idénticos se cruzan y el rastreador solo usa IoU, ¿en qué fotograma se produce el ID switch? ¿Cómo ayudaría un *embedding* de apariencia (DeepSORT)?
 3. ¿En qué situaciones un conteo por línea falla aunque el seguimiento sea correcto? Piensa en un objeto que se detiene justo sobre la línea y oscila.
 4. ¿Por qué un detector con mAP alto puede producir un MOTA bajo? Da un ejemplo concreto con FN e IDSW.
@@ -447,7 +454,7 @@ En la siguiente sesión (S11) cruzaremos a una familia arquitectónica distinta:
 <details>
 <summary>Ver respuestas</summary>
 
-1. Un **falso negativo** es un objeto verdadero sin detección/asociación en un fotograma (MOTA lo penaliza en FN). Un **ID switch** es que el mismo objeto verdadero cambia de id tras un emparejamiento correcto; MOTA lo suma en el numerador (IDSW), pero **IDF1** es más sensible porque mide la consistencia global de la identidad y penaliza cada ruptura durante toda su duración. HOTA además separa la precisión de asociación (AssA) de la de detección (DetA).
+1. Un **falso negativo** es un objeto verdadero sin track emparejado en un fotograma (MOTA lo penaliza en FN). Un **ID switch** es que el mismo objeto verdadero cambia de id tras un emparejamiento correcto; MOTA lo suma en el numerador (IDSW), pero **IDF1** es más sensible porque mide la consistencia global de la identidad y penaliza cada ruptura durante toda su duración. HOTA además separa la precisión de asociación (AssA) de la de detección (DetA).
 2. ByteTrack no descarta las cajas de **baja confianza** (p. ej. 0.1–0.5); las usa en una segunda ronda de asociación con trayectorias no confirmadas. Muchas de esas cajas corresponden a objetos reales parcialmente ocluidos, por lo que recuperarlas re-asocia correctamente el track sin necesidad de un descriptor de apariencia.
 3. Aplicar **histéresis / banda de histéresis**: exigir que el centroide se desplace más de un margen (p. ej. 5–10 px) hacia el lado opuesto antes de registrar el cruce, o contar solo transiciones sostenidas durante al menos 2–3 fotogramas; alternativamente, contar una sola vez por id (como en el laboratorio) y usar una zona de exclusión alrededor de la línea.
 
