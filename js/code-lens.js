@@ -52,7 +52,7 @@
 
   async function addLens(image) {
     const url = new URL(image.src);
-    if (url.origin !== location.origin || !/\/images\/diagrams\/(?:[^/]+\/)+lupa-[^/]+\.svg$/.test(url.pathname)) return;
+    if (url.origin !== location.origin || !/\/images\/diagrams\/(?:[^/]+\/)+(?:lupa-[^/]+|colab-guia)\.svg$/.test(url.pathname)) return;
     const description = image.alt || 'Captura de Colab';
     const crop = await screenshotCrop(url, description);
     if (!crop) return;
@@ -92,7 +92,7 @@
     });
   }
 
-  for (const image of main.querySelectorAll('figure img[src*="/lupa-"]')) {
+  for (const image of main.querySelectorAll('figure img:is([src*="/lupa-"], [src$="/colab-guia.svg"])')) {
     // If the crop cannot be loaded, the original figure and lightbox remain available.
     addLens(image).catch(() => {});
   }
