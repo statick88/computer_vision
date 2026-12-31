@@ -1,4 +1,4 @@
-"""After quarto render --to html --no-execute, run python tests/test_code_lens.py with Playwright and Chrome."""
+"""Run with Playwright and Chrome against Quarto-rendered docs (or CODE_LENS_DOCS)."""
 
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -9,6 +9,8 @@ import shutil
 import tempfile
 import threading
 import unittest
+from urllib.parse import urlsplit
+from xml.etree import ElementTree
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -17,9 +19,13 @@ DOCS = Path(os.environ.get("CODE_LENS_DOCS", ROOT / "docs")).resolve()
 SETUP = "SETUP.html"
 LESSON = "modulos/modulo1/sesion1.html"
 LAB = "lab-practicos/1_opencv_fundamentos.html"
+COLAB_PAGES = {SETUP: 6, LESSON: 3, LAB: 1, "modulos/modulo1/sesion2.html": 3,
+               "lab-practicos/2_caracteristicas_matching.html": 1}
 QUIZ = "quizzes/quiz_modulo1.html"
 PYTHON = "main pre.python"
-LENS = "Ampliar código"
+LENS = "Ampliar detalle"
+SCREENSHOT = 'main figure img[src*="/lupa-"]'
+SVG = "{http://www.w3.org/2000/svg}"
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -40,17 +46,21 @@ def contrast(rgb1, rgb2):
 class CodeLensTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        for path in (SETUP, LESSON, LAB, QUIZ, "about.html"):
+        for path in (*COLAB_PAGES, QUIZ, "about.html"):
             if not (DOCS / path).is_file():
                 raise FileNotFoundError(f"Missing rendered fixture: {DOCS / path}")
         scratch = cls.enterClassContext(tempfile.TemporaryDirectory(prefix="code-lens-"))
         site = Path(scratch) / "book"
         shutil.copytree(DOCS, site)
-        for path in (SETUP, LESSON, LAB, QUIZ, "about.html"):
+        cls.site = site
+        # The rendered book may be preseeded; always serve the current lens assets.
+        for asset in ("css/code-lens.css", "js/code-lens.js"):
+            shutil.copyfile(ROOT / asset, site / asset)
+        for path in (SETUP, "about.html"):
             file = site / path
             html = file.read_text(encoding="utf-8")
             if path == "about.html":
-                # Neither lookalike domains nor links outside main qualify a page.
+                # Links and copiable code alone must not create any zoom controls.
                 html = html.replace("</main>", '<a href="https://colab.research.google.com.example.org/">'
                                     'Lookalike</a><pre class="python"><code>pass</code></pre></main>'
                                     '<a href="https://colab.research.google.com/">Outside main</a>', 1)
@@ -78,66 +88,92 @@ class CodeLensTest(unittest.TestCase):
         return page
 
     def controls(self, page):
-        return page.get_by_role("button", name=LENS, exact=True)
+        return page.get_by_role("button", name=re.compile(f"^{LENS}:"))
 
-    def font_size(self, code):
-        return code.evaluate("element => parseFloat(getComputedStyle(element).fontSize)")
+    def panel(self, page, button):
+        return page.locator(f'#{button.get_attribute("aria-controls")}')
 
-    def test_controls_belong_only_to_python_blocks_in_colab_content(self):
-        for path in (SETUP, LESSON, LAB):
+    def test_each_colab_figure_magnifies_its_own_screenshot_region(self):
+        for path, count in COLAB_PAGES.items():
             with self.subTest(page=path):
                 page = self.visit(path)
-                blocks = page.locator(PYTHON)
-                self.assertGreater(blocks.count(), 0)
-                controls = page.locator("main button.code-lens-button")
-                expect(controls).to_have_count(blocks.count())
-                for button in controls.all():
+                controls = self.controls(page)
+                expect(controls).to_have_count(count)
+                expect(page.locator("button.code-lens-button")).to_have_count(count)
+                self.assertEqual(len({button.get_attribute("aria-controls") for button in controls.all()}), count)
+                for image in page.locator(SCREENSHOT).all():
+                    button = self.controls(image.locator("xpath=ancestor::figure[1]"))
+                    crop = self.panel(page, button).locator("svg")
+                    expect(button).to_have_accessible_name(re.compile(f"^{LENS}: .+"))
                     expect(button).to_have_attribute("aria-pressed", "false")
-                    self.assertTrue(button.evaluate("""button => {
-                        const block = document.getElementById(button.getAttribute('aria-controls'));
-                        return block?.matches('main pre.python') &&
-                            !button.closest('pre, .code-copy-outer-scaffold') &&
-                            (button.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+                    expect(crop).to_be_hidden()
+                    button.click()
+                    expect(button).to_have_attribute("aria-pressed", "true")
+                    expect(crop).to_be_visible()
+                    expect(crop).to_have_accessible_name(image.get_attribute("alt"))
+                    url = image.evaluate("e => e.src")
+                    source = ElementTree.parse(self.site / urlsplit(url).path.lstrip("/")).getroot()
+                    outline = source.find(f'{SVG}rect[@stroke="#ffd166"]')
+                    coords = [float(outline.get(key)) for key in ("x", "y", "width", "height")]
+                    self.assertEqual(list(map(float, crop.get_attribute("viewBox").split())), coords)
+                    raster = crop.locator("image")
+                    original = source.find(f"{SVG}image")
+                    for key in ("x", "y", "width", "height"):
+                        expect(raster).to_have_attribute(key, original.get(key))
+                    original_href = original.get("href") or original.get("{http://www.w3.org/1999/xlink}href")
+                    self.assertTrue(raster.get_attribute("href") == original_href, f"Wrong screenshot: {url}")
+                    self.assertTrue(raster.evaluate("""async node => {
+                        const image = new Image();
+                        image.src = node.getAttribute('href');
+                        await image.decode();
+                        return image.naturalWidth > 0;
                     }"""))
-                self.assertEqual(len({button.get_attribute("aria-controls") for button in controls.all()}),
-                                 blocks.count())
+                    normal_width = image.bounding_box()["width"] * coords[2] / float(source.get("width"))
+                    display = crop.bounding_box()
+                    self.assertGreater(display["width"], normal_width * 1.2)
+                    self.assertAlmostEqual(display["height"], display["width"] * coords[3] / coords[2], delta=1)
+                    button.click()
+                    expect(crop).to_be_hidden()
 
     def test_unrelated_and_quiz_pages_have_no_controls(self):
         for path in ("about.html", QUIZ):
             with self.subTest(page=path):
-                expect(self.controls(self.visit(path))).to_have_count(0)
+                expect(self.visit(path).locator("button.code-lens-button")).to_have_count(0)
 
-    def test_keyboard_zoom_restores_same_code_with_escape_and_button(self):
+    def test_keyboard_zoom_changes_only_the_image_and_restores_focus(self):
         page = self.visit(SETUP)
-        code = page.locator(PYTHON).first.locator("code")
-        neighbor = page.locator(PYTHON).nth(1).locator("code")
+        codes = page.locator(PYTHON).locator("code")
+
+        def code_state():
+            return codes.evaluate_all("nodes => nodes.map(e => [e.textContent, getComputedStyle(e).fontSize])")
+
+        baseline = code_state()
+        self.assertGreater(len(baseline), 1)
         button = self.controls(page).first
-        baseline = self.font_size(code)
-        neighbor_size = self.font_size(neighbor)
-        original = code.inner_text()
+        neighbor = self.controls(page).nth(1)
         expect(button).to_be_visible()
+        panel = self.panel(page, button)
         button.focus()
         page.keyboard.press("Enter")
-        expect(button).to_have_attribute("aria-pressed", "true")
+        expect(panel).to_be_visible()
         expect(button).to_be_focused()
-        self.assertGreaterEqual(self.font_size(code), baseline * 1.2)
-        self.assertEqual(self.font_size(neighbor), neighbor_size)
-        self.assertEqual(code.inner_text(), original)
-        page.keyboard.press("Escape")
-        expect(button).to_have_attribute("aria-pressed", "false")
-        expect(button).to_be_focused()
-        self.assertEqual(self.font_size(code), baseline)
+        expect(neighbor).to_have_attribute("aria-pressed", "false")
+        self.assertEqual(code_state(), baseline)
+        neighbor.focus()
         page.keyboard.press("Space")
-        expect(button).to_have_attribute("aria-pressed", "true")
-        button.click()
-        expect(button).to_have_attribute("aria-pressed", "false")
-        self.assertEqual(self.font_size(code), baseline)
+        expect(panel).to_be_hidden()
+        expect(neighbor).to_have_attribute("aria-pressed", "true")
+        page.keyboard.press("Escape")
+        expect(neighbor).to_have_attribute("aria-pressed", "false")
+        expect(neighbor).to_be_focused()
+        self.assertEqual(code_state(), baseline)
 
     def test_mobile_touch_and_local_overflow_with_dark_contrast(self):
         page = self.visit(LAB, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         button = self.controls(page).first
         expect(button).to_be_visible()
         self.assertGreaterEqual(button.bounding_box()["height"], 44)
+
         def tap_button():
             button.evaluate("e => e.scrollIntoView({ block: 'center' })")
             bounds = button.bounding_box()
@@ -145,27 +181,32 @@ class CodeLensTest(unittest.TestCase):
 
         tap_button()
         expect(button).to_have_attribute("aria-pressed", "true")
-        pre = page.locator(PYTHON).first
-        code = pre.locator("code")
-        background = pre.evaluate("e => getComputedStyle(e).backgroundColor")
-        self.assertGreaterEqual(contrast(code.evaluate("e => getComputedStyle(e).color"), background), 4.5)
-        for color in code.locator("span span").evaluate_all("nodes => [...new Set(nodes.map(e => getComputedStyle(e).color))]"):
-            self.assertGreaterEqual(contrast(color, background), 4.5, f"{color} on {background}")
+        crop = self.panel(page, button).locator("svg")
+        expect(crop).to_be_visible()
+        bounds = crop.bounding_box()
+        self.assertGreaterEqual(bounds["x"], 0)
+        self.assertLessEqual(bounds["x"] + bounds["width"], 390)
         self.assertGreaterEqual(contrast(*button.evaluate("""e => {
             const style = getComputedStyle(e); return [style.color, style.backgroundColor];
         }""")), 4.5)
-        self.assertTrue(pre.evaluate("""e => {
-            for (let node = e; node && node !== e.closest('main'); node = node.parentElement) {
-                if (['auto', 'scroll'].includes(getComputedStyle(node).overflowX) &&
-                    node.scrollWidth > node.clientWidth && node.getBoundingClientRect().right <= innerWidth) {
-                    node.scrollLeft = 50;
-                    return node.scrollLeft > 0;
-                }
-            }
-            return false;
-        }"""))
+        self.assertEqual(page.locator('main table.table').first.evaluate("e => getComputedStyle(e).overflowX"), "auto")
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
         tap_button()
         expect(button).to_have_attribute("aria-pressed", "false")
+
+    def test_existing_lightbox_shows_full_images_and_keeps_its_own_escape(self):
+        page = self.visit(LESSON)
+        lens = self.controls(page).first
+        lens.click()
+        for link in (page.locator('main a.lightbox:has(img[src*="/lupa-"])').first,
+                     page.locator('main a.lightbox:not(:has(img[src*="/lupa-"]))').first):
+            link.click()
+            lightbox = page.locator("#glightbox-body")
+            expect(lightbox).to_be_visible()
+            expect(lightbox.locator(".gslide.current .gslide-image img")).to_have_attribute("src", link.get_attribute("href"))
+            page.keyboard.press("Escape")
+            expect(lightbox).to_be_hidden()
+            expect(lens).to_have_attribute("aria-pressed", "true")
 
     def test_existing_copy_fullscreen_folding_and_source_still_work(self):
         page = self.visit(LESSON, permissions=["clipboard-read", "clipboard-write"])
@@ -194,7 +235,7 @@ class CodeLensTest(unittest.TestCase):
         page.locator("#quarto-code-tools-source").click()
         source = page.locator("#quarto-embedded-source-code-modal")
         expect(source).to_be_visible()
-        expect(source.get_by_role("button", name=LENS, exact=True)).to_have_count(0)
+        expect(source.locator("button.code-lens-button")).to_have_count(0)
         source.locator(".btn-close").click()
         expect(source).to_be_hidden()
         expect(lens).to_have_attribute("aria-pressed", "true")
