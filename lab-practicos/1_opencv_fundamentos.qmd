@@ -42,7 +42,7 @@ Usa esta guía como **ejemplo docente ejecutable**: en un cuaderno nuevo, copia 
 
 La **plantilla de entrega** enlazada arriba es un cuaderno de trabajo distinto, con `TODO` que debes completar. Usa el ejemplo docente para entender el procedimiento y comprobar tus resultados; no lo entregues en lugar de completar la plantilla.
 
-Para practicar con Smarties, deja la foto propia y su referencia sin configurar. Para **entregar**, sí debes analizar una foto propia y aportar su referencia anotada; no basta con el ejemplo sintético.
+Para practicar con Smarties y el retrato docente, conserva las rutas de ejemplo del Paso 7. Para **entregar**, sí debes analizar una foto propia y aportar su referencia anotada; no basta con el ejemplo sintético.
 
 ## Paso 1 — Cargar, inspeccionar y guardar
 
@@ -457,26 +457,46 @@ if descargada:
 
 ### Transferencia a una foto propia
 
-Esta última celda es **opcional durante el ejemplo docente**, pero el análisis de la foto propia y su GT son **obligatorios para la entrega**. Elige figuras oscuras separadas sobre un fondo claro: los umbrales de la guía suponen esa polaridad. Si eliges figuras claras sobre fondo oscuro, ajusta la polaridad tanto en el pipeline como en los tres métodos de comparación y documenta el cambio.
+![Retrato docente para probar el pipeline en una escena con sombras y fondo irregular.](../images/statick.png){width=120 fig-alt="Retrato de Statick con auriculares y ropa oscura."}
 
-Sube la foto y un PNG de referencia al directorio de trabajo; en Colab usa **Archivos**. Anota manualmente los objetos directamente sobre la geometría de la foto, sin derivar la GT de un umbral: usa negro (`0`) para el fondo y blanco (`255`) para los objetos, sin grises en los bordes. Conserva exactamente el alto, ancho y alineación de la foto. Sustituye ambos `None` por los nombres de tus archivos para usar rutas relativas.
+En Colab, ejecuta esta celda sin cambiar las rutas. Si no está en el directorio de trabajo, la celda intenta descargar [statick.png](../images/statick.png) (120 × 120 píxeles). Sin conexión, puedes colocar el PNG junto al cuaderno y volver a ejecutar la celda.
+
+**¿Qué detecta realmente el pipeline?** Otsu invertido selecciona regiones oscuras, no rostros. Observa si el cabello, la ropa y las sombras se unen en una misma caja. Compara el efecto del kernel de 5 × 5 en este retrato y en Smarties.
+
+**Para la entrega**, sustituye `statick.png` por el nombre de tu foto y `None` por el de tu GT. Sube ambos archivos a **Archivos** en Colab. Elige objetos oscuros separados sobre fondo claro; para la polaridad opuesta cambia a `THRESH_BINARY` en los tres métodos y el pipeline. Anota una máscara independiente de igual tamaño y alineación (fondo 0, objetos 255). El retrato no sustituye tu foto ni incluye una GT.
 
 ```python
-# Aplica el mismo pipeline a una foto propia y evalúa con una anotación independiente.
-# Mantén None para que la práctica guiada corra sin archivos externos.
-ruta_real = None  # cambia a "foto_propia.jpg" después de subirla a Archivos en Colab
-ruta_gt_real = None  # cambia a "gt_foto_propia.png" tras anotar la foto
+# Transferencia: reutiliza el pipeline en una fotografía sin asumir una GT.
+# Respeta la copia local y descarga solo el ejemplo docente si falta.
+ruta_real = "statick.png"  # para la entrega, usa el nombre de tu foto
+ruta_gt_real = None  # por ejemplo, "gt_foto_propia.png" tras anotarla
 
-# Analiza la foto solo cuando indiques su ruta relativa.
-if ruta_real is None:
-    print("Caso real pendiente: indica la ruta de tu foto propia para completar la entrega")
+disponible = True
+if ruta_real == "statick.png":
+    try:
+        with open(ruta_real, "rb"):
+            pass  # la lectura y la validación corresponden al pipeline
+    except FileNotFoundError:
+        try:
+            salida_foto = get_ipython().getoutput(
+                "curl -fsSL --max-time 15 --remove-on-error -o statick.png "
+                "https://statick88.github.io/computer_vision/images/statick.png && echo OK"
+            )
+            disponible = bool(salida_foto and salida_foto[-1] == "OK")
+        except (OSError, NameError, AttributeError):
+            disponible = False
+
+# No calcules métricas si no hay una anotación de esta misma fotografía.
+if not disponible:
+    print("No se pudo descargar statick.png. Revisa la conexión o sube el PNG y repite esta celda.")
 else:
     img_real, mask_real, objetos_reales = segmentar_objetos(ruta_real)
-    reportar_pipeline(img_real, mask_real, objetos_reales, "Foto propia")
+    assert mask_real.shape == img_real.shape[:2], "La máscara no coincide con la foto"
+    reportar_pipeline(img_real, mask_real, objetos_reales, ruta_real)
     mascaras_reales = umbrales(cv2.cvtColor(img_real, cv2.COLOR_BGR2GRAY))
     mostrar(list(mascaras_reales.items()), columnas=3)
     if ruta_gt_real is None:
-        print("Métricas pendientes: indica una máscara de referencia anotada")
+        print("Sin GT independiente: se muestran las máscaras y cajas, sin IoU ni Dice.")
     else:
         gt_real = leer(ruta_gt_real, cv2.IMREAD_GRAYSCALE)  # PNG sin pérdida
         assert gt_real.shape == mask_real.shape, "Revisa tamaño y alineación de la GT"
