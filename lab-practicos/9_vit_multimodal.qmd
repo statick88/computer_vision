@@ -64,6 +64,8 @@ pip install scikit-learn pandas numpy tqdm
 pip install captum vit-pytorch
 ```
 
+![Elaboración propia sobre una captura de [Colab · lab9_multimodal_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab09-vit-multimodal/lab9_multimodal_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/lupa-parametros.excalidraw){download="lupa-parametros.excalidraw"}](../images/diagrams/9_vit_multimodal/lupa-parametros.svg){fig-alt="Celda Colab sin ejecutar: SEMILLA vale 42, TAM_IMAGEN es 224 por 224, TAM_PARCHE es 16 por 16 y VALORES_K es 1, 5 y 10. La flecha apunta al renglón de K desde el margen."}
+
 > **Nota**: Si usas GPU, verifica `torch.cuda.is_available()`. Para CPU, los modelos ViT grandes pueden ser lentos; usa `ViT-Tiny` o `ViT-Small` para experimentación rápida.
 
 ---
@@ -114,6 +116,8 @@ print(f"Input: {dummy_img.shape} -> Patches: {patches.shape}")
 # Expected: (2, 196, 768)  -- 196 = 14x14 parches
 ```
 
+![Elaboración propia a partir de [Dosovitskiy et al. · ViT](https://arxiv.org/abs/2010.11929) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/imagen-a-parches.excalidraw){download="imagen-a-parches.excalidraw"}](../images/diagrams/9_vit_multimodal/imagen-a-parches.svg){fig-alt="Una imagen de 224 por 224 píxeles contiene 196 parches en una cuadrícula de 14 por 14. La proyección pasa cada parche RGB de 16 por 16 a un vector de ancho 768. La salida para dos imágenes es (2, 196, 768)."}
+
 ::: {.callout-tip}
 **Ejercicio 1.1**: Modifica `PatchEmbedding` para soportar imágenes de tamaño variable (no fijo 224). Pista: usa `nn.Unfold` o calcula `n_patches` dinámicamente en `forward`.
 :::
@@ -161,6 +165,8 @@ out = vit_embed(dummy_img)
 print(f"Con CLS + PosEmbed: {out.shape}")  # (2, 197, 768)
 ```
 
+![Elaboración propia a partir de [Dosovitskiy et al. · ViT](https://arxiv.org/abs/2010.11929). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/cls-y-posicion.excalidraw){download="cls-y-posicion.excalidraw"}](../images/diagrams/9_vit_multimodal/cls-y-posicion.svg){fig-alt="La secuencia de 196 parches recibe al inicio un token aprendido CLS. La tabla posicional agrega un vector a cada token, incluido CLS, y conserva el ancho 768."}
+
 ### 1.3 Multi-Head Self-Attention (MHSA)
 
 El corazón del Transformer: atención escalada producto-punto.
@@ -203,6 +209,8 @@ class MultiHeadSelfAttention(nn.Module):
             return x, attn
         return x
 ```
+
+![Elaboración propia a partir de [Vaswani et al. · Atención producto-punto](https://arxiv.org/abs/1706.03762) y [Dosovitskiy et al. · ViT](https://arxiv.org/abs/2010.11929). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/mhsa.excalidraw){download="mhsa.excalidraw"}](../images/diagrams/9_vit_multimodal/mhsa.svg){fig-alt="MHSA proyecta los mismos tokens a Q, K y V. En ViT-B cada una de las 12 cabezas usa ancho 64. La fila de cada consulta se normaliza sobre las claves y pondera V. Se concatenan las 12 salidas y se proyectan a ancho 768."}
 
 ::: {.callout-note}
 **Visualización de Atención**: El tensor `attn` tiene forma `(B, num_heads, N, N)`. Para visualizar:
@@ -253,6 +261,8 @@ class TransformerEncoderBlock(nn.Module):
             x = x + self.mlp(self.norm2(x))
             return x
 ```
+
+![Elaboración propia a partir de [Dosovitskiy et al. · ViT](https://arxiv.org/abs/2010.11929) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/encoder-pre-ln.excalidraw){download="encoder-pre-ln.excalidraw"}](../images/diagrams/9_vit_multimodal/encoder-pre-ln.svg){fig-alt="En el bloque encoder, LayerNorm va antes de MHSA y de MLP. Las ramas residuales llevan sus respectivas entradas hasta las sumas. La forma B por N por D se conserva."}
 
 ### 1.5 ViT Completo (Clasificación)
 
@@ -322,6 +332,10 @@ logits = vit_tiny(dummy_img)
 print(f"Logits: {logits.shape}")  # (2, 10)
 ```
 
+![Elaboración propia a partir de [Dosovitskiy et al. · ViT](https://arxiv.org/abs/2010.11929) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/vit-clasificacion.excalidraw){download="vit-clasificacion.excalidraw"}](../images/diagrams/9_vit_multimodal/vit-clasificacion.svg){fig-alt="En el ViT-Tiny del ejemplo los bloques conservan 197 tokens de ancho 192. Solo CLS, después de LayerNorm, pasa a la cabeza lineal. Con dos imágenes y diez clases se obtienen logits (2, 10), no probabilidades."}
+
+![Elaboración propia sobre una captura de [Colab · lab9_multimodal_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab09-vit-multimodal/lab9_multimodal_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/lupa-vit.excalidraw){download="lupa-vit.excalidraw"}](../images/diagrams/9_vit_multimodal/lupa-vit.svg){fig-alt="Celda Colab completa con tres TODO de ViT: proyectar parches y añadir CLS y posiciones, implementar MHSA, encoder y cabeza, y revisar las formas con un lote de prueba."}
+
 ---
 
 ## Parte 2: Attention Visualization & Interpretabilidad — Sesión 11
@@ -369,6 +383,8 @@ def get_attention_maps(model, x, layer_idx=-1, head_idx=None):
 attn_map, logits = get_attention_maps(vit_tiny, dummy_img)
 print(f"Attention map shape: {attn_map.shape}")  # (2, 224, 224)
 ```
+
+![Elaboración propia a partir de [Dosovitskiy et al. · ViT](https://arxiv.org/abs/2010.11929) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/fila-cls-a-mapa.excalidraw){download="fila-cls-a-mapa.excalidraw"}](../images/diagrams/9_vit_multimodal/fila-cls-a-mapa.svg){fig-alt="De la última capa por defecto se toma la fila cero desde la columna uno, sin el token CLS. Se elige una cabeza o se promedian las cabezas. Los 196 pesos se ordenan en 14 por 14 y se interpolan a 224 por 224 sin cambiar el lote."}
 
 ### 2.2 Visualización: Overlay Atención sobre Imagen Original
 
@@ -431,6 +447,8 @@ attn_map, _ = get_attention_maps(vit_tiny, img_tensor)
 visualize_attention(img_tensor, attn_map, "ViT-Tiny Attention")
 ```
 
+![Elaboración propia a partir de [Abnar y Zuidema · Attention Rollout](https://aclanthology.org/2020.acl-main.385/) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/comparar-overlay.excalidraw){download="comparar-overlay.excalidraw"}](../images/diagrams/9_vit_multimodal/comparar-overlay.svg){fig-alt="Sobre un auto dibujado se esquematizan mapas de última capa y de rollout. Para compararlos se usa la misma imagen desnormalizada y se comprueba la alineación. Los contornos no son salidas del modelo ni prueban qué produjo la predicción."}
+
 ### 2.3 Attention Rollout (Acumular Atención a Través de Capas)
 
 ```python
@@ -476,6 +494,10 @@ cls_rollout = F.interpolate(
 visualize_attention(img_tensor, cls_rollout, "Attention Rollout")
 ```
 
+![Elaboración propia a partir de [Abnar y Zuidema · Attention Rollout](https://aclanthology.org/2020.acl-main.385/) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/rollout-y-residual.excalidraw){download="rollout-y-residual.excalidraw"}](../images/diagrams/9_vit_multimodal/rollout-y-residual.svg){fig-alt="Cada matriz M es el promedio de cabezas más la identidad residual, dividido entre dos. Con tres capas, el orden es M dos por M uno por M cero. La fila CLS estima rutas desde la capa final hasta los parches de entrada, no causalidad."}
+
+![Elaboración propia sobre una captura de [Colab · lab9_multimodal_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab09-vit-multimodal/lab9_multimodal_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/lupa-mapas.excalidraw){download="lupa-mapas.excalidraw"}](../images/diagrams/9_vit_multimodal/lupa-mapas.svg){fig-alt="Celda Colab completa con tres TODO: extraer atención de la última capa, construir rollout y alinear los dos mapas sobre la misma imagen."}
+
 ---
 
 ## Parte 3: Modelos Preentrenados y Fine-tuning — Sesión 11
@@ -510,6 +532,8 @@ for param in model_hf.vit.parameters():
 for param in model_hf.classifier.parameters():
     param.requires_grad = True
 ```
+
+![Elaboración propia a partir de [Dosovitskiy et al. · ViT](https://arxiv.org/abs/2010.11929) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/backbone-congelado.excalidraw){download="backbone-congelado.excalidraw"}](../images/diagrams/9_vit_multimodal/backbone-congelado.svg){fig-alt="Los ejemplos de timm y Hugging Face congelan el backbone ViT ya preentrenado y dejan entrenable la capa de clasificación para diez clases. Este paso no es el ajuste de todo el modelo mostrado después."}
 
 ### 3.2 Pipeline de Fine-tuning Completo (Ejemplo CIFAR-10)
 
@@ -595,6 +619,10 @@ for epoch in range(2):
     print(f"Epoch {epoch+1}: Train Loss={train_loss:.4f} Acc={train_acc:.4f} | Val Loss={val_loss:.4f} Acc={val_acc:.4f}")
 ```
 
+![Elaboración propia a partir de [Krizhevsky · CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/validacion-cifar10.excalidraw){download="validacion-cifar10.excalidraw"}](../images/diagrams/9_vit_multimodal/validacion-cifar10.svg){fig-alt="Una permutación con semilla 42 divide el conjunto oficial de train: 90 por ciento con aumentos para entrenar y 10 por ciento sin azar para validar. El conjunto oficial de test queda fuera hasta la evaluación final. Si se compara con una CNN, se documentan la partición, métrica y condiciones."}
+
+![Elaboración propia sobre una captura de [Colab · lab9_multimodal_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab09-vit-multimodal/lab9_multimodal_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/lupa-comparacion.excalidraw){download="lupa-comparacion.excalidraw"}](../images/diagrams/9_vit_multimodal/lupa-comparacion.svg){fig-alt="Celda Colab completa con tres TODO: preparar datos y ajustar ViT, escoger una CNN de referencia y evaluar ambos modelos, y registrar las limitaciones de la comparación."}
+
 ---
 
 ## Parte 4: CLIP — Contrastive Language-Image Pre-training — Sesión 12
@@ -602,6 +630,8 @@ for epoch in range(2):
 ### 4.1 Arquitectura CLIP
 
 CLIP entrena un encoder de imagen (ViT/ResNet) y un encoder de texto (Transformer) conjuntamente con **contraste loss**: maximizar la similitud coseno de pares (imagen, texto) correctos vs incorrectos en un batch.
+
+![Elaboración propia a partir de [Radford et al. · CLIP](https://proceedings.mlr.press/v139/radford21a.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/clip-pares.excalidraw){download="clip-pares.excalidraw"}](../images/diagrams/9_vit_multimodal/clip-pares.svg){fig-alt="En un lote de tres pares ilustrativos, los encoders de imagen y texto proyectan al espacio compartido. La diagonal es positiva: redacta el texto que corresponde a cada imagen. Las demás combinaciones son negativas en ese lote."}
 
 ```python
 from transformers import CLIPModel, CLIPProcessor, CLIPTokenizer
@@ -653,6 +683,8 @@ print("Zero-shot probs:", probs[0].cpu().numpy())
 print("Predicted:", class_names[probs[0].argmax().item()])
 ```
 
+![Elaboración propia a partir de [Radford et al. · CLIP](https://proceedings.mlr.press/v139/radford21a.html) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/clip-logits.excalidraw){download="clip-logits.excalidraw"}](../images/diagrams/9_vit_multimodal/clip-logits.svg){fig-alt="Una imagen se compara con nueve textos en este esquema de tres clases y tres plantillas. La función del libro reagrupa en lote por clase por plantilla, promedia los logits por clase y aplica softmax entre clases. Los trazos no muestran resultados."}
+
 ### 4.2 Image-Text Retrieval (Búsqueda por Texto)
 
 ```python
@@ -687,6 +719,8 @@ def clip_image_text_retrieval(images, queries, top_k=5):
 # Asumiendo que tienes una lista de imágenes `image_list`
 # indices, scores = clip_image_text_retrieval(image_list, ["a red car", "a dog playing"])
 ```
+
+![Elaboración propia a partir de [Radford et al. · CLIP](https://proceedings.mlr.press/v139/radford21a.html) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/ranking-clip.excalidraw){download="ranking-clip.excalidraw"}](../images/diagrams/9_vit_multimodal/ranking-clip.svg){fig-alt="La consulta y las imágenes se codifican con CLIP y se normalizan. El producto escalar de vectores unitarios coincide con el coseno. Un ranking esquemático ordena los candidatos por similitud y toma hasta K sin superarlo cuando hay menos imágenes."}
 
 ### 4.3 Métricas de Retrieval: Hit@K, Recall@K y mAP
 
@@ -736,6 +770,8 @@ def compute_retrieval_metrics(similarity_matrix, gt_relevant):
     return metrics
 ```
 
+![Elaboración propia a partir de [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html) y [scikit-learn · Average precision](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/hit-recall-map.excalidraw){download="hit-recall-map.excalidraw"}](../images/diagrams/9_vit_multimodal/hit-recall-map.svg){fig-alt="Para una consulta hay dos relevantes: el primero y el tercero del ranking. Con K igual a uno, Hit vale uno y Recall por ítem vale 0,5. Con una segunda consulta sin relevantes se aporta cero a Hit, R y AP, pero se divide por dos. Sin ninguna consulta no existe promedio."}
+
 ---
 
 ## Parte 5: BLIP — Bootstrapping Language-Image Pre-training (VQA/Captioning) — Sesión 12
@@ -762,6 +798,8 @@ answer = blip_vqa(img, question)
 print(f"Q: {question}\nA: {answer}")
 ```
 
+![Elaboración propia a partir de [Li et al. · BLIP](https://proceedings.mlr.press/v162/li22n.html) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/blip-vqa.excalidraw){download="blip-vqa.excalidraw"}](../images/diagrams/9_vit_multimodal/blip-vqa.svg){fig-alt="Un auto rojo dibujado y una pregunta sobre su color entran a BLIP VQA por el procesador. Los tokens generados se decodifican a una respuesta. Rojo es una respuesta esperada por inspección del dibujo, no una predicción ejecutada."}
+
 ### 5.2 BLIP para Image Captioning
 
 ```python
@@ -781,6 +819,8 @@ def blip_caption(image, max_length=50):
 caption = blip_caption(img)
 print(f"Caption: {caption}")
 ```
+
+![Elaboración propia a partir de [Li et al. · BLIP](https://proceedings.mlr.press/v162/li22n.html) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/blip-caption.excalidraw){download="blip-caption.excalidraw"}](../images/diagrams/9_vit_multimodal/blip-caption.svg){fig-alt="BLIP recibe solo la imagen en el ejemplo. El decoder genera tokens y se decodifican sin los tokens especiales. La descripción del auto en el dibujo es ilustrativa y no es una salida medida."}
 
 ---
 
@@ -902,6 +942,8 @@ with gr.Blocks(title="ViT + CLIP + BLIP Demo", theme=gr.themes.Soft()) as demo:
 if __name__ == "__main__":
     demo.launch(share=True, server_port=7860)
 ```
+
+![Elaboración propia a partir de [Radford et al. · CLIP](https://proceedings.mlr.press/v139/radford21a.html) y [Li et al. · BLIP](https://proceedings.mlr.press/v162/li22n.html) y [Lab 9 · práctica guiada](https://statick88.github.io/computer_vision/lab-practicos/9_vit_multimodal.html). [Descargar para Excalidraw](../images/diagrams/9_vit_multimodal/app-gradio.excalidraw){download="app-gradio.excalidraw"}](../images/diagrams/9_vit_multimodal/app-gradio.svg){fig-alt="La carga usa el encoder de CLIP y guarda imágenes y vectores en memoria de sesión. La búsqueda compara la consulta con esos vectores y devuelve una galería. VQA usa imagen y pregunta; Captioning recibe solo imagen. Ambas acciones de BLIP son independientes del catálogo."}
 
 > **Ejercicio 6.1**: Extiende la demo para:
 > 1. Guardar/cargar la base de datos en disco (pickle/FAISS)

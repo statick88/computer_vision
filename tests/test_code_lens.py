@@ -17,6 +17,9 @@ SETUP = "SETUP.html"
 LESSON = "modulos/modulo1/sesion1.html"
 LAB = "lab-practicos/1_opencv_fundamentos.html"
 COLAB_PAGES = {
+    "modulos/modulo5/sesion11.html": 2,
+    "modulos/modulo5/sesion12.html": 6,
+    "lab-practicos/9_vit_multimodal.html": 4,
     "modulos/modulo4/sesion10.html": 4,
     "lab-practicos/8_tracking_video.html": 4,
     "modulos/modulo4/sesion9.html": 5,
