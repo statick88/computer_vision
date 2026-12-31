@@ -25,6 +25,16 @@ draft: false
 
 Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
+En cada captura, la flecha señala la línea pertinente de Colab. Las anotaciones del ejercicio y del desafío orientan la lectura sin resolver los `TODO`.
+
+**Ejemplo resuelto.** En la celda de Colab, la pérdida para $x=2$ e $y=4$ es $L(w)=(2w-4)^2$. Con $w=1$, el gradiente analítico es $-8$ y el cuaderno lo contrasta con diferencias finitas. Al aplicar una tasa de $0.1$, el peso pasa de $1$ a $1.8$ y la pérdida de $4$ a $0.16$. Ubica la actualización en la línea señalada.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/gradient_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion3/lupa-gradient-example.excalidraw){download="lupa-gradient-example.excalidraw"}](../../images/diagrams/sesion3/lupa-gradient-example.svg){fig-alt="Una flecha señala la línea que actualiza el peso. Con tasa 0,1, el peso pasa de 1 a 1,8 y la pérdida baja de 4 a 0,16."}
+
+**Ejercicio.** Ubica el `TODO` que pide completar una tabla con dos tasas. Mantén el mismo ejemplo y el mismo peso inicial en ambas filas; compara el peso y la pérdida antes y después de un paso para distinguir el efecto de la tasa.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/gradient_exercise.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion3/lupa-gradient-exercise.excalidraw){download="lupa-gradient-exercise.excalidraw"}](../../images/diagrams/sesion3/lupa-gradient-exercise.svg){fig-alt="La flecha señala el TODO que pide comparar dos tasas manteniendo el mismo peso inicial."}
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -57,6 +67,10 @@ Al finalizar esta sesión, el estudiante será capaz de:
 2. Si ajustas un solo parámetro $w$ de una función $f(w)$ y observas cómo cambia el error, ¿qué información te dice si debes aumentar o disminuir $w$?
 3. ¿Por qué una red que solo usa combinaciones lineales de la entrada no puede resolver un problema como "un punto dentro de un círculo" o un XOR?
 
+En la sesión anterior fijabas un umbral de circularidad. Ahora usas ejemplos etiquetados para ajustar los pesos de la red.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 6](https://www.deeplearningbook.org/contents/mlp.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/de-reglas-a-pesos.excalidraw){download="de-reglas-a-pesos.excalidraw"}](../../images/diagrams/sesion3/de-reglas-a-pesos.svg){fig-alt="En la sesión 2, el umbral de circularidad lo fija la persona. Para las dos clases concéntricas de esta sesión, una recta deja puntos de ambas clases a cada lado; una red con ReLU puede ajustar una frontera cerrada por tramos."}
+
 ---
 
 ## Contenido teórico
@@ -77,6 +91,10 @@ $$\mathbf{z}^{(1)} = W^{(1)}\mathbf{x} + \mathbf{b}^{(1)}, \qquad \mathbf{h} = \
 
 Cada capa transforma la representación: las primeras capas capturan combinaciones simples de la entrada y las últimas combinan esas combinaciones para separar clases. Un **perceptrón multicapa (MLP)** es una red con al menos una capa oculta.
 
+Arriba, una neurona pondera, suma y aplica la activación. Abajo, cada unidad se conecta con todas las de la capa siguiente: así se forma una red densa.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 6](https://www.deeplearningbook.org/contents/mlp.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/neurona-y-mlp.excalidraw){download="neurona-y-mlp.excalidraw"}](../../images/diagrams/sesion3/neurona-y-mlp.svg){fig-alt="Dos entradas, −2 y 1, con pesos 1 y sesgo 0, dan una suma de −1 que ReLU convierte en cero. Debajo, un ejemplo de MLP conecta cada entrada con las tres unidades ocultas y cada unidad oculta con las dos salidas."}
+
 ### 3.2 Funciones de activación
 
 Si todas las capas fueran lineales, la composición sería otra transformación lineal ($W_2(W_1 x) = (W_2 W_1) x$) y la red no ganaría expresividad. La **no linealidad** es lo que permite aproximar fronteras de decisión curvas.
@@ -90,6 +108,10 @@ Si todas las capas fueran lineales, la composición sería otra transformación 
 | **Softmax** | $p_i = \frac{e^{z_i}}{\sum_j e^{z_j}}$ | $(0,1)$, suma 1 | ver sección 3.3 | Capa de salida multiclase |
 
 Detalles importantes de ReLU: no se satura en valores positivos (el gradiente es 1), pero si $z\le 0$ su gradiente es 0 y la neurona puede quedar "muerta" si su sesgo la empuja siempre a esa zona. En la práctica se inicializa con He ($\sqrt{2/n_{\text{in}}}$) y se usa ReLU como opción por defecto.
+
+Lee las curvas de izquierda a derecha. Softmax no convierte un valor aislado: compara los logits de todas las clases.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 6](https://www.deeplearningbook.org/contents/mlp.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/activaciones.excalidraw){download="activaciones.excalidraw"}](../../images/diagrams/sesion3/activaciones.svg){fig-alt="Cuatro gráficas con la misma escala muestran la sigmoide entre 0 y 1, la tangente hiperbólica entre −1 y 1, la ReLU nula para entradas negativas y la Leaky ReLU con una pendiente de 0,01 en el tramo negativo. Abajo se distingue softmax, que normaliza un vector completo."}
 
 ### 3.3 Función de pérdida: entropía cruzada y softmax
 
@@ -110,6 +132,10 @@ $$\frac{\partial \mathcal{L}}{\partial z_i} = p_i - y_i \quad \text{(por muestra
 Esto explica por qué se usa softmax + entropía cruzada en lugar de MSE para clasificación: el gradiente es proporcional al error de predicción y no se satura cuando la red está equivocada de forma confiada.
 
 **Nota práctica:** en PyTorch, `nn.CrossEntropyLoss` espera logits sin softmax (aplica log-softmax internamente); si aplicas softmax antes, cometes un error común.
+
+En este ejemplo se mira solo la probabilidad de la clase correcta. Si la red le diera 0.2 en vez de 0.8, la pérdida subiría a 1.61.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 6](https://www.deeplearningbook.org/contents/mlp.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/softmax-entropia.excalidraw){download="softmax-entropia.excalidraw"}](../../images/diagrams/sesion3/softmax-entropia.svg){fig-alt="Los logits ln 4 y 0 producen probabilidades 0,8 y 0,2. Si la etiqueta es A, solo se usa la primera barra y la pérdida vale aproximadamente 0,22; con 0,2 para A sería aproximadamente 1,61."}
 
 ### 3.4 Retropropagación (backpropagation)
 
@@ -133,6 +159,10 @@ Puntos clave:
 - $dZ_2 = (P - Y)/N$ combina el error de la predicción; $H^\top dZ_2$ acumula la contribución de cada unidad oculta a la pérdida.
 - La derivada de ReLU es una máscara booleana: multiplica por 1 donde $Z_1 > 0$ y por 0 donde no.
 - El error se **propaga hacia atrás** multiplicando por las transpuestas de las matrices de pesos; de ahí el nombre retropropagación.
+
+En la fila superior, las activaciones avanzan hacia la pérdida. La fila de retropropagación se lee de derecha a izquierda: el cálculo parte del gradiente de la pérdida respecto a los logits, y la máscara ReLU solo deja pasar el gradiente en las unidades activas.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 6](https://www.deeplearningbook.org/contents/mlp.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/retropropagacion.excalidraw){download="retropropagacion.excalidraw"}](../../images/diagrams/sesion3/retropropagacion.svg){fig-alt="El pase hacia delante lleva los datos X a las activaciones ocultas, las probabilidades y la pérdida. El pase inverso empieza con (P − Y)/N, calcula los gradientes de salida y atraviesa la máscara ReLU: por ejemplo, la máscara (1, 0, 1) convierte (2, 3, 4) en (2, 0, 4)."}
 
 ### 3.5 Descenso de gradiente y sus variantes
 
@@ -170,6 +200,14 @@ $$m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t, \qquad v_t = \beta_2 v_{t-1} + (1-\be
 
 En la práctica, Adam ($\eta \approx 10^{-3}$) es el optimizador por defecto para redes profundas; SGD con momentum suele usarse en visión por computador cuando se busca la mejor generalización con muchas épocas.
 
+La diferencia es cuándo se actualizan los pesos: al ver todo el conjunto, una muestra o un grupo.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 8](https://www.deeplearningbook.org/contents/optimization.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/tamano-de-lote.excalidraw){download="tamano-de-lote.excalidraw"}](../../images/diagrams/sesion3/tamano-de-lote.svg){fig-alt="Con seis muestras, el lote completo produce un ajuste, SGD puro produce seis y los minilotes de dos muestras producen tres. Cada franja azul agrupa las muestras que aportan a un solo gradiente."}
+
+En los tres casos se actualizan los pesos. Cambia la señal usada: el gradiente actual, la velocidad acumulada o dos medias con corrección de sesgo.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 8](https://www.deeplearningbook.org/contents/optimization.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/reglas-optimizacion.excalidraw){download="reglas-optimizacion.excalidraw"}](../../images/diagrams/sesion3/reglas-optimizacion.svg){fig-alt="La gráfica de L(w) = (2w − 4)² marca el paso desde (1; 4) hasta (1,8; 0,16). La tangente inicial tiene pendiente −8; con tasa 0,1, el peso aumenta 0,8. A la derecha se contrasta qué señal usan SGD, momentum y Adam."}
+
 ### 3.6 Autograd en PyTorch
 
 PyTorch registra automáticamente las operaciones sobre tensores con `requires_grad=True` y construye un grafo dinámico. Al llamar `loss.backward()` calcula todos los gradientes; esos gradientes se **acumulan** en `.grad`, por lo que hay que reiniciarlos con `optimizer.zero_grad()` en cada paso.
@@ -197,6 +235,10 @@ optimizer.step()                            # update parameters
 ```
 
 Ese ciclo de cuatro líneas —`zero_grad`, forward, `backward`, `step`— es el corazón de todo entrenamiento en PyTorch, desde un MLP hasta una red de 100 millones de parámetros.
+
+Si omites la primera etapa, `.grad` acumula valores de pasos anteriores. Los pesos solo cambian en la última etapa.
+
+![Elaboración propia a partir de [PyTorch: diferenciación automática](https://pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/ciclo-autograd.excalidraw){download="ciclo-autograd.excalidraw"}](../../images/diagrams/sesion3/ciclo-autograd.svg){fig-alt="Dos filas distinguen el gradiente almacenado y el peso: zero_grad limpia el gradiente anterior, el pase hacia delante calcula la pérdida, backward guarda el gradiente −8 y solo step cambia el peso de 1 a 1,8 en el ejemplo de SGD."}
 
 ---
 
@@ -245,6 +287,10 @@ plt.show()
 ```
 
 **Observa:** ninguna recta separa perfectamente las dos clases. La capa oculta con ReLU permite construir una frontera no lineal.
+
+En el esquema, los puntos azules forman la clase interior y los ocres, el anillo exterior. Baraja una vez y conserva las tres particiones disjuntas.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/circulos-particion.excalidraw){download="circulos-particion.excalidraw"}](../../images/diagrams/sesion3/circulos-particion.svg){fig-alt="Un esquema muestra puntos interiores azules y un anillo exterior ocre. Una banda proporcional divide los pares barajados con semilla 42: 70 % para ajustar pesos, 15 % para comparar candidatos y 15 % para la evaluación final."}
 
 ### Paso 2 — Red de dos capas en NumPy: forward y loss
 
@@ -302,6 +348,10 @@ print("Formas de gradientes:", [g.shape for g in sample_grads])
 
 **Observa:** si la red predijera 50/50 para cada ejemplo, la pérdida sería $\ln 2 \approx 0.693$. Los logits iniciales aleatorios no garantizan ese valor.
 
+N es el número de muestras. Cada fila conserva su muestra; la pérdida usa el logit de su clase real y calcula log-sum-exp de forma estable.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/numpy-forward.excalidraw){download="numpy-forward.excalidraw"}](../../images/diagrams/sesion3/numpy-forward.svg){fig-alt="Las matrices representan el mismo lote: X tiene N filas y 2 columnas; la capa oculta ReLU tiene N por 32; logits y probabilidades tienen N por 2. La fila resaltada corresponde a la misma muestra en las cuatro matrices. Softmax se aplica por fila."}
+
 ### Paso 3 — Verificación de gradientes con diferencias finitas
 
 Antes de confiar en una implementación manual de backprop, se compara cada gradiente analítico con la aproximación numérica:
@@ -338,6 +388,10 @@ assert rel_error < 1e-5, "Backpropagation does not match finite differences"
 ```
 
 **Observa:** si el error relativo supera $10^{-5}$, revisa la derivación y comprueba si la perturbación cruza el punto no diferenciable de ReLU en cero.
+
+La diferencia central aproxima la pendiente alrededor del parámetro. Repite la comparación para todos los parámetros de la muestra de verificación.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/diferencias-finitas.excalidraw){download="diferencias-finitas.excalidraw"}](../../images/diagrams/sesion3/diferencias-finitas.svg){fig-alt="Una secante une los valores de pérdida en θ − ε y θ + ε. Su pendiente es la diferencia de pérdidas dividida entre 2ε. Se restaura θ después de medir y se comprueba que el error relativo máximo frente al gradiente analítico sea menor que 10⁻⁵."}
 
 ### Paso 4 — Entrenamiento con mini-batch SGD y momentum
 
@@ -386,6 +440,10 @@ plt.title("Curvas de pérdida de entrenamiento"); plt.legend(); plt.show()
 
 **Observa:** usa la exactitud de validación para comparar las variantes. Las curvas de entrenamiento sirven para diagnosticar la optimización: comprueba si momentum converge más rápido o con menos oscilación. Si exploras `lr=1.0`, observa si la pérdida se vuelve inestable y no consultes el conjunto de prueba.
 
+Con momentum 0 la velocidad es el gradiente actual; con 0.9 conserva parte de la velocidad anterior. La exactitud de validación permite comparar las variantes.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/bucle-minilotes.excalidraw){download="bucle-minilotes.excalidraw"}](../../images/diagrams/sesion3/bucle-minilotes.svg){fig-alt="Las filas de X y sus etiquetas se permutan juntas. Cada minilote aporta un gradiente y actualiza los parámetros. Después del último ajuste se agrega un punto a la curva esquemática de pérdida de entrenamiento."}
+
 ### Paso 5 — Frontera de decisión en validación
 
 ```python
@@ -407,6 +465,10 @@ axes[0].legend(loc="lower right"); plt.show()
 ```
 
 **Observa:** la frontera aprendida es no lineal y rodea la clase interna. Con ReLU, sus tramos son lineales por partes. Ninguna combinación lineal de $x_1, x_2$ podría producir esa forma: es el efecto de la capa oculta con ReLU.
+
+Los colores muestran lo que predice el modelo entre los puntos reales. La frontera aprendida rodea el interior con tramos rectos unidos.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/rejilla-prediccion.excalidraw){download="rejilla-prediccion.excalidraw"}](../../images/diagrams/sesion3/rejilla-prediccion.svg){fig-alt="Tres planos muestran la rejilla de coordenadas, las regiones separadas por el contorno esquemático de probabilidad 0,5 para la clase 1 y los puntos de validación superpuestos a ese mismo contorno."}
 
 ### Paso 6 — El mismo modelo en PyTorch
 
@@ -460,6 +522,10 @@ print(f"PyTorch Adam     -> exactitud de validación={val_t_adam:.3f}")
 
 **Observa:** PyTorch hace el mismo trabajo que tus funciones `forward` y `loss_and_grads`, pero sin escribir derivadas a mano. Los tres optimizadores de PyTorch parten de los mismos pesos y ven los mismos minilotes. Compara las implementaciones con la exactitud sobre el mismo conjunto de validación, sin atribuir sus diferencias solo al optimizador: NumPy y PyTorch no usan aquí la misma inicialización. En la próxima sesión usarás `nn.Conv2d` sobre imágenes sintéticas.
 
+Copia el modelo inicial y usa el mismo orden de minilotes en las tres ramas. La inicialización no es idéntica entre NumPy y PyTorch.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/pytorch-comparacion.excalidraw){download="pytorch-comparacion.excalidraw"}](../../images/diagrams/sesion3/pytorch-comparacion.svg){fig-alt="Del modelo inicial de PyTorch salen tres copias, entrenadas con SGD, SGD con momentum y Adam usando el mismo orden de minilotes. Los tres modelos se miden sobre el mismo conjunto de validación."}
+
 ### Paso 7 — Selección y evaluación final
 
 Aplica el criterio anunciado al inicio. `max` devuelve el primer candidato con la mayor exactitud de validación, así que el orden de la lista resuelve los empates. Evalúa en prueba **una sola vez**, usando el candidato ya entrenado y sin volver a entrenar ni cambiar la elección después de ver el resultado.
@@ -478,11 +544,19 @@ test_acc = evaluate(X_test, y_test, trained)
 print(f"Evaluación final de {name}: exactitud de prueba={test_acc:.3f}")
 ```
 
+El resultado de prueba no cambia la elección ni da lugar a otro entrenamiento.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/seleccionar-sin-fuga.excalidraw){download="seleccionar-sin-fuga.excalidraw"}](../../images/diagrams/sesion3/seleccionar-sin-fuga.svg){fig-alt="Los cinco candidatos se ordenan por el protocolo fijado antes de entrenar y se comparan en validación sin redondear. En empate gana el primero en ese orden. Solo el ganador, ya entrenado, se evalúa una vez en prueba."}
+
 ### Paso 8 — Reflexión
 
 1. ¿Por qué, al promediar la entropía cruzada sobre $N$ ejemplos, el gradiente de cada logit es $1/N$ veces la diferencia entre probabilidad predicha y etiqueta one-hot? ¿Qué pasaría si usaras MSE en lugar de entropía cruzada?
 2. ¿Qué evidencia numérica te da la verificación de gradientes para confiar en `train_numpy`?
 3. En PyTorch, ¿qué ocurre si olvidas `optimizer.zero_grad()`? ¿Por qué el entrenamiento empeora?
+
+Para comprobar tus respuestas, distingue los tres cálculos: la media del lote, la aproximación numérica de la pendiente y la acumulación de gradientes.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/preguntas-para-depurar.excalidraw){download="preguntas-para-depurar.excalidraw"}](../../images/diagrams/sesion3/preguntas-para-depurar.svg){fig-alt="La pérdida del lote promedia las pérdidas individuales, las pendientes analítica y numérica se contrastan con un umbral de error relativo, y zero_grad impide que se acumulen gradientes de pasos distintos."}
 
 ---
 
@@ -504,6 +578,26 @@ print(f"Evaluación final de {name}: exactitud de prueba={test_acc:.3f}")
 
 </div>
 
+Organiza los ensayos en una tabla de optimizadores y tasas. Fija el orden antes de entrenar y compara los resultados en validación sin consultar el conjunto de prueba.
+
+![Elaboración propia a partir de [Sesión 3: práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo2/sesion3.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion3/desafio-ruta.excalidraw){download="desafio-ruta.excalidraw"}](../../images/diagrams/sesion3/desafio-ruta.svg){fig-alt="Con datos nuevos y particiones fijas, primero se verifica el gradiente. La tabla cruza SGD, momentum y Adam con al menos tres tasas para obtener un mínimo de nueve ensayos. La validación elige un modelo; la prueba se usa una vez."}
+
+**Punto 1 · Partición.** Ubica el `TODO` que pide separar entrenamiento, validación y prueba. Deja constancia de que los subconjuntos son disjuntos antes de comparar configuraciones.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/network_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion3/lupa-desafio-datos.excalidraw){download="lupa-desafio-datos.excalidraw"}](../../images/diagrams/sesion3/lupa-desafio-datos.svg){fig-alt="La flecha señala el TODO de la partición reproducible, que debe ser la misma en todos los ensayos."}
+
+**Punto 2 · Red de dos capas.** Ubica el `TODO` del pase hacia delante. Antes de programar, identifica qué dimensiones debe tener cada salida: probabilidades, pérdida y gradientes.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/network_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion3/lupa-desafio-forward.excalidraw){download="lupa-desafio-forward.excalidraw"}](../../images/diagrams/sesion3/lupa-desafio-forward.svg){fig-alt="La flecha señala ReLU y softmax en el TODO. ReLU actúa en la capa oculta y softmax convierte los logits en probabilidades."}
+
+**Punto 3 · Diferencias finitas.** Ubica dónde se pide registrar el error relativo máximo. Si no cumple el umbral de la consigna, indica qué parámetro falla antes de entrenar.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/network_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion3/lupa-desafio-gradientes.excalidraw){download="lupa-desafio-gradientes.excalidraw"}](../../images/diagrams/sesion3/lupa-desafio-gradientes.svg){fig-alt="La flecha señala el requisito de registrar el error relativo máximo, no el promedio."}
+
+**Puntos 4–7 · Comparación, selección y prueba.** Usa la plantilla para registrar los ensayos, pero sigue el protocolo de esta sesión: la tabla compara candidatos con validación; la exactitud de prueba se reporta solo para el ganador y por separado.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session03-gradient-descent/network_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion3/lupa-desafio-validacion.excalidraw){download="lupa-desafio-validacion.excalidraw"}](../../images/diagrams/sesion3/lupa-desafio-validacion.svg){fig-alt="La flecha marca la advertencia de no ajustar con datos de prueba. La selección se hace con validación."}
+
 ---
 
 ## Síntesis
@@ -516,6 +610,10 @@ print(f"Evaluación final de {name}: exactitud de prueba={test_acc:.3f}")
 
 Un MLP que recibe una imagen aplanada (por ejemplo, $32\times32 = 1024$ entradas) ignora que los píxeles vecinos están relacionados y que el mismo patrón puede aparecer desplazado. La **Sesión 4** introduce la **convolución**, la operación que explota la estructura espacial de las imágenes y da origen a las redes convolucionales.
 
+Tanto NumPy como PyTorch siguen estas tres etapas. La diferencia es quién calcula los gradientes.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 6](https://www.deeplearningbook.org/contents/mlp.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/mapa-entrenamiento.excalidraw){download="mapa-entrenamiento.excalidraw"}](../../images/diagrams/sesion3/mapa-entrenamiento.svg){fig-alt="El modelo predice con los pesos actuales y se calcula la pérdida. La retropropagación obtiene el gradiente respecto a los parámetros; el optimizador actualiza los pesos para el siguiente pase."}
+
 ---
 
 ## Autoevaluación formativa
@@ -523,6 +621,10 @@ Un MLP que recibe una imagen aplanada (por ejemplo, $32\times32 = 1024$ entradas
 1. ¿Por qué una red sin funciones de activación no puede resolver el problema de los círculos concéntricos? ¿Qué ocurre al componer sus capas afines?
 2. Escribe el gradiente de la pérdida respecto a los logits de la última capa y explica qué significa cada término.
 3. Observas que la pérdida de entrenamiento baja pero la de validación sube después de la época 20. ¿Qué diagnóstico haces y qué tres técnicas aplicarías?
+
+Usa una evidencia distinta para cada pregunta: geometría, gradiente o curvas de pérdida.
+
+![Elaboración propia a partir de [Goodfellow et al., Deep Learning, cap. 8](https://www.deeplearningbook.org/contents/optimization.html). [Descargar para Excalidraw](../../images/diagrams/sesion3/autoevaluacion-pistas.excalidraw){download="autoevaluacion-pistas.excalidraw"}](../../images/diagrams/sesion3/autoevaluacion-pistas.svg){fig-alt="En la gráfica esquemática, la pérdida de entrenamiento sigue bajando y la de validación sube después de la época 20, señal compatible con sobreajuste. A la derecha se recuerda comparar una recta con una frontera por tramos y distinguir P de Y en el gradiente."}
 
 ---
 
