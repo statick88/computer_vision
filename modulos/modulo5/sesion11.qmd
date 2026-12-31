@@ -104,7 +104,7 @@ Dos años después de Vaswani, Dosovitskiy et al. (2020) mostraron que un Transf
 
 1. **Patch embedding**: se parte la imagen en $14\times14=196$ parches de $16\times16\times3=768$ valores; cada parche se aplana en un vector de 768 y se proyecta linealmente a dimensión $d=768$. Equivale a una convolución `Conv2d(3, 768, kernel_size=16, stride=16)`.
 2. **Token `[CLS]`**: se antepone un vector aprendido; al final de la red, su salida representa toda la imagen y se usa para clasificar.
-3. **Embeddings posicionales**: la atención es **permutación-invariante** (no sabe dónde está cada parche). Se suma un embedding aprendido (o senos/cosenos) a cada token para preservar la posición espacial.
+3. **Embeddings posicionales**: sin información posicional, la autoatención es **equivariante a permutaciones**: si reordenas los tokens, sus salidas se reordenan igual. Se suma un embedding aprendido (o senos/cosenos) a cada token para distinguir posiciones espaciales.
 4. **$L$ bloques Transformer** (ViT-Base $L=12$): cada uno con LayerNorm → Multi-Head Self-Attention → residual → LayerNorm → MLP → residual.
 5. **Cabeza de clasificación**: LayerNorm + MLP lineal sobre el token `[CLS]` hacia las clases.
 
@@ -213,6 +213,15 @@ class MultiHeadAttention(nn.Module):
 mha = MultiHeadAttention(embed_dim=32, num_heads=4)
 x = torch.randn(2, 10, 32)  # batch=2, 10 tokens, dim=32
 print("salida MHA:", mha(x).shape)  # esperado: (2, 10, 32)
+
+# Una cabeza: las dos rutas usan las mismas proyecciones aprendidas.
+one_head = MultiHeadAttention(embed_dim=32, num_heads=1)
+with torch.no_grad():
+    Q, K, V = one_head.qkv(x).chunk(3, dim=-1)
+    manual, _ = scaled_dot_product_attention(Q, K, V)
+    delta = (one_head(x) - one_head.proj(manual)).abs().max().item()
+    print(f"Una cabeza: diferencia máxima: {delta:.2e}")
+    assert delta < 1e-5
 ```
 
 **Fíjate** en el `reshape` y el `permute`: separar la dimensión `embed_dim` en `(num_heads, head_dim)` es lo que permite que cada cabeza opere en su subespacio. La operación final devuelve la forma de entrada para poder usar conexiones residuales.
@@ -284,13 +293,29 @@ class MiniViT(nn.Module):
         tok = self.norm(tok)
         return self.head(tok[:, 0])                                # token [CLS]
 
-model = MiniViT()
-x = torch.randn(4, 3, 32, 32)
-print("logits:", model(x).shape)        # (4, 3)
-print("parámetros:", sum(p.numel() for p in model.parameters()))
+model = MiniViT().eval()
+images = torch.randn(4, 3, 32, 32)
+swapped = images.clone()
+swapped[..., :8, :8] = images[..., :8, 8:16]  # intercambia dos parches completos
+swapped[..., :8, 8:16] = images[..., :8, :8]
+
+with torch.no_grad():
+    logits = model(images)
+    print("logits:", logits.shape)     # (4, 3)
+    print("parámetros:", sum(p.numel() for p in model.parameters()))
+    torch.testing.assert_close(logits, model(images), atol=1e-6, rtol=0)
+
+    delta_zero = (logits - model(swapped)).abs().max().item()
+    print(f"Posiciones en cero: {delta_zero:.2e}")
+    assert delta_zero < 1e-6
+
+    model.pos_embed.normal_(std=0.1)    # cambia solo los embeddings posicionales
+    delta_pos = (model(images) - model(swapped)).abs().max().item()
+    print(f"Posiciones distintas: {delta_pos:.2e}")
+    assert delta_pos > 1e-6
 ```
 
-Verifica tres invariantes: (a) la salida tiene forma `(B, num_classes)`; (b) si cambias el orden de dos parches de la imagen, la predicción **debería** cambiar porque `pos_embed` está sumado; compruébalo permutando parches; (c) si ejecutas `model(tokens)` dos veces con el mismo tensor, obtienes el mismo resultado en modo `eval()`.
+Pasa imágenes a `model(images)`, no tokens: el modelo proyecta los parches internamente. En `eval()` el *dropout* se desactiva. Con posiciones en cero, intercambiar dos parches deja fijos los logits de `[CLS]` salvo redondeo. Al distinguir las posiciones, el intercambio cambia los logits en este ejemplo, aunque no necesariamente la clase predicha.
 
 ### Paso 5 — Entrenamiento rápido sobre un dataset sintético de parches
 
@@ -395,7 +420,7 @@ El cronómetro mide solo la inferencia en CPU: el preprocesamiento y el calentam
 
 **Consigna**: implementa desde cero, en PyTorch/NumPy y **sin `nn.MultiheadAttention`, `nn.TransformerEncoder` ni `torchvision.models.vision_transformer`**, un ViT mínimo funcional y compáralo con una CNN bajo un protocolo controlado.
 
-1. **Atención multicabeza propia**: una clase `MultiHeadAttention` con proyecciones `qkv` y `proj` aprendidas, separación en cabezas, `softmax` por fila y división por $\sqrt{d_k}$. Verifica la forma de salida con un test unitario y, con $h=1$, comprueba que coincide (numéricamente, $\max|\,d\,|<10^{-5}$) con tu `scaled_dot_product_attention` manual.
+1. **Atención multicabeza propia**: una clase `MultiHeadAttention` con proyecciones `qkv` y `proj` aprendidas, separación en cabezas, `softmax` por fila y división por $\sqrt{d_k}$. Verifica la forma de salida con un test unitario y, con $h=1$, proyecta los mismos tokens a $Q,K,V$ con `qkv`, aplica tu `scaled_dot_product_attention` manual y luego `proj`. Compara con la salida completa ($\max|\,d\,|<10^{-5}$).
 2. **Patch embedding y mini-ViT propio**: implementa `PatchEmbedding` (con `Conv2d` o con *unfold* + `Linear`), token `[CLS]`, embedding posicional, bloques `LayerNorm → MHA → residual → LayerNorm → MLP → residual` y cabeza de clasificación. Justifica por qué sin `pos_embed` la clasificación de un dataset de formas en posiciones variables se degrada.
 3. **Experimento comparativo ViT vs CNN**: sobre un dataset de tu elección (las 3 formas sintéticas ampliadas o FashionMNIST con 3 clases de la Sesión 5) entrena:
    - un **mini-ViT propio** (parámetros acotados: ≤ 500 k);
@@ -449,7 +474,7 @@ En la última sesión (S12) uniremos visión y lenguaje: **CLIP**, *image captio
 <summary>Ver respuestas</summary>
 
 1. El producto escalar de vectores de dimensión $d_k$ crece en magnitud como $\sqrt{d_k}$; sin la división, con $d_k=512$ las puntuaciones se vuelven grandes, el `softmax` se satura (una probabilidad casi 1 y el resto casi 0) y las derivadas son muy pequeñas, lo que produce gradientes que desaparecen y hace lenta o inestable la atención. La división por $\sqrt{d_k}$ mantiene varianza aproximadamente 1 en las puntuaciones.
-2. La auto-atención es **permutación-equivariante**: si permutas los tokens de entrada, la salida es la misma permutación, así que el token `[CLS]` (que se promedia sobre todos por atención) recibe exactamente la misma información y predice lo mismo. El embedding posicional es lo que rompe esa simetría e inyecta la noción de "arriba/abajo/izquierda/derecha". Una CNN con *pooling* global sí es invariante a permutaciones espaciales de la imagen, pero su convolución ya impone estructura local y de traslación: mover parches de la imagen (no reorganizar la imagen) no es la operación natural de una CNN; para la CNN el orden espacial existe por la ventana deslizante, no por un índice añadido.
+2. Sin posiciones diferenciadas, la autoatención es **equivariante a permutaciones**: al intercambiar parches se reordenan sus salidas, pero `[CLS]` no se mueve y sus logits no cambian salvo redondeo. El embedding posicional rompe esa simetría. En una CNN, el *pooling* global es invariante al reordenamiento del **mapa de características**, no a una permutación arbitraria de la imagen: mover parches puede cambiar las vecindades que ven los filtros y, por tanto, las activaciones antes del *pooling*.
 3. $n = (224/16)^2 = 14^2 = 196$ parches, más 1 token `[CLS]` = **197 tokens**. La matriz de atención por cabeza es $197\times197 \approx 38\,809$ entradas. Con parches de $32\times32$ (7×7) hay $49+1=50$ tokens y la atención es $50^2=2500$ entradas (más barata), pero cada token es más grueso y se pierde detalle espacial fino, lo que en tareas que dependen de texturas o patrones pequeños reduce la precisión.
 
 </details>
