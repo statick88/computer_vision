@@ -20,13 +20,19 @@ draft: false
 
 - [Ejemplo resuelto y Práctica guiada en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb)
 
+`rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)` adapta el orden de los canales al que espera Matplotlib.
+
 ![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion1/lupa-color-example.excalidraw){download="lupa-color-example.excalidraw"}](../../images/diagrams/sesion1/lupa-color-example.svg){fig-alt="Ejemplo · ¿Cómo se prepara el color para el visor? En la lupa: cv2.COLOR_BGR2RGB. El rojo y el azul cambian de posición. La imagen conserva su tamaño."}
 
 - [Ejercicio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_exercise.ipynb)
 
+`print("Lienzo inicial:", canvas.shape)` permite comprobar las dimensiones antes de dibujar.
+
 ![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_exercise.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion1/lupa-color-exercise.excalidraw){download="lupa-color-exercise.excalidraw"}](../../images/diagrams/sesion1/lupa-color-exercise.svg){fig-alt="Ejercicio · ¿Cómo compruebas las dimensiones? En la lupa: canvas.shape. Lee los tres números en orden: filas, columnas y canales."}
 
 - [Plantilla del desafío en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/shape_submission.ipynb)
+
+En el comentario «guarda su referencia», distingue la imagen de entrada de la referencia que usarás para evaluar el resultado.
 
 ![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/shape_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion1/lupa-shape-submission.excalidraw){download="lupa-shape-submission.excalidraw"}](../../images/diagrams/sesion1/lupa-shape-submission.svg){fig-alt="Desafío · ¿Con qué compararás el resultado? En la lupa: guarda su referencia. Conserva los datos originales de cada escena antes de añadir ruido."}
 
@@ -98,10 +104,6 @@ En OpenCV una imagen es un `numpy.ndarray` de tipo `uint8` con forma:
 - Gris: `(H, W)` — alto × ancho.
 - Color: `(H, W, 3)` — alto × ancho × canales, almacenada en orden **BGR** (no RGB).
 
-Cada casilla es un píxel: guarda un valor en gris o tres en color. Multiplica alto × ancho × canales para hallar cuántos valores guarda la imagen. ¿Cuántos bytes ocuparían esos valores en float32?
-
-![Elaboración propia a partir de [NumPy: ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html). [Descargar para Excalidraw](../../images/diagrams/sesion1/matriz-y-memoria.excalidraw){download="matriz-y-memoria.excalidraw"}](../../images/diagrams/sesion1/matriz-y-memoria.svg){fig-alt="¿Qué hay en la posición [fila 1, columna 2]?; Imagen gris; 2 ejes: alto × ancho; Imagen de color; 3 ejes: alto × ancho × 3; Un píxel BGR; 3 valores; 3 bytes en uint8"}
-
 ```python
 import cv2
 import numpy as np
@@ -111,17 +113,21 @@ print(img_bgr.shape, img_bgr.dtype)               # (120, 200, 3) uint8
 print("Bytes:", img_bgr.nbytes)                    # 120*200*3 = 72 000 bytes
 ```
 
+Cada casilla es un píxel: guarda un valor en gris o tres en color. Multiplica alto × ancho × canales para hallar cuántos valores guarda la imagen. ¿Cuántos bytes ocuparían esos valores en float32?
+
+![Elaboración propia a partir de [NumPy: ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html). [Descargar para Excalidraw](../../images/diagrams/sesion1/matriz-y-memoria.excalidraw){download="matriz-y-memoria.excalidraw"}](../../images/diagrams/sesion1/matriz-y-memoria.svg){fig-alt="¿Qué hay en la posición [fila 1, columna 2]?; Imagen gris; 2 ejes: alto × ancho; Imagen de color; 3 ejes: alto × ancho × 3; Un píxel BGR; 3 valores; 3 bytes en uint8"}
+
 **Resolución** es el número de píxeles en ancho × alto (por ejemplo, 1920 × 1080). Una imagen de 1920 × 1080 RGB de 8 bits ocupa $1920 \times 1080 \times 3 = 6\,220\,800$ bytes ≈ 5,93 MiB en memoria. El tamaño de un tensor denso se calcula con esta cuenta: *alto × ancho × canales × bytes por elemento*. Cuando un tensor se pasa a `float32`, cada elemento pasa de 1 byte a 4 bytes: multiplica por cuatro.
 
 Un detalle crítico de OpenCV: `cv2.imread()` devuelve **BGR** al leer en color con la opción predeterminada. Si entregas ese arreglo a Matplotlib o a un modelo que espera RGB, obtendrás colores incorrectos sin ningún error visible. La conversión es explícita:
 
-Matplotlib interpreta la terna como rojo, verde y azul en ese orden. Intercambia el primer y último canal antes de mostrar; cambiar el orden no mueve el píxel. ¿Por qué un píxel verde no delata este error?
-
-![Elaboración propia a partir de [OpenCV: conversiones de color](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion1/orden-de-canales.excalidraw){download="orden-de-canales.excalidraw"}](../../images/diagrams/sesion1/orden-de-canales.svg){fig-alt="¿Por qué un píxel rojo puede verse azul?; Arreglo BGR; (0, 0, 255); Leído como RGB; Azul: 255 queda en B; Tras BGR → RGB; Rojo: (255, 0, 0)"}
-
 ```python
 rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 ```
+
+Matplotlib interpreta la terna como rojo, verde y azul en ese orden. Intercambia el primer y último canal antes de mostrar; cambiar el orden no mueve el píxel. ¿Por qué un píxel verde no delata este error?
+
+![Elaboración propia a partir de [OpenCV: conversiones de color](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion1/orden-de-canales.excalidraw){download="orden-de-canales.excalidraw"}](../../images/diagrams/sesion1/orden-de-canales.svg){fig-alt="¿Por qué un píxel rojo puede verse azul?; Arreglo BGR; (0, 0, 255); Leído como RGB; Azul: 255 queda en B; Tras BGR → RGB; Rojo: (255, 0, 0)"}
 
 ### 1.3 Espacios de color: RGB, HSV y escala de grises
 
@@ -238,11 +244,11 @@ Cada píxel pasa a blanco si supera el corte y a negro si no. Otsu busca el cort
 
 ![Elaboración propia a partir de [OpenCV: umbralización](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_thresholding/py_thresholding.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/mapa-de-umbrales.excalidraw){download="mapa-de-umbrales.excalidraw"}](../../images/diagrams/sesion1/mapa-de-umbrales.svg){fig-alt="¿Quién elige el valor de corte?; Gris → máscara de 0 y 255; Yo fijo un corte; Mismo T en toda la imagen; Otsu estima un corte; Separa dos grupos globales; Cada zona tiene su corte; Adaptativo: regla local"}
 
+Para reproducirlo, [descarga la escena](../../images/diagrams/sesion1/pulpos.png){download="pulpos.png"} y súbela a Colab. Lee la imagen con `img = cv2.imread("pulpos.png")`, conviértela con `gris = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)` y aplica `_, mascara = cv2.threshold(gris, 150, 255, cv2.THRESH_BINARY_INV)`.
+
 **¿Por qué las pupilas se vuelven blancas?** En la imagen de los pulpos, las pupilas son oscuras y los reflejos son claros. Antes de mirar la máscara, intenta predecir qué pasará con la sombra del fondo.
 
 ![Elaboración propia. Escena 3D y máscara calculada con [OpenCV: umbralización inversa](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_thresholding/py_thresholding.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/gem-foco-umbral.excalidraw){download="gem-foco-umbral.excalidraw"}](../../images/diagrams/sesion1/gem-foco-umbral.svg){fig-alt="Foco compara dos pulpos de juguete en color, en gris y en una máscara inversa. Las pupilas oscuras se ven blancas y sus reflejos claros se ven negros."}
-
-Para reproducirlo, [descarga la escena](../../images/diagrams/sesion1/pulpos.png){download="pulpos.png"} y súbela a Colab. Lee la imagen con `img = cv2.imread("pulpos.png")`, conviértela con `gris = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)` y aplica `_, mascara = cv2.threshold(gris, 150, 255, cv2.THRESH_BINARY_INV)`.
 
 Con el umbral inverso, **150 todavía se convierte en blanco (255), pero 151 ya se convierte en negro (0)**. La franja oscura del fondo también queda blanca: el algoritmo distingue intensidades, no reconoce pulpos.
 
@@ -276,10 +282,6 @@ El objetivo es construir, paso a paso, un pipeline que **cuente figuras** en una
 
 ### Paso 1 — Crear una imagen sintética e inspeccionarla
 
-Con shape, dtype, mínimo, máximo y bytes puedes revisar la matriz antes de verla. Las figuras valen 255 en los tres canales. ¿Por qué las figuras blancas se ven igual al convertirlas a RGB?
-
-![Elaboración propia a partir de [NumPy: ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html). [Descargar para Excalidraw](../../images/diagrams/sesion1/escena-sintetica.excalidraw){download="escena-sintetica.excalidraw"}](../../images/diagrams/sesion1/escena-sintetica.svg){fig-alt="¿Cómo pasa la escena de una matriz a un dibujo?; Crear el fondo; 300 × 420 × 3, valor 30; Dibujar en BGR; Dos círculos, caja y triángulo; Mostrar en RGB; Misma geometría"}
-
 ```python
 import cv2
 import numpy as np
@@ -305,13 +307,13 @@ plt.axis("off")
 plt.show()
 ```
 
+Con shape, dtype, mínimo, máximo y bytes puedes revisar la matriz antes de verla. Las figuras valen 255 en los tres canales. ¿Por qué las figuras blancas se ven igual al convertirlas a RGB?
+
+![Elaboración propia a partir de [NumPy: ndarray](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html). [Descargar para Excalidraw](../../images/diagrams/sesion1/escena-sintetica.excalidraw){download="escena-sintetica.excalidraw"}](../../images/diagrams/sesion1/escena-sintetica.svg){fig-alt="¿Cómo pasa la escena de una matriz a un dibujo?; Crear el fondo; 300 × 420 × 3, valor 30; Dibujar en BGR; Dos círculos, caja y triángulo; Mostrar en RGB; Misma geometría"}
+
 **Observa:** aunque la imagen se creó con colores etiquetados como `(255, 255, 255)`, la variable `img` está en orden BGR; por eso se convierte a RGB antes de mostrarla con Matplotlib. Los colores aquí son grises/neutros, pero el hábito de convertir conviene desde el día uno.
 
 ### Paso 2 — Espacios de color y canales
-
-La primera escena no tiene color saturado: H no identifica un color útil allí. En la segunda, el píxel rojo da H = 0 y otros rojos quedan cerca de 179, al otro lado del salto del círculo. ¿Basta un solo intervalo para cubrir ambos lados?
-
-![Elaboración propia a partir de [OpenCV: conversiones de color](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion1/planos-y-rojo.excalidraw){download="planos-y-rojo.excalidraw"}](../../images/diagrams/sesion1/planos-y-rojo.svg){fig-alt="¿Qué dicen los planos H, S y V sobre tus figuras?; Gris y V; Las figuras blancas resaltan; Saturación de la escena; S = 0 en tonos neutros; Centro rojo de la prueba; HSV = (0, 255, 255)"}
 
 ```python
 gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
@@ -333,13 +335,13 @@ hsv_c = cv2.cvtColor(color_img, cv2.COLOR_BGR2HSV)
 print("Valor HSV del centro rojo (H, S, V):", hsv_c[60, 60])
 ```
 
+La primera escena no tiene color saturado: H no identifica un color útil allí. En la segunda, el píxel rojo da H = 0 y otros rojos quedan cerca de 179, al otro lado del salto del círculo. ¿Basta un solo intervalo para cubrir ambos lados?
+
+![Elaboración propia a partir de [OpenCV: conversiones de color](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion1/planos-y-rojo.excalidraw){download="planos-y-rojo.excalidraw"}](../../images/diagrams/sesion1/planos-y-rojo.svg){fig-alt="¿Qué dicen los planos H, S y V sobre tus figuras?; Gris y V; Las figuras blancas resaltan; Saturación de la escena; S = 0 en tonos neutros; Centro rojo de la prueba; HSV = (0, 255, 255)"}
+
 **Observa:** el rojo puro da `H = 0`. Los tonos cercanos al rojo pueden quedar a ambos lados del salto entre 179 y 0. Por eso los rangos de rojo suelen definirse con dos intervalos: `H ∈ [0, 10] ∪ [170, 179]`.
 
 ### Paso 3 — Transformaciones geométricas
-
-La traslación y el giro conservan el tamaño del marco. La reducción con AREA combina datos; al volver a ampliar, NEAREST copia vecinos y CUBIC estima una transición. ¿En qué ampliación esperas ver más escalones?
-
-![Elaboración propia a partir de [OpenCV: transformaciones geométricas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_geometric_transformations/py_geometric_transformations.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/giro-y-reescalado.excalidraw){download="giro-y-reescalado.excalidraw"}](../../images/diagrams/sesion1/giro-y-reescalado.svg){fig-alt="¿Qué queda dentro del mismo marco al transformar?; Desplazar (30, 20); Refleja en el borde; Girar 20° y reducir; Escala 0,9; relleno 30; Reducir y ampliar; AREA → NEAREST o CUBIC"}
 
 ```python
 h, w = img.shape[:2]
@@ -365,15 +367,15 @@ for ax, im, title in zip(axes, [translated, rotated, near, cubic],
 plt.show()
 ```
 
+La traslación y el giro conservan el tamaño del marco. La reducción con AREA combina datos; al volver a ampliar, NEAREST copia vecinos y CUBIC estima una transición. ¿En qué ampliación esperas ver más escalones?
+
+![Elaboración propia a partir de [OpenCV: transformaciones geométricas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_geometric_transformations/py_geometric_transformations.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/giro-y-reescalado.excalidraw){download="giro-y-reescalado.excalidraw"}](../../images/diagrams/sesion1/giro-y-reescalado.svg){fig-alt="¿Qué queda dentro del mismo marco al transformar?; Desplazar (30, 20); Refleja en el borde; Girar 20° y reducir; Escala 0,9; relleno 30; Reducir y ampliar; AREA → NEAREST o CUBIC"}
+
 **Pregunta de reflexión:** ¿por qué `INTER_AREA` es preferible al reducir una imagen y `INTER_NEAREST` produce escalones al ampliar? Anota tu respuesta para la puesta en común.
 
 #### Recorte frente a rectificación de perspectiva
 
 Un recorte selecciona filas y columnas: reduce la región visible, pero deja inclinada la etiqueta. Para verla de frente, marca cuatro esquinas conocidas en el orden superior izquierda, superior derecha, inferior derecha e inferior izquierda, y hazles corresponder las esquinas de un rectángulo. En la Sesión 2 estimarás las correspondencias cuando no conozcas de antemano esas esquinas.
-
-El recorte solo quita lo de alrededor. getPerspectiveTransform empareja las cuatro esquinas por orden y warpPerspective cambia la forma. Compara las esquinas proyectadas con las de destino: ¿qué observarías si dos puntos estuvieran intercambiados?
-
-![Elaboración propia a partir de [OpenCV: transformaciones geométricas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_geometric_transformations/py_geometric_transformations.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/recortar-o-rectificar.excalidraw){download="recortar-o-rectificar.excalidraw"}](../../images/diagrams/sesion1/recortar-o-rectificar.svg){fig-alt="¿Basta con seleccionar las filas y columnas de la etiqueta?; Origen: (x, y); x; y; Marca cuatro esquinas; Recorte: [fila, columna]; 65 × 91; sigue inclinada; Warp proyectivo; 50 × 80; vista de frente"}
 
 ```python
 # Recorte y rectificación de una etiqueta
@@ -398,13 +400,13 @@ print("Etiqueta rectificada (filas, columnas):", rectified.shape)
 print("Esquinas proyectadas (x, y):", np.round(projected, 2))
 ```
 
+El recorte solo quita lo de alrededor. getPerspectiveTransform empareja las cuatro esquinas por orden y warpPerspective cambia la forma. Compara las esquinas proyectadas con las de destino: ¿qué observarías si dos puntos estuvieran intercambiados?
+
+![Elaboración propia a partir de [OpenCV: transformaciones geométricas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_geometric_transformations/py_geometric_transformations.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/recortar-o-rectificar.excalidraw){download="recortar-o-rectificar.excalidraw"}](../../images/diagrams/sesion1/recortar-o-rectificar.svg){fig-alt="¿Basta con seleccionar las filas y columnas de la etiqueta?; Origen: (x, y); x; y; Marca cuatro esquinas; Recorte: [fila, columna]; 65 × 91; sigue inclinada; Warp proyectivo; 50 × 80; vista de frente"}
+
 **Comprueba:** el recorte mide 65 × 91 píxeles y sus lados no se alinean con la etiqueta. En cambio, la salida rectificada mide 50 × 80 y las esquinas proyectadas coinciden con las del rectángulo. Si intercambias dos esquinas en el origen, ¿qué cambia en la imagen de salida y por qué?
 
 ### Paso 4 — Ruido y filtros
-
-La semilla repite el ensayo. Para Gauss se suma en flotante y se recortan los valores a 0–255; sal y pimienta pone píxeles completos en 0 o 255. El MAE usa diferencias absolutas: ¿qué ocurriría si las diferencias de signo contrario se cancelaran?
-
-![Elaboración propia a partir de [OpenCV: filtrado de imágenes](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion1/ruido-y-error.excalidraw){download="ruido-y-error.excalidraw"}](../../images/diagrams/sesion1/ruido-y-error.svg){fig-alt="¿Cómo sabes si el filtro acerca la imagen a la original?; Añadir ruido con semilla; Gauss σ = 25 o impulsos; Filtrar según el ruido; Gauss, bilateral o mediana; Restar imagen limpia; MAE: media de |diferencias|"}
 
 ```python
 rng = np.random.default_rng(42)
@@ -432,13 +434,13 @@ print(f"Ruido gaussiano -> MAE sin filtrar {mae(noisy, img):.2f} | "
 print(f"Sal y pimienta -> MAE sin filtrar {mae(sp, img):.2f} | mediana {mae(median, img):.2f}")
 ```
 
+La semilla repite el ensayo. Para Gauss se suma en flotante y se recortan los valores a 0–255; sal y pimienta pone píxeles completos en 0 o 255. El MAE usa diferencias absolutas: ¿qué ocurriría si las diferencias de signo contrario se cancelaran?
+
+![Elaboración propia a partir de [OpenCV: filtrado de imágenes](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../../images/diagrams/sesion1/ruido-y-error.excalidraw){download="ruido-y-error.excalidraw"}](../../images/diagrams/sesion1/ruido-y-error.svg){fig-alt="¿Cómo sabes si el filtro acerca la imagen a la original?; Añadir ruido con semilla; Gauss σ = 25 o impulsos; Filtrar según el ruido; Gauss, bilateral o mediana; Restar imagen limpia; MAE: media de |diferencias|"}
+
 **Observa:** el filtro gaussiano reduce el MAE del ruido gaussiano, pero un filtro de mediana es muy superior contra sal y pimienta. **No existe el filtro universal**: la elección depende del modelo de ruido.
 
 ### Paso 5 — Histograma y mejora de contraste
-
-El primer paso acerca los tonos; los otros dos procesan la versión gris. Las barras ilustran el caso de dos tonos dominantes, no una medición de la salida de CLAHE. ¿Qué parte compararías si casi todo el fondo se ve uniforme?
-
-![Elaboración propia a partir de [OpenCV: ecualización y CLAHE](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_histograms/py_histogram_equalization/py_histogram_equalization.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/comprimir-y-ecualizar.excalidraw){download="comprimir-y-ecualizar.excalidraw"}](../../images/diagrams/sesion1/comprimir-y-ecualizar.svg){fig-alt="¿Qué paso crea el contraste bajo y cuáles lo ajustan?; Comprimir; Multiplica por 0,2 y suma 110; Ecualizar en gris; Un ajuste para toda la imagen; CLAHE en gris; Cuadrícula de zonas 8 × 8"}
 
 ```python
 # Comprimir las intensidades a un intervalo de 51 niveles
@@ -455,11 +457,11 @@ for ax in axes: ax.axis("off")
 plt.show()
 ```
 
+El primer paso acerca los tonos; los otros dos procesan la versión gris. Las barras ilustran el caso de dos tonos dominantes, no una medición de la salida de CLAHE. ¿Qué parte compararías si casi todo el fondo se ve uniforme?
+
+![Elaboración propia a partir de [OpenCV: ecualización y CLAHE](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_histograms/py_histogram_equalization/py_histogram_equalization.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/comprimir-y-ecualizar.excalidraw){download="comprimir-y-ecualizar.excalidraw"}](../../images/diagrams/sesion1/comprimir-y-ecualizar.svg){fig-alt="¿Qué paso crea el contraste bajo y cuáles lo ajustan?; Comprimir; Multiplica por 0,2 y suma 110; Ecualizar en gris; Un ajuste para toda la imagen; CLAHE en gris; Cuadrícula de zonas 8 × 8"}
+
 ### Paso 6 — Umbralización Otsu + morfología + conteo
-
-Compara los contornos de la máscara cruda y de la limpia. Una caja conserva solo los límites extremos de una figura aceptada; el área de corte es la de su contorno. ¿Puede cambiar la silueta sin cambiar el número de cajas?
-
-![Elaboración propia a partir de [OpenCV: contornos, área y cajas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contour_features/py_contour_features.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/de-otsu-a-cuatro-cajas.excalidraw){download="de-otsu-a-cuatro-cajas.excalidraw"}](../../images/diagrams/sesion1/de-otsu-a-cuatro-cajas.svg){fig-alt="¿Qué se cuenta antes y después de limpiar la máscara?; Preparar y cortar; Ruido → gris → Gauss → Otsu; Limpiar; Apertura y cierre (5 × 5); Medir y dibujar; Contorno externo ≥ 300 px²"}
 
 ```python
 # Añadir ruido leve con una semilla propia para poder repetir esta celda
@@ -492,6 +494,10 @@ for c in contours_clean:
         cv2.rectangle(vis, (x, y), (x + bw - 1, y + bh - 1), (0, 255, 0), 2)
 plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)); plt.axis("off"); plt.show()
 ```
+
+Compara los contornos de la máscara cruda y de la limpia. Una caja conserva solo los límites extremos de una figura aceptada; el área de corte es la de su contorno. ¿Puede cambiar la silueta sin cambiar el número de cajas?
+
+![Elaboración propia a partir de [OpenCV: contornos, área y cajas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contour_features/py_contour_features.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/de-otsu-a-cuatro-cajas.excalidraw){download="de-otsu-a-cuatro-cajas.excalidraw"}](../../images/diagrams/sesion1/de-otsu-a-cuatro-cajas.svg){fig-alt="¿Qué se cuenta antes y después de limpiar la máscara?; Preparar y cortar; Ruido → gris → Gauss → Otsu; Limpiar; Apertura y cierre (5 × 5); Medir y dibujar; Contorno externo ≥ 300 px²"}
 
 **Resultado esperado:** la imagen tiene **4 objetos** (dos círculos, un rectángulo y un triángulo). Con esta semilla, Otsu ya separa las cuatro figuras: la apertura puede suavizar las siluetas sin cambiar el conteo. Compara las máscaras con kernels `(3, 3)` y `(11, 11)`. Prueba después una apertura con `(65, 65)`, más grande que el círculo pequeño: comprueba qué figuras se pierden.
 

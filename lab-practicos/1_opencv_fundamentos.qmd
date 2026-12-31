@@ -17,6 +17,8 @@ draft: false
 
 - [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/lab01_submission.ipynb)
 
+La indicación «verifica tamaño y alineación» se aplica antes de calcular IoU o Dice. Dos máscaras de igual tamaño pueden estar desplazadas.
+
 ![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/lab01_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/lupa-lab01-submission.excalidraw){download="lupa-lab01-submission.excalidraw"}](../images/diagrams/1_opencv_fundamentos/lupa-lab01-submission.svg){fig-alt="Lab 1 · ¿Coinciden la imagen y su referencia? En la lupa: verifica tamaño y alineación. Comprueba que cada píxel corresponda al mismo lugar en las dos imágenes."}
 
 
@@ -52,10 +54,6 @@ Para practicar con Smarties y el retrato docente, conserva las rutas de ejemplo 
 ![Foto de muestra [Smarties, OpenCV 4.10.0](https://github.com/opencv/opencv/blob/4.10.0/samples/data/smarties.png), sin modificaciones; [licencia Apache 2.0 del repositorio](https://github.com/opencv/opencv/blob/4.10.0/LICENSE).](https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/smarties.png){width=320 fig-alt="Dulces de varios colores sobre fondo claro; algunos se tocan y otros quedan cortados por el borde."}
 
 Usa [Smarties de OpenCV 4.10.0](https://github.com/opencv/opencv/blob/4.10.0/samples/data/smarties.png). Observa qué dulces se tocan y cuáles quedan cortados por el borde. La celda guarda la imagen elegida en `lab1_copia.png` y el control de dos figuras en `lab1_control.png`. Estos archivos de práctica se regeneran al ejecutar la celda.
-
-Ambas rutas guardan y recargan un PNG. El programa imprime forma, tipo y extremos tras verificar que no cambiaron los píxeles. Solo se convierte a RGB para mostrar. Si la lectura devuelve None, ¿qué revisarías antes de seguir?
-
-![Elaboración propia a partir de [OpenCV: lectura y escritura](https://github.com/opencv/opencv/blob/4.10.0/modules/imgcodecs/include/opencv2/imgcodecs.hpp). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/smarties-y-respaldo.excalidraw){download="smarties-y-respaldo.excalidraw"}](../images/diagrams/1_opencv_fundamentos/smarties-y-respaldo.svg){fig-alt="¿Qué archivo sigue el laboratorio si falla la descarga?; ¿La descarga terminó con OK?; Sí: Smarties; Lee el PNG de OpenCV; No: control de dos figuras; Usa el PNG sintético"}
 
 ```python
 # Entrada: descarga automática en Colab y respaldo sin conexión.
@@ -120,15 +118,15 @@ def mostrar(paneles, columnas=4):
 mostrar([("PNG recargado, mostrado en RGB", img_bgr)])
 ```
 
+Ambas rutas guardan y recargan un PNG. El programa imprime forma, tipo y extremos tras verificar que no cambiaron los píxeles. Solo se convierte a RGB para mostrar. Si la lectura devuelve None, ¿qué revisarías antes de seguir?
+
+![Elaboración propia a partir de [OpenCV: lectura y escritura](https://github.com/opencv/opencv/blob/4.10.0/modules/imgcodecs/include/opencv2/imgcodecs.hpp). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/smarties-y-respaldo.excalidraw){download="smarties-y-respaldo.excalidraw"}](../images/diagrams/1_opencv_fundamentos/smarties-y-respaldo.svg){fig-alt="¿Qué archivo sigue el laboratorio si falla la descarga?; ¿La descarga terminó con OK?; Sí: Smarties; Lee el PNG de OpenCV; No: control de dos figuras; Usa el PNG sintético"}
+
 **Comprueba y responde:** espera `shape=(356, 413, 3)` en Smarties o `(300, 400, 3)` en el respaldo, ambos `uint8`. ¿Qué representan esos tres ejes? Si entregas la matriz BGR directamente a Matplotlib, ¿qué ocurrirá con los colores de los objetos?
 
 ## Paso 2 — Espacios de color
 
 Inspecciona RGB, gris, matiz (H) y saturación (S); el canal V de HSV representa el valor o brillo. Después compara dos rangos fijos, uno en HSV y otro en BGR, que buscan tonos azules, aunque sus máscaras no necesariamente coinciden. La segunda imagen conserva el 65 % de la intensidad original en cada canal: es un cambio uniforme, no una sombra real. No reajustes los rangos entre ambas imágenes.
-
-Este ejemplo usa el azul del círculo de control. Se muestran RGB, gris, H y S con sus escalas; luego se comparan máscara y número de píxeles. Oscurecer uniformemente puede conservar el tono, pero ¿qué pasaría si V bajara de 80?
-
-![Elaboración propia a partir de [OpenCV: rangos de color con inRange](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/threshold_inRange/threshold_inRange.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/azul-en-dos-espacios.excalidraw){download="azul-en-dos-espacios.excalidraw"}](../images/diagrams/1_opencv_fundamentos/azul-en-dos-espacios.svg){fig-alt="¿El mismo azul pasa ambos filtros con menos luz?; Píxel original en BGR; (200, 90, 40); Al 65 %: rango HSV; H ≈ 112; V = 130: pasa; Al 65 %: rango BGR; B = 130 < 170: no pasa"}
 
 ```python
 # Espacios de color: separa matiz, saturación e intensidad.
@@ -170,15 +168,15 @@ mostrar([("HSV original", mask_blue), ("HSV oscura", mask_blue_oscura),
          ("BGR original", bgr_normal), ("BGR oscura", bgr_oscura)])
 ```
 
+Este ejemplo usa el azul del círculo de control. Se muestran RGB, gris, H y S con sus escalas; luego se comparan máscara y número de píxeles. Oscurecer uniformemente puede conservar el tono, pero ¿qué pasaría si V bajara de 80?
+
+![Elaboración propia a partir de [OpenCV: rangos de color con inRange](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/threshold_inRange/threshold_inRange.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/azul-en-dos-espacios.excalidraw){download="azul-en-dos-espacios.excalidraw"}](../images/diagrams/1_opencv_fundamentos/azul-en-dos-espacios.svg){fig-alt="¿El mismo azul pasa ambos filtros con menos luz?; Píxel original en BGR; (200, 90, 40); Al 65 %: rango HSV; H ≈ 112; V = 130: pasa; Al 65 %: rango BGR; B = 130 < 170: no pasa"}
+
 **Comprueba y responde:** anota los conteos antes y después. ¿Qué máscara conserva más de sus píxeles azules iniciales? Compara también su posición. Oscurece más la imagen y repite: ¿cuándo deja de pasar el límite inferior de V? Usa tus resultados para explicar por qué HSV puede ser más estable en este caso, sin afirmar que siempre lo sea. ¿Qué representación elegirías para aislar un color y cuál para separar por intensidad?
 
 ## Paso 3 — Transformaciones geométricas
 
 Reduce cada dimensión a un cuarto con tres interpolaciones y observa los bordes. Gira 30° con un lienzo ampliado: se estiman las dimensiones a partir de seno y coseno, se redondean hacia arriba y se desplaza la matriz para centrar la imagen. Contrasta con la traslación, que conserva el lienzo, y con el volteo y el recorte.
-
-Para girar, seno y coseno dan un marco que se redondea hacia arriba; después se alinean los centros. Trasladar puede sacar píxeles del marco; voltear cambia izquierda y derecha sin descartarlos. ¿Cuál es la diferencia entre el tamaño (ancho, alto) y los ejes de shape?
-
-![Elaboración propia a partir de [OpenCV: transformaciones geométricas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_geometric_transformations/py_geometric_transformations.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/lienzo-y-rejilla.excalidraw){download="lienzo-y-rejilla.excalidraw"}](../images/diagrams/1_opencv_fundamentos/lienzo-y-rejilla.svg){fig-alt="¿Qué operaciones cambian el lienzo o pierden partes?; Reducir a un cuarto; Vecino, lineal y cúbica; Girar 30°; Marco mayor y centrado; Trasladar / voltear; Mismo marco, otro lugar; Recortar; Filas y columnas"}
 
 ```python
 # Geometría: OpenCV recibe tamaños (ancho, alto).
@@ -214,15 +212,15 @@ mostrar(escaladas, columnas=3)
 mostrar([("Rotación", rotada), ("Traslación", trasladada), ("Volteo", volteada), ("Recorte", roi)])
 ```
 
+Para girar, seno y coseno dan un marco que se redondea hacia arriba; después se alinean los centros. Trasladar puede sacar píxeles del marco; voltear cambia izquierda y derecha sin descartarlos. ¿Cuál es la diferencia entre el tamaño (ancho, alto) y los ejes de shape?
+
+![Elaboración propia a partir de [OpenCV: transformaciones geométricas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_geometric_transformations/py_geometric_transformations.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/lienzo-y-rejilla.excalidraw){download="lienzo-y-rejilla.excalidraw"}](../images/diagrams/1_opencv_fundamentos/lienzo-y-rejilla.svg){fig-alt="¿Qué operaciones cambian el lienzo o pierden partes?; Reducir a un cuarto; Vecino, lineal y cúbica; Girar 30°; Marco mayor y centrado; Trasladar / voltear; Mismo marco, otro lugar; Recortar; Filas y columnas"}
+
 **Comprueba y responde:** compara el tamaño impreso antes y después del giro (ancho×alto). ¿Por qué no basta con usar la matriz de rotación sobre el lienzo original? ¿Qué detalles se pierden al trasladar y por qué? Compara los bordes de las tres reducciones: ¿qué interpolación usarías para una máscara con etiquetas discretas, y por qué?
 
 ## Paso 4 — Ruido, filtrado y realce
 
 La semilla fija permite repetir el ensayo. En cada fila, Gauss, mediana y bilateral reciben exactamente la misma imagen ruidosa. Usa la imagen limpia como referencia y compara también los paneles: la mediana puede eliminar impulsos aislados, el gaussiano suaviza variaciones locales y el bilateral pondera tanto distancia espacial como diferencia de intensidad.
-
-En cada ensayo, Gauss, mediana y bilateral parten de la misma matriz ruidosa. El realce usa la salida gaussiana del caso σ = 25. La varianza mide cambios fuertes, incluso si vienen de ruido. ¿Qué borde o mota buscarías para interpretar un aumento?
-
-![Elaboración propia a partir de [OpenCV: filtrado de imágenes](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/comparar-ruido-y-realce.excalidraw){download="comparar-ruido-y-realce.excalidraw"}](../images/diagrams/1_opencv_fundamentos/comparar-ruido-y-realce.svg){fig-alt="¿Cómo comparas filtros sin cambiar el ruido de partida?; Ensayos repetibles; 3 niveles Gauss + 2 impulsos; Medir cada variante; Gris → Laplaciano → varianza; Realzar tras suavizar; 0   −1    0; −1    5   −1; 0   −1    0; Centro 5; vecinos −1"}
 
 ```python
 # Filtrado: usa la misma entrada ruidosa para todos los filtros de cada fila.
@@ -283,15 +281,15 @@ print(f"Realce OK: varianza antes={nitidez(suavizada):.1f}, después={nitidez(re
 mostrar([("Suavizada", suavizada), ("Realzada", realzada)], columnas=2)
 ```
 
+En cada ensayo, Gauss, mediana y bilateral parten de la misma matriz ruidosa. El realce usa la salida gaussiana del caso σ = 25. La varianza mide cambios fuertes, incluso si vienen de ruido. ¿Qué borde o mota buscarías para interpretar un aumento?
+
+![Elaboración propia a partir de [OpenCV: filtrado de imágenes](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/comparar-ruido-y-realce.excalidraw){download="comparar-ruido-y-realce.excalidraw"}](../images/diagrams/1_opencv_fundamentos/comparar-ruido-y-realce.svg){fig-alt="¿Cómo comparas filtros sin cambiar el ruido de partida?; Ensayos repetibles; 3 niveles Gauss + 2 impulsos; Medir cada variante; Gris → Laplaciano → varianza; Realzar tras suavizar; 0   −1    0; −1    5   −1; 0   −1    0; Centro 5; vecinos −1"}
+
 **Comprueba y responde:** ¿qué filtro elimina mejor los puntos de sal y pimienta sin borrar el contorno? ¿Cuál prefieres con ruido gaussiano y cómo cambia tu respuesta al aumentar σ? Una varianza alta del Laplaciano puede deberse tanto a bordes como a ruido; una baja puede indicar que se borraron detalles. ¿Qué aspecto de los paneles apoya o contradice el orden numérico? Tras el realce, compara con la imagen suavizada: ¿se reforzó el borde, el ruido residual o ambos?
 
 ## Paso 5 — Umbralización y morfología
 
 Compara el corte global fijo, Otsu (un corte global estimado de la imagen) y el adaptativo (un corte por vecindad). Los tres usan polaridad invertida: blanco para las figuras oscuras, negro para el fondo. La apertura quita detalles blancos pequeños; el cierre puede tapar huecos pequeños. En esta demostración, aplícalos **solo a Otsu**. El auxiliar de contornos maneja el retorno actual y el legado de OpenCV, y el conteo conserva solo contornos externos de al menos 200 px².
-
-Los tres cortes producen máscaras de 0 y 255; Otsu es la que se limpia. Se unifican las dos firmas de findContours antes de medir los contornos externos. ¿Qué caja esperas si dos figuras blancas se tocan y forman una sola región?
-
-![Elaboración propia a partir de [OpenCV: morfología](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_morphological_ops/py_morphological_ops.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/mascaras-y-contornos.excalidraw){download="mascaras-y-contornos.excalidraw"}](../images/diagrams/1_opencv_fundamentos/mascaras-y-contornos.svg){fig-alt="¿Por qué una máscara blanca no equivale a una lista de objetos?; Global / Otsu / local; Invertir: objetos en blanco; Limpiar solo Otsu; Apertura → cierre; Medir contornos; Caja y centro si área ≥ 200"}
 
 ```python
 # Segmentación: las figuras oscuras pasan a blanco y el fondo a negro.
@@ -369,6 +367,10 @@ mostrar(list(mascaras.items()), columnas=3)
 mostrar([("Otsu + morfología", mask_limpia), ("Cajas filtradas", dibujar_cajas(img_bgr, objetos_otsu))], columnas=2)
 ```
 
+Los tres cortes producen máscaras de 0 y 255; Otsu es la que se limpia. Se unifican las dos firmas de findContours antes de medir los contornos externos. ¿Qué caja esperas si dos figuras blancas se tocan y forman una sola región?
+
+![Elaboración propia a partir de [OpenCV: morfología](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_morphological_ops/py_morphological_ops.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/mascaras-y-contornos.excalidraw){download="mascaras-y-contornos.excalidraw"}](../images/diagrams/1_opencv_fundamentos/mascaras-y-contornos.svg){fig-alt="¿Por qué una máscara blanca no equivale a una lista de objetos?; Global / Otsu / local; Invertir: objetos en blanco; Limpiar solo Otsu; Apertura → cierre; Medir contornos; Caja y centro si área ≥ 200"}
+
 **Comprueba y responde:** el fondo debe ser negro. En Smarties, ¿una caja contiene varios dulces en contacto? ¿Qué ocurre con los más claros y los que tocan el borde? Solo el control tiene dos figuras conocidas. ¿Qué diferencias ves entre las tres máscaras brutas? ¿Qué cambiaría con una ventana adaptativa más pequeña o ante una sombra? ¿Cómo comprobarías si la apertura ha borrado un objeto pequeño en lugar de quitar ruido?
 
 ## Paso 6 — Medir la calidad de la segmentación
@@ -437,10 +439,6 @@ mostrar([("GT del control", gt), *mascaras_control.items()])
 
 Ejecuta una cadena reutilizable: carga, gris, suavizado, Otsu invertido, morfología y medición de contornos. Las cajas se expresan como `(x, y, ancho, alto)` y el área es la del contorno, no la de la caja. Este resultado es del pipeline completo; no lo confundas con el conteo ni con las métricas de las máscaras brutas del Paso 6.
 
-El pipeline valida un tamaño de ventana positivo e impar y un mínimo de área no negativo y finito. Antes de subir min_area, mira si la figura ya estaba ausente en la máscara; si sí, ¿puede el filtro de área recuperarla?
-
-![Elaboración propia a partir de [OpenCV: contornos, área y cajas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contour_features/py_contour_features.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/pipeline-del-archivo-al-informe.excalidraw){download="pipeline-del-archivo-al-informe.excalidraw"}](../images/diagrams/1_opencv_fundamentos/pipeline-del-archivo-al-informe.svg){fig-alt="¿En qué parte del pipeline desaparece un objeto?; Cargar y suavizar; Leer → gris → Gauss 5 × 5; Segmentar y limpiar; Otsu inverso → morfología; Medir y reportar; Cantidad, caja, área y centro"}
-
 ```python
 # Pipeline: carga, suaviza, segmenta y mide sin depender de variables de imagen globales.
 # Reutiliza los auxiliares de morfología y contornos del Paso 5.
@@ -486,6 +484,10 @@ if descargada:
     reportar_pipeline(img, mask, objetos, "Control sintético")
 ```
 
+El pipeline valida un tamaño de ventana positivo e impar y un mínimo de área no negativo y finito. Antes de subir min_area, mira si la figura ya estaba ausente en la máscara; si sí, ¿puede el filtro de área recuperarla?
+
+![Elaboración propia a partir de [OpenCV: contornos, área y cajas](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contour_features/py_contour_features.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/pipeline-del-archivo-al-informe.excalidraw){download="pipeline-del-archivo-al-informe.excalidraw"}](../images/diagrams/1_opencv_fundamentos/pipeline-del-archivo-al-informe.svg){fig-alt="¿En qué parte del pipeline desaparece un objeto?; Cargar y suavizar; Leer → gris → Gauss 5 × 5; Segmentar y limpiar; Otsu inverso → morfología; Medir y reportar; Cantidad, caja, área y centro"}
+
 **Comprueba y responde:** en el control debes obtener dos objetos válidos. Compara las cajas de Smarties con las del Paso 5: ¿qué cambió al suavizar antes de Otsu? ¿Qué pasaría si aumentas `min_area` por encima del área de la figura menor? ¿Cómo distinguirías que falta una detección por el filtro de área y no porque se perdió al umbralizar?
 
 ### Transferencia a una foto propia
@@ -497,10 +499,6 @@ En Colab, ejecuta esta celda sin cambiar las rutas. Si no está en el directorio
 **¿Qué detecta realmente el pipeline?** Otsu invertido selecciona regiones oscuras, no rostros. Observa si el cabello, la ropa y las sombras se unen en una misma caja. Compara el efecto del kernel de 5 × 5 en este retrato y en Smarties.
 
 **Para la entrega**, sustituye `statick.png` por el nombre de tu foto y `None` por el de tu GT. Sube ambos archivos a **Archivos** en Colab. Elige objetos oscuros separados sobre fondo claro; para la polaridad opuesta cambia a `THRESH_BINARY` en los tres métodos y el pipeline. Anota una máscara independiente de igual tamaño y alineación (fondo 0, objetos 255). El retrato no sustituye tu foto ni incluye una GT.
-
-El algoritmo busca regiones oscuras, no personas. Con una anotación binaria de esa misma foto, puedes comparar los tres umbrales brutos; sin anotación, detente en las máscaras y cajas. ¿Qué revisarías si las siluetas de la GT aparecen desplazadas?
-
-![Elaboración propia a partir de [OpenCV: umbralización](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_thresholding/py_thresholding.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/foto-con-o-sin-referencia.excalidraw){download="foto-con-o-sin-referencia.excalidraw"}](../images/diagrams/1_opencv_fundamentos/foto-con-o-sin-referencia.svg){fig-alt="¿Qué puedes informar cuando cambias de fotografía?; Foto propia (o retrato de prueba); Mirar la máscara; Sombras pueden unirse; Sin referencia propia; Solo máscaras y cajas; Con PNG anotado; Tabular IoU y Dice brutos"}
 
 ```python
 # Transferencia: reutiliza el pipeline en una fotografía sin asumir una GT.
@@ -539,6 +537,10 @@ else:
         assert gt_real.shape == mask_real.shape, "Revisa tamaño y alineación de la GT"
         tabla_umbrales(mascaras_reales, gt_real)
 ```
+
+El algoritmo busca regiones oscuras, no personas. Con una anotación binaria de esa misma foto, puedes comparar los tres umbrales brutos; sin anotación, detente en las máscaras y cajas. ¿Qué revisarías si las siluetas de la GT aparecen desplazadas?
+
+![Elaboración propia a partir de [OpenCV: umbralización](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_thresholding/py_thresholding.markdown). [Descargar para Excalidraw](../images/diagrams/1_opencv_fundamentos/foto-con-o-sin-referencia.excalidraw){download="foto-con-o-sin-referencia.excalidraw"}](../images/diagrams/1_opencv_fundamentos/foto-con-o-sin-referencia.svg){fig-alt="¿Qué puedes informar cuando cambias de fotografía?; Foto propia (o retrato de prueba); Mirar la máscara; Sombras pueden unirse; Sin referencia propia; Solo máscaras y cajas; Con PNG anotado; Tabular IoU y Dice brutos"}
 
 **Comprueba y responde:** ¿coinciden las cajas con los objetos anotados? ¿Qué método elegirías para la foto y por qué? Explica al menos una diferencia respecto del caso sintético con la tabla y las máscaras. Si faltan métricas, verifica que indicaste la ruta de la GT, que el PNG se puede leer y que cumple los requisitos de tamaño y valores.
 
