@@ -238,6 +238,15 @@ Cada píxel pasa a blanco si supera el corte y a negro si no. Otsu busca el cort
 
 ![Elaboración propia a partir de [OpenCV: umbralización](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_thresholding/py_thresholding.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/mapa-de-umbrales.excalidraw){download="mapa-de-umbrales.excalidraw"}](../../images/diagrams/sesion1/mapa-de-umbrales.svg){fig-alt="¿Quién elige el valor de corte?; Gris → máscara de 0 y 255; Yo fijo un corte; Mismo T en toda la imagen; Otsu estima un corte; Separa dos grupos globales; Cada zona tiene su corte; Adaptativo: regla local"}
 
+**¿Por qué las pupilas se vuelven blancas?** En la imagen de los pulpos, las pupilas son oscuras y los reflejos son claros. Antes de mirar la máscara, intenta predecir qué pasará con la sombra del fondo.
+
+![Elaboración propia. Escena 3D y máscara calculada con [OpenCV: umbralización inversa](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_thresholding/py_thresholding.markdown). [Descargar para Excalidraw](../../images/diagrams/sesion1/gem-foco-umbral.excalidraw){download="gem-foco-umbral.excalidraw"}](../../images/diagrams/sesion1/gem-foco-umbral.svg){fig-alt="Foco compara dos pulpos de juguete en color, en gris y en una máscara inversa. Las pupilas oscuras se ven blancas y sus reflejos claros se ven negros."}
+
+Para reproducirlo, [descarga la escena](../../images/diagrams/sesion1/pulpos.png){download="pulpos.png"} y súbela a Colab. Lee la imagen con `img = cv2.imread("pulpos.png")`, conviértela con `gris = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)` y aplica `_, mascara = cv2.threshold(gris, 150, 255, cv2.THRESH_BINARY_INV)`.
+
+Con el umbral inverso, **150 todavía se convierte en blanco (255), pero 151 ya se convierte en negro (0)**. La franja oscura del fondo también queda blanca: el algoritmo distingue intensidades, no reconoce pulpos.
+
+
 La **morfología matemática** opera sobre máscaras binarias usando un **elemento estructurante** (kernel de forma y tamaño, obtenido con `cv2.getStructuringElement`):
 
 | Operación | Efecto | Uso típico |
