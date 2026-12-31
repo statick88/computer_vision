@@ -72,6 +72,8 @@ La detección localiza *dónde* hay un objeto con una caja; la segmentación res
 
 Un punto sutil: en segmentación **de instancias**, dos vasos vecinos tienen máscaras separadas aunque ambos sean `vaso`; en **semántica**, ambos son simplemente parte de la mancha `vaso` y la red podría fusionarlos.
 
+![Elaboración propia a partir de [Kirillov et al. · Panoptic Segmentation](https://arxiv.org/abs/1801.00868). [Descargar para Excalidraw](../../images/diagrams/sesion9/vasos-y-mascaras.excalidraw){download="vasos-y-mascaras.excalidraw"}](../../images/diagrams/sesion9/vasos-y-mascaras.svg){fig-alt="Dos vasos contiguos comparten clase y color en semántica; en instancias tienen identificadores separados y en panóptica la mesa también se etiqueta."}
+
 ### 9.2 Pérdidas por píxel: entropía cruzada y Dice
 
 Por imagen, la red devuelve logits $z \in \mathbb{R}^{C \times H \times W}$ y la máscara contiene índices $y \in \{0,\dots,C-1\}^{H \times W}$. En `CrossEntropyLoss(weight=..., reduction="mean")`, la **entropía cruzada ponderada** es:
@@ -94,6 +96,8 @@ $$\text{Dice} = \frac{2|P \cap G|}{|P| + |G|}, \qquad \mathcal{L}_{\text{Dice}} 
 
 con $\epsilon$ una constante pequeña para evitar división por cero. Dice es robusto al desbalance porque se centra en la región positiva; la CE da gradientes más estables al inicio. Por eso es común combinar $\mathcal{L} = \mathcal{L}_{\text{CE}} + \lambda\,\mathcal{L}_{\text{Dice}}$.
 
+![Elaboración propia a partir de [PyTorch · CrossEntropyLoss](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html) y [Sudre et al. · Generalised Dice](https://arxiv.org/abs/1707.03237). [Descargar para Excalidraw](../../images/diagrams/sesion9/ce-contra-dice.excalidraw){download="ce-contra-dice.excalidraw"}](../../images/diagrams/sesion9/ce-contra-dice.svg){fig-alt="Una cuadrícula con 19 píxeles de fondo y uno de objeto ilustra el desbalance; dos máscaras desplazadas muestran qué intersección mide Dice."}
+
 ### 9.3 U-Net: codificador, decodificador y conexiones de salto
 
 La **U-Net** (Ronneberger et al., 2015) nació para segmentación biomédica con pocas imágenes etiquetadas y resolvió el problema resolución vs semántica con dos ideas:
@@ -112,6 +116,8 @@ Lo mismo vale para el ancho. Aquí cada eje sigue $96 \to 48 \to 24 \to 48 \to 9
 
 Una U-Net pequeña con `base = 16` canales y dos niveles de *pooling* tiene unos pocos cientos de miles de parámetros: suficientes para entender el flujo y entrenar en CPU.
 
+![Elaboración propia a partir de [Ronneberger et al. · U-Net](https://arxiv.org/abs/1505.04597). [Descargar para Excalidraw](../../images/diagrams/sesion9/unet-resolucion.excalidraw){download="unet-resolucion.excalidraw"}](../../images/diagrams/sesion9/unet-resolucion.svg){fig-alt="Dos reducciones llevan de 96 a 24 píxeles por eje; dos aumentos recuperan 96. Los saltos conectan niveles del mismo tamaño."}
+
 ### 9.4 DeepLab: convoluciones dilatadas y ASPP
 
 **DeepLab** (Chen et al.) evita perder resolución usando **convoluciones dilatadas** (*atrous*): un kernel $3 \times 3$ con tasa $r$ muestrea píxeles separados $r$ posiciones, ampliando el campo receptivo sin aumentar parámetros ni reducir resolución.
@@ -124,6 +130,8 @@ Campo receptivo efectivo de una convolución $k \times k$ con dilatación $r$: $
 
 El módulo **ASPP** (*Atrous Spatial Pyramid Pooling*) aplica en paralelo convoluciones con varias tasas (p. ej., $r = 1, 6, 12, 18$) más un *pooling* global y concatena las respuestas. Es útil cuando la escala de los objetos varía mucho. Versiones modernas: DeepLabv3+ añade un decodificador ligero.
 
+![Elaboración propia a partir de [Chen et al. · DeepLabv3](https://arxiv.org/abs/1706.05587) y [DeepLabv3+](https://arxiv.org/abs/1802.02611). [Descargar para Excalidraw](../../images/diagrams/sesion9/dilatacion-aspp.excalidraw){download="dilatacion-aspp.excalidraw"}](../../images/diagrams/sesion9/dilatacion-aspp.svg){fig-alt="Nueve muestras contiguas cubren 3 por 3 para tasa 1; nueve muestras espaciadas cubren 5 por 5 para tasa 2. ASPP concatena cuatro tasas y pooling global."}
+
 ### 9.5 Mask R-CNN: instancias sobre detección
 
 **Mask R-CNN** (He et al., 2017) extiende Faster R-CNN añadiendo una rama paralela a la de clasificación y regresión de cajas: predice una máscara binaria $28 \times 28$ para cada propuesta.
@@ -131,6 +139,8 @@ El módulo **ASPP** (*Atrous Spatial Pyramid Pooling*) aplica en paralelo convol
 - **RoIAlign** reemplaza a RoIPooling: interpola bilinealmente sin cuantizar para alinear correctamente la máscara con la región.
 - Cada instancia tiene caja, clase y máscara → resuelve segmentación de **instancias**.
 - Costo: más pesado que un detector de una etapa; para tiempo real se usan variantes como YOLO-seg.
+
+![Elaboración propia a partir de [He et al. · Mask R-CNN](https://arxiv.org/abs/1703.06870). [Descargar para Excalidraw](../../images/diagrams/sesion9/roi-y-mascara.excalidraw){download="roi-y-mascara.excalidraw"}](../../images/diagrams/sesion9/roi-y-mascara.svg){fig-alt="Una región sobre una rejilla se muestrea sin redondearla; de sus rasgos salen en paralelo clase, caja y máscara binaria 28 por 28."}
 
 ### 9.6 Modelos fundacionales: SAM y MobileSAM
 
@@ -140,6 +150,8 @@ El módulo **ASPP** (*Atrous Spatial Pyramid Pooling*) aplica en paralelo convol
 - **Cero-shot**: no requiere entrenamiento en tu dominio para segmentar objetos genéricos.
 - **MobileSAM** destila el codificador a un ViT-tiny y permite uso en CPU o dispositivos móviles.
 - **Limitaciones**: no asigna nombres de clase (segmenta "lo que señalas", no "qué es"); puede fallar en objetos muy pequeños o texturas médicas; la calidad depende del prompt; revisa la licencia antes de usarlo comercialmente.
+
+![Elaboración propia a partir de [Kirillov et al. · Segment Anything](https://arxiv.org/abs/2304.02643) y [Zhang et al. · MobileSAM](https://arxiv.org/abs/2306.12156). [Descargar para Excalidraw](../../images/diagrams/sesion9/sam-por-prompt.excalidraw){download="sam-por-prompt.excalidraw"}](../../images/diagrams/sesion9/sam-por-prompt.svg){fig-alt="La misma escena admite un punto, una caja o una máscara gruesa. El ViT reutiliza los rasgos de imagen y un decodificador devuelve la silueta señalada sin nombre de clase."}
 
 ### 9.7 Métricas de evaluación
 
@@ -159,6 +171,10 @@ Se reporta **por clase** y en promedio (macro), porque la clase minoritaria es l
 
 **Análisis de errores**: separa confusión entre clases (¿qué par se confunde?), falsos negativos (objetos omitidos), falsos positivos (manchas de fondo) y errores de borde (la máscara existe, pero no coincide). La matriz de confusión a nivel de píxel ayuda a cuantificar la primera.
 
+![Elaboración propia a partir de [Cheng et al. · Boundary IoU](https://arxiv.org/abs/2103.16562) y [COCO · Evaluación de máscaras](https://cocodataset.org/#detection-eval). [Descargar para Excalidraw](../../images/diagrams/sesion9/solapamiento-y-bordes.excalidraw){download="solapamiento-y-bordes.excalidraw"}](../../images/diagrams/sesion9/solapamiento-y-bordes.svg){fig-alt="Una máscara rectangular desplazada dos columnas muestra omisión, intersección y exceso. IoU usa la unión, Dice duplica la intersección; AP empareja máscaras por umbral."}
+
+![Elaboración propia a partir de [Kirillov et al. · Panoptic Segmentation](https://arxiv.org/abs/1801.00868) y [Cheng et al. · Boundary IoU](https://arxiv.org/abs/2103.16562). [Descargar para Excalidraw](../../images/diagrams/sesion9/fondo-y-clase-rara.excalidraw){download="fondo-y-clase-rara.excalidraw"}](../../images/diagrams/sesion9/fondo-y-clase-rara.svg){fig-alt="En 100 píxeles hay 90 de fondo, 8 de A y 2 de B. Predecir todo fondo acierta el 90 por ciento pero el IoU de A y de B vale cero."}
+
 ### 9.8 Aplicaciones y criterios de elección
 
 - **Medicina**: tumores, retinas, órganos (U-Net/DeepLab con datos escasos y anotadores expertos; validación rigurosa por paciente).
@@ -173,6 +189,8 @@ Criterios para elegir herramienta:
 3. ¿Pocos datos etiquetados en tu dominio? → *transfer learning* (encoder preentrenado) o SAM con prompts para acelerar etiquetado.
 4. ¿Sin tiempo de entrenamiento y objetos genéricos? → SAM/MobileSAM con prompts; descarta si necesitas clases semánticas específicas.
 5. ¿Presupuesto de latencia estricto? → modelos pequeños (U-Net base baja, MobileSAM, YOLO-seg-n) y resolución reducida.
+
+![Elaboración propia a partir de [Ronneberger et al. · U-Net](https://arxiv.org/abs/1505.04597) y [Chen et al. · DeepLabv3](https://arxiv.org/abs/1706.05587) y [DeepLabv3+](https://arxiv.org/abs/1802.02611) y [He et al. · Mask R-CNN](https://arxiv.org/abs/1703.06870) y [Kirillov et al. · Segment Anything](https://arxiv.org/abs/2304.02643) y [Zhang et al. · MobileSAM](https://arxiv.org/abs/2306.12156). [Descargar para Excalidraw](../../images/diagrams/sesion9/elegir-segun-escena.excalidraw){download="elegir-segun-escena.excalidraw"}](../../images/diagrams/sesion9/elegir-segun-escena.svg){fig-alt="Un corte médico, un mapa de parcelas, una pieza y una calle ilustran decisiones de anotación y latencia; los prompts aceleran anotación sin dar clases."}
 
 ---
 
@@ -228,6 +246,10 @@ xb, yb = train_ds[0]
 print("Imagen:", xb.shape, "| Máscara:", yb.shape, "| Clases únicas:", yb.unique().tolist())
 ```
 
+![Elaboración propia a partir de [Ejemplo del curso](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb) y [PyTorch · Dataset y DataLoader](https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion9/pares-sinteticos.excalidraw){download="pares-sinteticos.excalidraw"}](../../images/diagrams/sesion9/pares-sinteticos.svg){fig-alt="Ejemplos esquemáticos de un círculo y un cuadrado en gris y sus máscaras alineadas. Las etiquetas son 0, 1 y 2; la imagen añade un canal, la máscara no."}
+
+![Elaboración propia sobre una captura de [Colab · synthetic_masks_example](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/lupa-muestra-sintetica.excalidraw){download="lupa-muestra-sintetica.excalidraw"}](../../images/diagrams/sesion9/lupa-muestra-sintetica.svg){fig-alt="Celda completa de synthetic_masks_example en Colab oscuro. La geometría se dibuja dos veces: gris en la imagen, ID en la máscara."}
+
 ### Paso 2 — U-Net pequeña
 
 ```python
@@ -271,6 +293,8 @@ print("Parámetros:", sum(p.numel() for p in model.parameters()))
 print("Salida:", model(torch.zeros(2, 1, 96, 96)).shape)
 ```
 
+![Elaboración propia a partir de [Ronneberger et al. · U-Net](https://arxiv.org/abs/1505.04597) y [Ejemplo del curso](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/smallunet-96.excalidraw){download="smallunet-96.excalidraw"}](../../images/diagrams/sesion9/smallunet-96.svg){fig-alt="El tensor de entrada B por 1 por 96 por 96 llega a 24 por 24. A 48 por 48 se concatenan 32 y 32 canales; la cabeza devuelve tres logits por píxel."}
+
 ### Paso 3 — Pérdida combinada CE + Dice
 
 ```python
@@ -298,6 +322,8 @@ def total_loss(logits, target):
 xb, yb = next(iter(train_dl))
 print("Pérdida inicial:", round(float(total_loss(model(xb), yb)), 4))
 ```
+
+![Elaboración propia a partir de [PyTorch · CrossEntropyLoss](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html) y [Sudre et al. · Generalised Dice](https://arxiv.org/abs/1707.03237) y [Ejemplo del curso](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/pesos-y-dice.excalidraw){download="pesos-y-dice.excalidraw"}](../../images/diagrams/sesion9/pesos-y-dice.svg){fig-alt="La CE recibe logits y divide por la suma de los pesos reales, 0,5 para fondo y 2 para cada figura. Dice aplica softmax y compara probabilidad con one-hot, incluyendo fondo."}
 
 ### Paso 4 — Entrenamiento y evaluación
 
@@ -366,6 +392,8 @@ for c, name in enumerate(names):
 print("Matriz de confusión (filas=verdad, columnas=pred):\n", conf.numpy())
 ```
 
+![Elaboración propia a partir de [PyTorch · Bucle de optimización](https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html) y [Cheng et al. · Boundary IoU](https://arxiv.org/abs/2103.16562) y [Ejemplo del curso](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/entrenar-y-acumular.excalidraw){download="entrenar-y-acumular.excalidraw"}](../../images/diagrams/sesion9/entrenar-y-acumular.svg){fig-alt="Adam actualiza pesos en train. En validación argmax y la matriz de confusión acumulan todo el conjunto antes de calcular IoU y Dice. Si fondo y círculo son perfectos y no hay cuadrados, Sesión 9 da 1 y L07 daría 2/3 con las mismas tres clases."}
+
 ### Paso 5 — Inspección visual de predicciones
 
 ```python
@@ -388,12 +416,16 @@ def show_preds(model, ds, n=4):
 show_preds(model, val_ds)
 ```
 
+![Elaboración propia a partir de [Cheng et al. · Boundary IoU](https://arxiv.org/abs/2103.16562) y [Ejemplo del curso](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/inspeccionar-formas.excalidraw){download="inspeccionar-formas.excalidraw"}](../../images/diagrams/sesion9/inspeccionar-formas.svg){fig-alt="Pares esquemáticos de verdad y predicción muestran un borde corrido con FP y FN, un círculo etiquetado como cuadrado y un círculo pequeño omitido."}
+
 ### Paso 6 — Reflexión
 
 1. ¿Qué clase tiene el IoU más bajo y por qué sospechas que ocurre (tamaño, forma, borde)?
 2. Si eliminaras `weight` de `CrossEntropyLoss`, ¿qué esperarías que pasara con el recall de las clases 1 y 2? Diseña el experimento mental y luego compruébalo.
 3. En la matriz de confusión, la suma de cada fila da el número de píxeles verdaderos de esa clase. ¿En qué dirección leerías la confusión entre círculo y cuadrado?
 4. ¿Por qué el decodificador no puede reconstruir bien las máscaras sin las conexiones de salto? Menciona una consecuencia visual concreta de quitar `torch.cat`.
+
+![Elaboración propia a partir de [Cheng et al. · Boundary IoU](https://arxiv.org/abs/2103.16562) y [Ejemplo del curso](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/leer-confusion.excalidraw){download="leer-confusion.excalidraw"}](../../images/diagrams/sesion9/leer-confusion.svg){fig-alt="En una matriz de confusión la celda círculo real y cuadrado predicho es falso negativo de círculo y falso positivo de cuadrado. La suma de la fila es el soporte real para el recall."}
 
 ---
 
@@ -412,6 +444,16 @@ show_preds(model, val_ds)
 **Entregable:** cuaderno con implementación de la U-Net modificada, tabla comparativa (media ± std), gráficas de entrenamiento y análisis visual de errores. **Prohibido:** reportar solo el mejor resultado sin su variabilidad, comparar configuraciones con distinto número de épocas/splits sin declararlo, o copiar una U-Net de un tutorial sin poder explicar cada bloque. Si usas un asistente de IA, decláralo y demuestra con tus palabras por qué `torch.cat` en la U-Net concatena canales y no píxeles.
 
 </div>
+
+![Elaboración propia a partir de [Desafío del curso](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/segmentation_submission.ipynb) y [Ronneberger et al. · U-Net](https://arxiv.org/abs/1505.04597). [Descargar para Excalidraw](../../images/diagrams/sesion9/comparacion-controlada.excalidraw){download="comparacion-controlada.excalidraw"}](../../images/diagrams/sesion9/comparacion-controlada.svg){fig-alt="U-Net base y variante sin saltos comparten semillas 0, 1 y 2, partición, épocas y optimizador. La evaluación compara métricas y casos coincidentes sin mostrar resultados inventados."}
+
+![Elaboración propia sobre una captura de [Colab · segmentation_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/segmentation_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/lupa-configuracion.excalidraw){download="lupa-configuracion.excalidraw"}](../../images/diagrams/sesion9/lupa-configuracion.svg){fig-alt="Celda completa de segmentation_submission en Colab oscuro. Fija tamaño, partición y épocas; repite ambas condiciones con las mismas semillas."}
+
+![Elaboración propia sobre una captura de [Colab · segmentation_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/segmentation_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/lupa-cambiar-un-factor.excalidraw){download="lupa-cambiar-un-factor.excalidraw"}](../../images/diagrams/sesion9/lupa-cambiar-un-factor.svg){fig-alt="Celda completa de segmentation_submission en Colab oscuro. El TODO pide ejecutar la U-Net base y la variante. Conserva el protocolo; cambia un solo factor."}
+
+![Elaboración propia sobre una captura de [Colab · segmentation_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/segmentation_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/lupa-evidencia-validacion.excalidraw){download="lupa-evidencia-validacion.excalidraw"}](../../images/diagrams/sesion9/lupa-evidencia-validacion.svg){fig-alt="Celda completa de segmentation_submission en Colab oscuro. Mide ambas condiciones con las mismas reglas. Indica qué haces con una clase ausente."}
+
+![Elaboración propia sobre una captura de [Colab · segmentation_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/segmentation_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion9/lupa-evidencia-visual.excalidraw){download="lupa-evidencia-visual.excalidraw"}](../../images/diagrams/sesion9/lupa-evidencia-visual.svg){fig-alt="Celda completa de segmentation_submission en Colab oscuro. Compara las mismas imágenes y justifica la decisión. Incluye regresiones y mejoras observadas."}
 
 ---
 
