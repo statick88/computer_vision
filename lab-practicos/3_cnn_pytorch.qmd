@@ -20,6 +20,7 @@ draft: false
 
 Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
@@ -105,7 +106,15 @@ print("test :", X_test.shape)
 print("balance train:", torch.bincount(y_train).tolist())
 ```
 
+Crear tres particiones de imágenes etiquetadas.
+
+![Elaboración propia a partir de [OpenCV: funciones de dibujo](https://docs.opencv.org/4.x/d6/d6e/group__imgproc__draw.html). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-dataset.excalidraw){download="laboratorio-dataset.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-dataset.svg){fig-alt="Las formas de 32 × 32 se difuminan, reciben ruido y se escalan a [−1, 1]. El laboratorio genera 1.800 imágenes de entrenamiento con semilla 0 y 450 imágenes para cada una de las otras particiones con semillas 1 y 2; las clases están equilibradas."}
+
 **Verificación**: `X_train.shape` debe ser `torch.Size([1800, 1, 32, 32])`. Si el balance no es `[600, 600, 600]`, revisa el bucle.
+
+**En el cuaderno de Colab: normalización de las entradas.**
+
+![Elaboración propia sobre una captura de [Google Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab03-cnn-pytorch/lab3_cnn_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/lupa-lab3-datos.excalidraw){download="lupa-lab3-datos.excalidraw"}](../images/diagrams/3_cnn_pytorch/lupa-lab3-datos.svg){fig-alt="Captura de Google Colab: Escala de los píxeles. Aplica 2x − 1: el 0 pasa a −1 y el 1 sigue siendo 1."}
 
 ## Paso 2 — `Dataset` y `DataLoader`
 
@@ -137,6 +146,10 @@ xb, yb = next(iter(make_train_loader()))
 print("batch:", xb.shape, yb.shape)
 print("rango:", xb.min().item(), xb.max().item())
 ```
+
+Barajar cambia el orden, no los pares.
+
+![Elaboración propia a partir de [PyTorch: Dataset y DataLoader](https://pytorch.org/tutorials/beginner/basics/data_tutorial.html). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-lotes.excalidraw){download="laboratorio-lotes.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-lotes.svg){fig-alt="Ejemplo: los índices 0, 1 y 2 pasan al orden 2, 0 y 1 en entrenamiento, conservando cada imagen unida a su etiqueta. En validación y prueba se mantiene el orden para localizar errores."}
 
 **Pregunta guiada**: ¿por qué `shuffle=True` solo en entrenamiento? Barajar cambia el orden de los pares imagen–etiqueta, no su correspondencia. En evaluación conservamos el orden para ubicar errores por índice. Cada corrida crea un generador de muestreo con la misma semilla.
 
@@ -177,6 +190,10 @@ print(model)
 n_params = sum(p.numel() for p in model.parameters())
 print(f"parámetros: {n_params:,}")
 ```
+
+BN significa normalización por lotes. El promedio global conserva un valor por canal, sin importar el tamaño del mapa. Promediar cada canal antes de clasificar.
+
+![Elaboración propia a partir de [PyTorch: AdaptiveAvgPool2d](https://docs.pytorch.org/docs/stable/generated/torch.nn.AdaptiveAvgPool2d.html). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-arquitectura.excalidraw){download="laboratorio-arquitectura.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-arquitectura.svg){fig-alt="Los bloques llevan la imagen de 1 × 32 × 32 a 16 × 16 × 16 y 32 × 8 × 8. El promedio global deja 32 × 1 × 1, un valor por canal. Tras aplanar y aplicar dropout, la capa lineal devuelve tres logits."}
 
 **Verificación**: `4,995` parámetros: 192 en el primer bloque, 4,704 en el segundo y 99 en `Linear(32, 3)`. `BatchNorm2d` aporta un peso y un sesgo por canal.
 
@@ -251,7 +268,15 @@ torch.manual_seed(0)
 model, history = fit(ShapeCNN(), make_train_loader(), val_dl, epochs=20, lr=1e-3, device=device)
 ```
 
+La menor pérdida de validación decide qué estado restaurar.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-parada.excalidraw){download="laboratorio-parada.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-parada.svg){fig-alt="Con paciencia ilustrativa de dos épocas, la pérdida mínima de validación es 0,42 en la segunda. Las épocas tres y cuatro no mejoran: se detiene en la cuarta y se restaura la segunda. El código del laboratorio usa paciencia 4 por defecto."}
+
 **Verificación**: comprueba que las curvas reflejan aprendizaje y que se restaura en memoria la primera época de menor pérdida de validación. El 95% de exactitud es una referencia, no una garantía.
+
+**En el cuaderno de Colab: TODO de parada temprana.**
+
+![Elaboración propia sobre una captura de [Google Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab03-cnn-pytorch/lab3_cnn_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/lupa-lab3-todo.excalidraw){download="lupa-lab3-todo.excalidraw"}](../images/diagrams/3_cnn_pytorch/lupa-lab3-todo.svg){fig-alt="Captura de Google Colab: Parada temprana. Al detenerte, restaura el estado de menor pérdida de validación."}
 
 ## Paso 5 — Curvas de aprendizaje: diagnosticar overfitting
 
@@ -275,11 +300,15 @@ def plot_history(history, title="Curvas de aprendizaje"):
 plot_history(history, "CNN base (sin regularización)")
 ```
 
+Curvas esquemáticas, no resultados del laboratorio. Una meseta tampoco descarta problemas de optimización. Si las dos pérdidas se separan, investiga sobreajuste.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-curvas.excalidraw){download="laboratorio-curvas.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-curvas.svg){fig-alt="Curvas esquemáticas frente a época: la pérdida de validación toca fondo en la cuarta época y vuelve a subir, mientras la exactitud de validación se estabiliza. El checkpoint se decide por pérdida de validación, no por exactitud."}
+
 **Interpreta**: una pérdida de validación que sube mientras la de entrenamiento baja es una señal de sobreajuste. Una meseta de ambas curvas no prueba que falte capacidad: también puede indicar un problema de optimización.
 
 ## Paso 6 — Evaluación en test y matriz de confusión
 
-Usa primero validación para analizar los errores del modelo base. Reserva la evaluación en test para el candidato elegido en el Paso 7.
+Este bloque usa solo validación para diagnosticar los errores del modelo base. Reserva la evaluación en prueba para el candidato elegido en el Paso 7.
 
 ```python
 from sklearn.metrics import confusion_matrix, classification_report
@@ -305,6 +334,10 @@ cm = confusion_matrix(labels, preds, labels=class_ids)
 print("matriz de confusión (filas=real, columnas=predicho):")
 print(cm)
 ```
+
+Usa la validación para localizar errores por clase.
+
+![Elaboración propia a partir de [scikit-learn: matriz de confusión](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.confusion_matrix.html). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-matriz.excalidraw){download="laboratorio-matriz.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-matriz.svg){fig-alt="Matriz ilustrativa con diez ejemplos por clase. Las filas son clases reales y las columnas predicciones. Tres cuadrados se clasificaron como triángulos; esos casos se inspeccionan en validación."}
 
 **Pregunta guiada**: si el test supera el 98%, ¿el laboratorio está resuelto? No: un dataset sintético sin ambigüedad real no demuestra generalización. ¿Qué tres cambios harían el problema genuinamente difícil? (Por ejemplo, rotaciones arbitrarias, oclusiones, ruido de fondo.)
 
@@ -336,6 +369,10 @@ for name, model_kwargs, fit_kwargs in configs:
         best_name, best_model, best_acc = name, m, val_acc
     print(f"{name:14s} val={val_acc:.3f} gap={gap:+.3f}")
 ```
+
+Distingue la elección de la época y la elección del modelo.
+
+![Elaboración propia a partir de [PyTorch: Dropout](https://pytorch.org/docs/stable/generated/torch.nn.Dropout.html). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-seleccion.excalidraw){download="laboratorio-seleccion.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-seleccion.svg){fig-alt="Ejemplo: dentro de la corrida A, la época 2 tiene la menor pérdida de validación, aunque la 3 tenga más exactitud. Entre corridas se compara la exactitud de los estados restaurados; B gana con 0,91 frente a 0,88 de A. Los empates entre configuraciones conservan la primera del listado."}
 
 `fit` ya recibe `weight_decay` y lo pasa a Adam, no al modelo. Si la configuración no especifica este argumento, se usa `0.0`.
 
@@ -376,6 +413,10 @@ plt.imshow(X_val[idx, 0].numpy(), cmap="gray")
 plt.title(f"entrada — etiqueta: {CLASSES[y_val[idx]]}"); plt.axis("off"); plt.show()
 ```
 
+El hook te deja ver qué activó una capa.
+
+![Elaboración propia a partir de [PyTorch: register_forward_hook](https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module.register_forward_hook). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-mapas.excalidraw){download="laboratorio-mapas.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-mapas.svg){fig-alt="Una imagen de validación recibe un eje de lote. Un hook captura el tensor de salida de la capa durante el paso hacia delante y se retira. Se visualizan hasta ocho canales; los tres mapas de la figura son esquemáticos."}
+
 **Observa**: las primeras capas responden a bordes y contraste local; las capas profundas responden a patrones más globales. Si muchos canales se ven idénticos, compara activaciones de varias imágenes y revisa las curvas antes de diagnosticar un fallo.
 
 **Prueba final.** Cuando cierres la comparación, evalúa solo el candidato elegido. No uses este resultado para cambiar la configuración.
@@ -384,6 +425,10 @@ plt.title(f"entrada — etiqueta: {CLASSES[y_val[idx]]}"); plt.axis("off"); plt.
 test_preds, test_labels = evaluate(best_model, test_dl, device)
 print(f"Exactitud final en prueba ({best_name}): {(test_preds == test_labels).mean():.4f}")
 ```
+
+No uses el resultado final para retocar la configuración.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../images/diagrams/3_cnn_pytorch/laboratorio-prueba.excalidraw){download="laboratorio-prueba.excalidraw"}](../images/diagrams/3_cnn_pytorch/laboratorio-prueba.svg){fig-alt="La pérdida de validación decide la época de cada corrida, y la exactitud de validación del estado restaurado decide la configuración. Solo ese estado se evalúa una vez en prueba. Se reporta el resultado por separado, sin ajustes posteriores."}
 
 ## Entregables y rúbrica
 

@@ -62,6 +62,11 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 ### 4.1 De MLP a convolución: el sesgo inductivo
 
+¿Qué cambia al compartir un filtro?.
+
+![Elaboración propia a partir de [CS231n: redes convolucionales](https://cs231n.github.io/convolutional-networks/). [Descargar para Excalidraw](../../images/diagrams/sesion4/mlp-y-convolucion.excalidraw){download="mlp-y-convolucion.excalidraw"}](../../images/diagrams/sesion4/mlp-y-convolucion.svg){fig-alt="Comparación para una entrada de 32 × 32: cada unidad densa recibe toda la imagen; en convolución, el mismo filtro de 3 × 3 se aplica a distintas posiciones. Con sesgo, 128 salidas requieren 131.200 parámetros en la capa densa frente a 1.280 para 128 filtros."}
+
+
 Una imagen tiene estructura espacial. Si se aplana un arreglo de $32 \times 32$ en un vector de 1024 entradas, el MLP pierde dos hechos fundamentales:
 
 - **Localidad**: los píxeles vecinos forman patrones (bordes, esquinas, texturas); un píxel aislado dice poco.
@@ -77,6 +82,11 @@ Comparación de parámetros para una entrada de $32 \times 32$ y 128 unidades:
 | Conv. $1 \to 128$ kernel $3 \times 3$ | $1 \cdot 128 \cdot 9 + 128 = 1\,280$ | Comparte pesos; conserva la forma espacial |
 
 ### 4.2 La operación de convolución
+
+Una ventana produce un píxel de salida.
+
+![Elaboración propia a partir de [PyTorch: Conv2d](https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/convolucion-ventana.excalidraw){download="convolucion-ventana.excalidraw"}](../../images/diagrams/sesion4/convolucion-ventana.svg){fig-alt="Con paso 1, sin relleno y con sesgo cero, la ventana superior izquierda de una entrada de 4 × 4 se multiplica por un filtro de 3 × 3 y da 6. Al deslizar el filtro, la salida de 2 × 2 tiene filas 6, 3 y 6, 4."}
+
 
 Un kernel $K$ de tamaño $k \times k$ recorre la imagen $I$ desplazándose en pasos de tamaño $S$ (**stride**) por fila y columna. En cada posición se calcula una suma de productos (elemento a elemento) y se obtiene un valor en el **mapa de características** (*feature map*) de salida:
 
@@ -94,6 +104,11 @@ $$N_{\text{params}} = (k \cdot k \cdot C_{\text{in}} + 1) \cdot C_{\text{out}}$$
 
 **Padding.** Sin padding, cada convolución reduce la imagen por los bordes: los píxeles del borde participan en menos sumas que los del centro. Se agrega un marco de ceros alrededor (**zero padding**) de grosor $P$ para controlar el tamaño de salida. Con $P = \lfloor k/2 \rfloor$ (por ejemplo, $P=1$ para $k=3$, $P=2$ para $k=5$), la salida conserva el tamaño de la entrada cuando $S=1$; se llama *same padding*.
 
+Los ejemplos usan la fórmula de la sección: el padding añade posiciones y el stride espacia las ventanas. El marco y el paso deciden cuántas ventanas caben.
+
+![Elaboración propia a partir de [PyTorch: Conv2d](https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/marco-y-paso.excalidraw){download="marco-y-paso.excalidraw"}](../../images/diagrams/sesion4/marco-y-paso.svg){fig-alt="Una entrada de 3 × 3 con marco de ceros de una celda ocupa 5 × 5. Una ventana de 3 × 3 con paso 2 empieza en cuatro esquinas posibles y produce una salida de 2 × 2."}
+
+
 **Stride.** Es el paso del kernel. $S=1$ recorre cada posición; $S=2$ submuestrea, reduciendo a la mitad las dimensiones (una alternativa aprendida al pooling).
 
 **Dimensión de salida.** Para una entrada de $W \times H$:
@@ -108,9 +123,24 @@ $$W_{\text{out}} = \left\lfloor \frac{W + 2P - k}{S} \right\rfloor + 1, \qquad H
 
 **ReLU después de cada convolución.** La convolución es lineal; se aplica una no linealidad (normalmente ReLU) para que apilar capas no colapse en una sola operación lineal. La secuencia estándar de un bloque convolucional es **Conv → ReLU → Pool**.
 
+ReLU deja pasar valores positivos y pone los negativos a cero.
+
+![Elaboración propia a partir de [PyTorch: ReLU](https://docs.pytorch.org/docs/stable/generated/torch.nn.ReLU.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/relu-no-lineal.excalidraw){download="relu-no-lineal.excalidraw"}](../../images/diagrams/sesion4/relu-no-lineal.svg){fig-alt="Gráfica de ReLU: horizontal en cero para las entradas negativas y de pendiente uno a partir del origen. El vector −2, 0, 3 se transforma en 0, 0, 3."}
+
+
 **Campo receptivo.** Cada neurona de una capa ve una región de la imagen original (*receptive field*). Apilando varias convoluciones $3 \times 3$, el campo receptivo crece ($5 \times 5$ con dos capas, $7 \times 7$ con tres): las capas profundas combinan bordes en formas y formas en objetos.
 
+Con filtros de 3 × 3 y paso 1, cada capa añade un píxel de alcance por lado. Apilar filtros amplía la región que influye en una activación.
+
+![Elaboración propia a partir de [CS231n: redes convolucionales](https://cs231n.github.io/convolutional-networks/). [Descargar para Excalidraw](../../images/diagrams/sesion4/campo-receptivo.excalidraw){download="campo-receptivo.excalidraw"}](../../images/diagrams/sesion4/campo-receptivo.svg){fig-alt="Tres cuadrículas de la misma entrada muestran campos receptivos de 3 × 3, 5 × 5 y 7 × 7 al encadenar una, dos o tres convoluciones de 3 × 3 con paso 1 y sin dilatación. Se sigue una activación interior."}
+
+
 ### 4.3 Pooling
+
+Misma ventana, dos maneras de resumir.
+
+![Elaboración propia a partir de [PyTorch: MaxPool2d](https://docs.pytorch.org/docs/stable/generated/torch.nn.MaxPool2d.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/ventana-pooling.excalidraw){download="ventana-pooling.excalidraw"}](../../images/diagrams/sesion4/ventana-pooling.svg){fig-alt="La ventana de 2 × 2 contiene 1, 4, 2 y 5. El pooling máximo conserva 5; el pooling promedio devuelve 3."}
+
 
 El **max pooling** divide el mapa en ventanas disjuntas y toma el máximo de cada una; el **average pooling** toma el promedio. Por defecto se usa una ventana $2 \times 2$ con stride 2, que reduce cada dimensión a la mitad. El pooling comparte la misma fórmula de dimensión que la convolución (sin parámetros aprendidos).
 
@@ -134,9 +164,18 @@ Entrada (1, 32, 32)
   → Dropout → Linear(2048, 64) → ReLU → Linear(64, 3) → logits
 ```
 
+De una imagen a tres puntuaciones.
+
+![Elaboración propia a partir de [CS231n: redes convolucionales](https://cs231n.github.io/convolutional-networks/). [Descargar para Excalidraw](../../images/diagrams/sesion4/arquitectura-cnn.excalidraw){download="arquitectura-cnn.excalidraw"}](../../images/diagrams/sesion4/arquitectura-cnn.svg){fig-alt="Una imagen de 1 × 32 × 32 pasa por dos bloques de convolución, ReLU y pooling máximo: 16 × 16 × 16 y 32 × 8 × 8. Al aplanar se obtienen 2.048 valores; la cabeza densa devuelve tres logits."}
+
 Las primeras capas detectan bordes y gradientes; las intermedias, texturas y partes; las profundas, objetos completos. El `Flatten` convierte el tensor de características en un vector para la capa densa final o las capas densas finales.
 
 ### 4.5 Datasets, batches y DataLoader
+
+Una muestra, un lote y una época.
+
+![Elaboración propia a partir de [PyTorch: Dataset y DataLoader](https://pytorch.org/tutorials/beginner/basics/data_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/dataset-a-lote.excalidraw){download="dataset-a-lote.excalidraw"}](../../images/diagrams/sesion4/dataset-a-lote.svg){fig-alt="Un Dataset devuelve el par imagen y etiqueta. DataLoader agrupa tres pares de ejemplo en un tensor de imágenes y un vector de etiquetas en el mismo orden. Una época recorre los lotes de entrenamiento."}
+
 
 Entrenar con todo el conjunto en cada actualización es costoso; entrenar con una muestra es ruidoso. En la práctica se itera en **minilotes** (*mini-batches*) de 32–256 muestras.
 
@@ -148,7 +187,17 @@ En PyTorch, el **`Dataset`** define cómo acceder a una muestra (`__len__` y `__
 
 La **normalización** (restar la media y dividir por la desviación estándar del conjunto de entrenamiento) estabiliza el entrenamiento. Para tensores en $[0,1]$ es habitual `Normalize(mean, std)` por canal.
 
+Normalizar un canal: centrar y escalar.
+
+![Elaboración propia a partir de [Torchvision: Normalize](https://docs.pytorch.org/vision/stable/generated/torchvision.transforms.Normalize.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/normalizacion-canales.excalidraw){download="normalizacion-canales.excalidraw"}](../../images/diagrams/sesion4/normalizacion-canales.svg){fig-alt="Dos rectas alinean intensidades y valores normalizados. Con media de entrenamiento 0,5 y desviación 0,2, las intensidades 0,3, 0,5 y 0,7 se convierten en −1, 0 y 1."}
+
+
 **Partición de los datos.** Tres subconjuntos disjuntos:
+
+No todos los datos tienen el mismo trabajo.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/particiones.excalidraw){download="particiones.excalidraw"}](../../images/diagrams/sesion4/particiones.svg){fig-alt="Las particiones no comparten muestras. Entrenamiento ajusta pesos y puede aplicar aumento, validación compara candidatos sin actualizar pesos y prueba mide una sola vez al candidato elegido; al evaluar no se aplica aumento aleatorio."}
+
 
 | Subconjunto | Uso | Porcentaje típico |
 |-------------|-----|-------------------|
@@ -157,6 +206,11 @@ La **normalización** (restar la media y dividir por la desviación estándar de
 | **Prueba** | Estimación final imparcial (se toca una sola vez) | 10–15 % |
 
 **Data Augmentation.** Se aplican transformaciones aleatorias ([`torchvision.transforms`](https://pytorch.org/vision/stable/transforms.html)) que preservan la etiqueta —rotaciones pequeñas, traslaciones, espejos, cambios de brillo, recortes— para que la red vea variantes que no están en el conjunto y aprenda invariancias en lugar de memorizar píxeles. Solo se aplica al entrenamiento.
+
+El aumento cambia la imagen, no la etiqueta.
+
+![Elaboración propia a partir de [Torchvision: transformaciones](https://pytorch.org/vision/stable/transforms.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/aumento-sin-cambiar-etiqueta.excalidraw){download="aumento-sin-cambiar-etiqueta.excalidraw"}](../../images/diagrams/sesion4/aumento-sin-cambiar-etiqueta.svg){fig-alt="Un cuadrado de entrenamiento puede aparecer girado y seguir etiquetado como cuadrado. En validación y prueba se conserva la imagen sin ese giro aleatorio."}
+
 
 ### 4.6 Entrenamiento y evaluación
 
@@ -169,12 +223,21 @@ para cada época:
   evaluar sobre validación (sin gradientes)
 ```
 
+Las dos pasadas de una época.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/ciclo-por-epoca.excalidraw){download="ciclo-por-epoca.excalidraw"}](../../images/diagrams/sesion4/ciclo-por-epoca.svg){fig-alt="En entrenamiento se calcula la pérdida y se actualizan los pesos por lote. Validación usa los pesos resultantes en modo eval y sin gradientes, solo para medir."}
+
 Dos detalles críticos:
 
 - **`model.train()`** y **`model.eval()`**: dropout y batch normalization se comportan distinto en entrenamiento y evaluación. Hay que cambiar el modo antes de cada pasada.
 - **`torch.no_grad()`** en evaluación: no se construye el grafo de gradientes y se ahorra memoria y tiempo.
 
 **Métricas.** Con la matriz de confusión —filas = etiqueta real, columnas = predicción— se calculan por clase:
+
+Leer una matriz: filas reales, columnas predichas.
+
+![Elaboración propia a partir de [scikit-learn: matriz de confusión](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.confusion_matrix.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/matriz-y-metricas.excalidraw){download="matriz-y-metricas.excalidraw"}](../../images/diagrams/sesion4/matriz-y-metricas.svg){fig-alt="Las filas son clases reales; las columnas, predicciones. De diez círculos reales, ocho se aciertan y dos se confunden con triángulos. Para círculo, precisión 8/9 y sensibilidad 8/10."}
+
 
 <div class="formula-box">
 
@@ -186,6 +249,11 @@ La **exactitud** (accuracy) es la fracción de aciertos, pero engaña cuando las
 
 ### 4.7 Sobreajuste, subajuste y regularización
 
+Curvas esquemáticas: el eje horizontal representa las épocas y el vertical representa la pérdida. Dos pérdidas orientan el diagnóstico.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/curvas-y-ajuste.excalidraw){download="curvas-y-ajuste.excalidraw"}](../../images/diagrams/sesion4/curvas-y-ajuste.svg){fig-alt="Tres patrones esquemáticos de pérdida frente a época: ambas curvas se quedan altas en subajuste, bajan y se acercan con buen ajuste, o divergen cuando la pérdida de validación sube pese a que la de entrenamiento baja."}
+
+
 El objetivo no es minimizar la pérdida de entrenamiento, sino el error sobre datos nuevos (**generalización**). Las curvas de pérdida y exactitud de entrenamiento y validación son el instrumento de diagnóstico:
 
 | Síntoma | Diagnóstico | Causas probables | Qué probar |
@@ -193,6 +261,11 @@ El objetivo no es minimizar la pérdida de entrenamiento, sino el error sobre da
 | Pérdida de entrenamiento alta y de validación alta | **Subajuste** | Modelo demasiado pequeño, época insuficiente, tasa de aprendizaje inadecuada | Arquitectura más capaz, entrenar más, revisar $\eta$ |
 | Pérdida de entrenamiento baja y de validación mucho más alta (y subiendo) | **Sobreajuste** | El modelo memoriza el entrenamiento | Regularización, más datos o aumento de datos |
 | Ambas bajas y cercanas | Buen ajuste | — | Vigilar clases confundidas en validación; reservar prueba para el modelo elegido |
+
+
+Además de las técnicas del esquema, la sección propone conseguir más datos o reducir la capacidad. ¿Dónde actúa cada técnica?.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/decisiones-regularizacion.excalidraw){download="decisiones-regularizacion.excalidraw"}](../../images/diagrams/sesion4/decisiones-regularizacion.svg){fig-alt="El aumento varía las imágenes de entrenamiento; dropout enmascara activaciones solo en entrenamiento. BatchNorm normaliza con estadísticas del lote en entrenamiento y usa las acumuladas al evaluar. Weight decay actúa en el optimizador; la parada temprana controla la duración a partir de validación."}
 
 Técnicas de regularización:
 
@@ -210,6 +283,7 @@ Regla de trabajo: **cambiar una variable a la vez** y medir sobre validación; l
 ## Práctica guiada (Laboratorio)
 
 Entrenarás una CNN para clasificar **tres formas sintéticas** (círculo, cuadrado, triángulo) dibujadas con OpenCV, con posición, tamaño, rotación y ruido aleatorios. Como tú generas los datos, el laboratorio es autocontenido: no requiere descargas y corre en pocos minutos en Colab o en tu equipo. La misma arquitectura se usará en el Laboratorio 3 con FashionMNIST.
+
 
 ### Paso 1 — Generar el conjunto de datos sintético
 
@@ -274,7 +348,20 @@ for row in range(3):
 plt.tight_layout(); plt.show()
 ```
 
+Construir y revisar imágenes de 32 × 32.
+
+![Elaboración propia a partir de [OpenCV: funciones de dibujo](https://docs.opencv.org/4.x/d6/d6e/group__imgproc__draw.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/guiada-dataset.excalidraw){download="guiada-dataset.excalidraw"}](../../images/diagrams/sesion4/guiada-dataset.svg){fig-alt="Ejemplos esquemáticos de dos muestras por clase: círculo, cuadrado y triángulo. Las imágenes de 32 × 32 varían en posición, tamaño, rotación y ruido. El tensor tiene forma N × 1 × 32 × 32 e intensidades de 0 a 1."}
+
+**En el ejemplo de Colab: balance por partición.**
+
+![Elaboración propia sobre una captura de [Google Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session04-cnn/cnn_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion4/lupa-cnn-example-balance.excalidraw){download="lupa-cnn-example-balance.excalidraw"}](../../images/diagrams/sesion4/lupa-cnn-example-balance.svg){fig-alt="Captura de Google Colab: Recuento por clase. La aserción falla si alguna clase no tiene el recuento esperado."}
+
 **Observa:** el conjunto completo tiene igual número de imágenes por clase y una resolución fija; las formas varían en ruido, traslación, escala y rotación. La partición después de barajar no garantiza el mismo número por clase en cada split. Un clasificador por reglas (como en la Sesión 2) sufriría con la rotación del cuadrado y la escala; una CNN debe aprender la forma.
+
+**En el ejemplo de Colab: inspección visual del conjunto.**
+
+![Elaboración propia sobre una captura de [Google Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session04-cnn/cnn_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion4/lupa-cnn-example-vista.excalidraw){download="lupa-cnn-example-vista.excalidraw"}](../../images/diagrams/sesion4/lupa-cnn-example-vista.svg){fig-alt="Captura de Google Colab: Una imagen por clase. Comprueba que la figura coincida con la etiqueta del gráfico."}
+
 
 ### Paso 2 — Dataset, transformaciones y DataLoader
 
@@ -317,7 +404,12 @@ xb, yb = next(iter(train_loader))
 print("Un lote tiene forma:", xb.shape, "| etiquetas:", yb.shape)
 ```
 
+Un lote conserva los pares imagen–etiqueta.
+
+![Elaboración propia a partir de [PyTorch: Dataset y DataLoader](https://pytorch.org/tutorials/beginner/basics/data_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/guiada-loader.excalidraw){download="guiada-loader.excalidraw"}](../../images/diagrams/sesion4/guiada-loader.svg){fig-alt="ShapesDataset devuelve una imagen y su clase. Solo el cargador de entrenamiento con aumento puede transformar la imagen: la clase se conserva. Los lotes de entrenamiento contienen hasta 64 pares."}
+
 **Observa:** el DataLoader entrega `(64, 1, 32, 32)` y reordena en cada época. Las transformaciones no se aplican a validación ni a prueba: la evaluación debe medir la distribución real.
+
 
 ### Paso 3 — Definir la CNN y contar sus parámetros
 
@@ -353,6 +445,10 @@ n_params = sum(p.numel() for p in model.parameters())
 print(f"Parámetros totales: {n_params:,}")              # 136,131
 print("Salida de features:", model.features(torch.randn(4, 1, 32, 32)).shape)  # (4, 32, 8, 8)
 ```
+
+La mayor parte de los pesos está en la primera capa densa.
+
+![Elaboración propia a partir de [PyTorch: Conv2d](https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/guiada-parametros.excalidraw){download="guiada-parametros.excalidraw"}](../../images/diagrams/sesion4/guiada-parametros.svg){fig-alt="Barras proporcionales al número de parámetros. La primera capa lineal concentra 131.136 de 136.131 parámetros. Conv 1 tiene 160, Conv 2 tiene 4.640 y la capa de salida tiene 195."}
 
 **Observa y verifica:** la convolución 1 tiene $1 \cdot 16 \cdot 9 + 16 = 160$ parámetros; la convolución 2, $16 \cdot 32 \cdot 9 + 32 = 4\,640$; la capa lineal oculta, $2048 \cdot 64 + 64 = 131\,136$; la salida, $64 \cdot 3 + 3 = 195$. Total: $136\,131$. La mayor parte de los parámetros está en la capa densa oculta, no en las convoluciones ni en la salida.
 
@@ -416,7 +512,11 @@ def fit(model, train_loader, val_loader, epochs=15, lr=1e-3,
     return history
 ```
 
-**Observa:** `model.train()` activa dropout; `model.eval()` lo desactiva. Como en el early stopping, la época que se conserva se decide en validación: aquí se recorren todas las épocas y se restaura el `state_dict` de la primera con la mayor exactitud de validación, no necesariamente el de la última.
+Guardar el punto ganador no es detener el entrenamiento.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/guiada-checkpoint.excalidraw){download="guiada-checkpoint.excalidraw"}](../../images/diagrams/sesion4/guiada-checkpoint.svg){fig-alt="Ejemplo de exactitud de validación por época: 0,50, 0,80, 0,80 y 0,70. Se guarda el primer máximo en la época 2; el empate en la tercera no lo reemplaza. Tras la cuarta se restaura el estado de la segunda."}
+
+**Observa:** `model.train()` activa dropout; `model.eval()` lo desactiva. Aquí no hay parada temprana: `fit` recorre todas las épocas y restaura el `state_dict` de la primera época con la mayor exactitud de validación. En el Laboratorio 3, en cambio, el checkpoint se elige por pérdida de validación.
 
 ### Paso 5 — Curvas de aprendizaje y matriz de confusión
 
@@ -461,7 +561,15 @@ print("Matriz de confusión (filas=real, columnas=predicción):\n", cm)
 print_metrics(cm)
 ```
 
+De una cifra a una imagen que puedes inspeccionar.
+
+![Elaboración propia a partir de [scikit-learn: matriz de confusión](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.confusion_matrix.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/guiada-errores.excalidraw){download="guiada-errores.excalidraw"}](../../images/diagrams/sesion4/guiada-errores.svg){fig-alt="Ejemplo en validación: se localiza la celda círculo real, triángulo predicho y se abre la imagen de ese índice en X_val. Un círculo pequeño y ruidoso ilustra una hipótesis para revisar en más muestras."}
+
 **Observa e interpreta:** puedes obtener una exactitud de validación superior a 0.90, pero es una referencia, no un umbral de calificación. Si el círculo se confunde con el triángulo, busca esos errores en `X_val` usando las posiciones de `y_true` e `y_pred`. Comprueba, por ejemplo, si son imágenes pequeñas o muy ruidosas. Usa los errores de validación para proponer mejoras, no los de prueba.
+
+**En el ejemplo de Colab: semilla de la corrida mostrada.**
+
+![Elaboración propia sobre una captura de [Google Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session04-cnn/cnn_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion4/lupa-cnn-example-semilla.excalidraw){download="lupa-cnn-example-semilla.excalidraw"}](../../images/diagrams/sesion4/lupa-cnn-example-semilla.svg){fig-alt="Captura de Google Colab: Semilla de PyTorch. Repite con la misma semilla al comparar; no garantiza determinismo."}
 
 ### Paso 6 — Experimento de regularización
 
@@ -503,6 +611,10 @@ for name, cfg in experiments.items():
 pd.DataFrame(rows).set_index("Configuración")
 ```
 
+Mantén fijas la semilla, la partición y las épocas; compara la mejor exactitud de validación sin redondear. Cuatro corridas, una misma base de comparación.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/guiada-experimento.excalidraw){download="guiada-experimento.excalidraw"}](../../images/diagrams/sesion4/guiada-experimento.svg){fig-alt="Una matriz cruza aumento desactivado o activado con el bloque dropout y weight decay desactivado o activado. Se comparan baseline, aumento, bloque de regularización y combinado con la misma partición, semilla y número de épocas."}
+
 **Observa:** con solo 630 imágenes de entrenamiento y 136 mil parámetros, el baseline puede alcanzar 100 % en entrenamiento y una brecha clara frente a validación. El aumento de datos suele reducir esa brecha. Ten en cuenta la varianza: con conjuntos pequeños, diferencias de 1–2 puntos porcentuales pueden ser ruido; si repites con varias semillas, compara en validación antes de pasar a prueba.
 
 **Prueba final.** Una vez cerrada la selección, evalúa una sola vez `best_net`, que conserva el checkpoint restaurado por `fit`. No vuelvas a entrenarlo ni uses este resultado para ajustar el modelo. Si vas a continuar con el desafío usando la misma partición, omite este bloque y reserva prueba hasta cerrar la selección del desafío.
@@ -512,7 +624,16 @@ _, test_acc, _, _ = evaluate(best_net, test_loader, nn.CrossEntropyLoss(), devic
 print(f"Exactitud final en prueba ({best_name}): {test_acc:.3f}")
 ```
 
+Primero se cierra la elección, después se mide en prueba.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/guiada-prueba.excalidraw){download="guiada-prueba.excalidraw"}](../../images/diagrams/sesion4/guiada-prueba.svg){fig-alt="Tres exactitudes de validación de ejemplo muestran la selección por el valor sin redondear. Se conserva el checkpoint del ganador y se evalúa una sola vez en prueba sin reentrenar ni retocar el modelo."}
+
 ### Paso 7 — Reflexión
+
+Una señal no basta: contrasta dos conjuntos.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/guiada-reflexion.excalidraw){download="guiada-reflexion.excalidraw"}](../../images/diagrams/sesion4/guiada-reflexion.svg){fig-alt="Dos pares ilustrativos: 0,99 en entrenamiento y 0,75 en validación sugieren sobreajuste; 0,60 en ambos sugiere subajuste. Son señales para investigar, no reglas concluyentes."}
+
 
 1. ¿Cuántos parámetros tendría un MLP con una capa oculta de 128 neuronas sobre la imagen aplanada ($1024 \to 128 \to 3$) frente a la CNN de 136 mil? ¿En qué capas sí se ahorran parámetros gracias a compartir filtros entre posiciones? ¿Por qué ese ahorro no garantiza que la CNN completa tenga menos parámetros que este MLP?
 2. ¿Por qué la evaluación de validación debe hacerse con `model.eval()` y `torch.no_grad()`? ¿Qué cambiaría en los resultados si se olvidara `eval()`?
@@ -521,6 +642,11 @@ print(f"Exactitud final en prueba ({best_name}): {test_acc:.3f}")
 ---
 
 ## Práctica independiente / Desafío Anti-IA
+
+Diseñar un desafío que se pueda comprobar.
+
+![Elaboración propia a partir de [PyTorch: entrenamiento y validación](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion4/desafio-controlado.excalidraw){download="desafio-controlado.excalidraw"}](../../images/diagrams/sesion4/desafio-controlado.svg){fig-alt="Diseño del desafío: compara el modelo base con un cambio usando controles fijos y decide por exactitud de validación sin redondear en la semilla principal. Con al menos tres semillas resume media y desviación sin elegir otra semilla ni cambiar el checkpoint. Usa prueba una sola vez."}
+
 
 <div class="anti-ia-challenge">
 
@@ -535,6 +661,15 @@ print(f"Exactitud final en prueba ({best_name}): {test_acc:.3f}")
 **Entregable:** cuaderno con el código, las hipótesis, la tabla de experimentos, las matrices de confusión, las gráficas comparativas, el análisis de errores y la conclusión. Prohibido: usar pesos preentrenados, generar el código con IA generativa o copiar una arquitectura de un tutorial sin justificar técnicamente cada cambio.
 
 </div>
+
+
+**En la plantilla del desafío: código de partida.**
+
+![Elaboración propia sobre una captura de [Google Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session04-cnn/cnn_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion4/lupa-cnn-challenge-particiones.excalidraw){download="lupa-cnn-challenge-particiones.excalidraw"}](../../images/diagrams/sesion4/lupa-cnn-challenge-particiones.svg){fig-alt="Captura de Google Colab: Un generador por partición. Usa un flujo aleatorio distinto para cada partición."}
+
+**En la misma plantilla: TODO de diseño experimental.**
+
+![Elaboración propia sobre una captura de [Google Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session04-cnn/cnn_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion4/lupa-cnn-challenge-todo.excalidraw){download="lupa-cnn-challenge-todo.excalidraw"}](../../images/diagrams/sesion4/lupa-cnn-challenge-todo.svg){fig-alt="Captura de Google Colab: Plan del experimento. Anota qué vas a cambiar y qué quedará fijo antes de entrenar."}
 
 ---
 
