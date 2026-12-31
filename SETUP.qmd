@@ -53,7 +53,7 @@ Necesitas conexión a internet, un navegador y una cuenta de Google para guardar
 
 ### Cómo leer las celdas de la práctica
 
-Abre el [cuaderno correspondiente](#cuadernos-en-colab). Sigue la flecha amarilla desde el globo hasta el código. El globo amplía el fragmento y explica qué observar. **Ejecuta la celda completa**, no solo el fragmento. Pulsa la imagen para verla completa. Para acercar solo el recuadro amarillo de una captura, pulsa **Ampliar detalle** debajo de la imagen. Vuelve a pulsarlo o presiona **Esc** para cerrar la ampliación.
+Abre el [cuaderno correspondiente](#cuadernos-en-colab). La flecha señala la parte que conviene revisar. **Ejecuta la celda completa**, no solo la línea marcada. Si necesitas ver la captura más grande, pulsa la imagen.
 
 ![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb). [Descargar para Excalidraw](images/diagrams/SETUP/lupa-color-example.excalidraw){download="lupa-color-example.excalidraw"}](images/diagrams/SETUP/lupa-color-example.svg){fig-alt="Ejemplo · ¿Por qué cambia el color? En la lupa: cv2.COLOR_BGR2RGB. El rojo es (0, 0, 255) en BGR. Al pasar a RGB, queda (255, 0, 0). ¡Ahora el visor lo ve rojo!"}
 
