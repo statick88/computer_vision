@@ -89,6 +89,10 @@ print("dets frame 0:", det_frames[0].round(2).tolist())
 
 **Verificación**: `gt_frames[t]` tiene forma `(4, 5)` (x1, y1, x2, y2, id) y `det_frames[t]` tiene un número variable de filas con 5 columnas (x1, y1, x2, y2, confianza). Algunos frames tienen 3 detecciones en lugar de 4.
 
+![Elaboración propia a partir de [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/cuatro-rutas-del-simulador.excalidraw){download="cuatro-rutas-del-simulador.excalidraw"}](../images/diagrams/8_tracking_video/cuatro-rutas-del-simulador.svg){fig-alt="Se trazan los centros GT del simulador de 640 × 360. En el borde derecho, los objetos 2 y 3 invierten vx. Las detecciones ruidosas se guardan aparte del GT."}
+
+![Elaboración propia sobre una captura de [Colab · lab8_tracking_submission](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab08-tracking-video/lab8_tracking_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/lupa-generar-gt.excalidraw){download="lupa-generar-gt.excalidraw"}](../images/diagrams/8_tracking_video/lupa-generar-gt.svg){fig-alt="Captura de una celda completa de Colab en tema oscuro. Cada fotograma conserva las cuatro cajas GT aunque el detector simulado pierda alguna. El GT es solo para evaluar, no una entrada al rastreador."}
+
 **Pregunta guiada**: ¿por qué simulamos primero con verdad de base conocida en lugar de probar directo sobre un video real? ¿Qué error del rastreador puedes medir aquí que en video real no podrías separar de un fallo del detector?
 
 ## Paso 2 — Asociación húngara por IoU
@@ -142,6 +146,8 @@ print("IoU manual:", iou_matrix(a, b).round(2))
 ```
 
 **Verificación**: los pares son `(0, 1)` y `(1, 0)`, ambos con IoU de 1/3; las listas de elementos sin pareja están vacías.
+
+![Elaboración propia a partir de [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html) y [SciPy · linear_sum_assignment](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/dos-pares-validos.excalidraw){download="dos-pares-validos.excalidraw"}](../images/diagrams/8_tracking_video/dos-pares-validos.svg){fig-alt="Con umbral 0.3, la matriz IoU tiene filas T1 y T2, columnas D1 y D2 y valores 1, 1/3, 1/3, 0. El ebook selecciona los dos pares cruzados; minimizar 1 menos IoU y filtrar después deja solo T1–D1."}
 
 **Pregunta guiada**: ¿por qué no basta con emparejar cada track con la detección de mayor IoU de forma codiciosa? Construye un caso de ejemplo (dos tracks y dos detecciones) donde la elección codiciosa deje un track sin pareja válida y el algoritmo húngaro no.
 
@@ -206,6 +212,12 @@ print("Tracks creados (incluye no confirmados):", tracker.next_id)
 
 **Verificación**: en la corrida por defecto se reportan **5** IDs (`[0, 1, 2, 3, 4]`) y se crean **8** tracks: los 4 objetos reales más tracks nacidos de falsos positivos que nunca confirman (`min_hits=3`). Los dos primeros fotogramas no reportan nada (confirmación). El objeto 2 rebota en el borde derecho hacia el fotograma 73; `tid 2` venía prediciendo hacia la derecha y, al girar la detección, su IoU (0.53) queda por debajo del valor de un track fantasma `tid 4` (0.74) que seguía vivo gracias a `max_age=15`, así que el húngaro le asigna la detección al fantasma: un ID switch real. Con `max_age=0` los tracks se eliminan al primer fallo y los IDs se recrean tras cada oclusión (ver Paso 4).
 
+![Elaboración propia a partir de [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/predecir-y-corregir.excalidraw){download="predecir-y-corregir.excalidraw"}](../images/diagrams/8_tracking_video/predecir-y-corregir.svg){fig-alt="La caja se adelanta a partir de su velocidad antes de asociar. Después se corrige con la detección y se actualiza la velocidad con la diferencia entre mediciones, no con el residuo de predicción."}
+
+![Elaboración propia a partir de [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/rebote-y-track-fantasma.excalidraw){download="rebote-y-track-fantasma.excalidraw"}](../images/diagrams/8_tracking_video/rebote-y-track-fantasma.svg){fig-alt="Cerca del fotograma 73, el objeto 2 gira en el borde derecho. Su caja empareja con el track fantasma tid 4, cuya IoU 0.74 supera la IoU 0.53 con tid 2."}
+
+![Elaboración propia sobre una captura de [Colab · lab8_tracking_submission](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab08-tracking-video/lab8_tracking_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/lupa-tracker-y-conteo.excalidraw){download="lupa-tracker-y-conteo.excalidraw"}](../images/diagrams/8_tracking_video/lupa-tracker-y-conteo.svg){fig-alt="Captura de una celda completa de Colab en tema oscuro. Implementa la salida de tracks como pares (tid, box); el conteo necesita una identidad estable."}
+
 **Pregunta guiada**: ¿por qué `step` no reporta los tracks con `misses > 0` aunque los siga manteniendo vivos? ¿Qué pasaría con el conteo de objetos si un track perdido siguiera reportándose en cada fotograma?
 
 ## Paso 4 — Evaluación con verdad de base: MOTA, FN, FP e ID switches
@@ -264,6 +276,12 @@ for name, cfg in configs.items():
 
 Mantener tracks vivos baja IDSW de 54 a 3 sin cambiar FN ni FP cuando `min_hits=1`. Con `max_age=15`, exigir 3 hits elimina 4 FP a costa de 9 FN más (8 al inicio y 1 en el relevo del objeto 2). Un umbral de IoU demasiado estricto rompe la asociación. Si las secuencias tienen distinta longitud, la evaluación da un error; si `GT = 0`, MOTA no está definida (`None`), pero sí se cuentan los FP.
 
+![Elaboración propia a partir de [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html) y [Bernardin y Stiefelhagen · CLEAR MOT](https://doi.org/10.1155/2008/246309) y [Ristani et al. · medidas de identidad](https://arxiv.org/abs/1609.01775) y [Luiten et al. · HOTA](https://arxiv.org/abs/2009.07736). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/fn-fp-idsw.excalidraw){download="fn-fp-idsw.excalidraw"}](../images/diagrams/8_tracking_video/fn-fp-idsw.svg){fig-alt="La verdad mantiene un objeto. En el tramo sin reporte se suma FN; al volver con otro ID se suma IDSW. Un track reportado que no empareja con la verdad se cuenta como FP."}
+
+![Elaboración propia a partir de [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html) y [Bernardin y Stiefelhagen · CLEAR MOT](https://doi.org/10.1155/2008/246309). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/max-age-en-la-evaluacion.excalidraw){download="max-age-en-la-evaluacion.excalidraw"}](../images/diagrams/8_tracking_video/max-age-en-la-evaluacion.svg){fig-alt="Barras comparan las dos corridas del Lab 8 con min_hits=1. Cambiar max_age de 0 a 15 reduce los IDSW de 54 a 3, sin cambiar los 68 FN ni los 4 FP."}
+
+![Elaboración propia sobre una captura de [Colab · lab8_tracking_submission](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab08-tracking-video/lab8_tracking_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/lupa-comparar-configuraciones.excalidraw){download="lupa-comparar-configuraciones.excalidraw"}](../images/diagrams/8_tracking_video/lupa-comparar-configuraciones.svg){fig-alt="Captura de una celda completa de Colab en tema oscuro. Mantén el mismo clip al cambiar max_age o min_hits; separa FN, FP e IDSW."}
+
 **Pregunta guiada**: ¿por qué `min_hits=3` elimina falsos positivos aislados pero aumenta FN, y por qué `max_age` grande ayuda con oclusiones aunque retrasa la eliminación de tracks fantasma? ¿Qué configuración elegirías para conteo en tiempo real y cuál para análisis forense de video?
 
 ## Paso 5 — Conteo de cruces de línea y trayectorias
@@ -299,6 +317,8 @@ print("Objetos únicos contados:", len(counted), "de", len(gt_frames[0]))
 ```
 
 **Verificación**: en la corrida por defecto aparecen **3** cruces: `(1, 38, 'right')`, `(0, 80, 'right')` y `(3, 103, 'left')`, y el conteo reporta **3 de 4** objetos. El objeto 2 ya está a la derecha de la línea (`x = 320`) en el primer fotograma (centro en 321.2) y su track no se reporta hasta `t = 3`, así que su cruce ocurrió antes de que existiera un track confirmado y nunca se observó un cambio de signo; su relevo `tid 2 → tid 4` tampoco ayuda. Ese sesgo de confirmación es real y hay que declararlo al reportar el conteo.
+
+![Elaboración propia a partir de [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/conteo-del-lab.excalidraw){download="conteo-del-lab.excalidraw"}](../images/diagrams/8_tracking_video/conteo-del-lab.svg){fig-alt="Los eventos documentados son tid 1 en t=38 a la derecha, tid 0 en t=80 a la derecha y tid 3 en t=103 a la izquierda. El objeto 2 ya está al lado derecho al inicio; su cambio de ID no produce un cruce registrado."}
 
 **Pregunta guiada**: ¿cómo cambiarías el conteo si quieres registrar *cada evento de paso* (un objeto que va y vuelve) en lugar de *objetos únicos*? ¿Qué banda de histéresis usarías para evitar dobles conteos por ruido en la posición del centro?
 
@@ -360,6 +380,10 @@ print("ByteTrack IDs:", len(unique_ids), "| BoT-SORT IDs:", len(ids_botsort))
 
 **Verificación**: ambos rastreadores procesan los mismos primeros 150 fotogramas (o todo el clip si es más corto), con el mismo modelo y parámetros del detector. Las primeras tres imágenes de ByteTrack (`track_01.jpg` a `track_03.jpg`) muestran cajas e IDs cuando los hay, y estelas cuando un ID tiene al menos dos puntos. El número de IDs únicos no mide fragmentación: también cambia por detecciones perdidas o falsas. Para comparar fragmentación, comprueba en las trayectorias si el seguimiento de una misma persona se interrumpe y se retoma.
 
+![Elaboración propia a partir de [Zhang et al. · ByteTrack](https://arxiv.org/abs/2110.06864) y [Ultralytics · seguimiento](https://docs.ultralytics.com/modes/track/). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/bytetrack-dos-rondas.excalidraw){download="bytetrack-dos-rondas.excalidraw"}](../images/diagrams/8_tracking_video/bytetrack-dos-rondas.svg){fig-alt="Una trayectoria encuentra una caja de alta confianza; la otra, que quedó sin pareja, recupera una medición débil. Una caja débil sin soporte no recupera un track."}
+
+![Elaboración propia a partir de [Ultralytics · seguimiento](https://docs.ultralytics.com/modes/track/) y [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/seguir-video-en-flujo.excalidraw){download="seguir-video-en-flujo.excalidraw"}](../images/diagrams/8_tracking_video/seguir-video-en-flujo.svg){fig-alt="El flujo conserva el estado del rastreador y dibuja una estela esquemática de un ID solo cuando se observa."}
+
 **Pregunta guiada**: mira dos fotogramas donde un mismo ID desaparezca y aparezca otro. ¿Fue por una oclusión total, por salir del encuadre o por un cambio de tamaño/ángulo? ¿Qué valor de `track_buffer` (archivo `bytetrack.yaml`) o qué señal de apariencia podría haberlo evitado?
 
 ## Práctica independiente / Desafío Anti-IA
@@ -375,6 +399,10 @@ print("ByteTrack IDs:", len(unique_ids), "| BoT-SORT IDs:", len(ids_botsort))
 5. Escribe un **informe breve** (máx. 1 página): ¿dónde y por qué se pierde la identidad en el video?, ¿qué aporta la segunda etapa de baja confianza?, ¿qué trade-off aparece entre FP, FN e IDSW?
 
 </div>
+
+![Elaboración propia a partir de [Lab 8 · ejemplo del ebook](https://statick88.github.io/computer_vision/lab-practicos/8_tracking_video.html) y [Zhang et al. · ByteTrack](https://arxiv.org/abs/2110.06864). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/desafio-dos-etapas.excalidraw){download="desafio-dos-etapas.excalidraw"}](../images/diagrams/8_tracking_video/desafio-dos-etapas.svg){fig-alt="Una escala de confianza separa cajas simuladas de 0.85 y ruido de 0.1 a 0.4. La segunda ronda solo recibe tracks aún sin pareja; los tracks tentativos vencen con max_age."}
+
+![Elaboración propia sobre una captura de [Colab · lab8_tracking_submission](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab08-tracking-video/lab8_tracking_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/8_tracking_video/lupa-entrega-dos-etapas.excalidraw){download="lupa-entrega-dos-etapas.excalidraw"}](../images/diagrams/8_tracking_video/lupa-entrega-dos-etapas.svg){fig-alt="Captura de una celda completa de Colab en tema oscuro. Documenta qué tracks no emparejados recupera la segunda ronda y qué errores persisten."}
 
 **Verificación**: el entregable incluye el código del tracker nuevo, la tabla de ≥3 configuraciones con las 5 métricas y el informe. Se comprueba que la etapa 2 realmente reasocia cajas de baja confianza (por ejemplo, imprimiendo cuántas recuperaciones hubo por fotograma) y que `MOTA` se calcula con la fórmula `1 − (FN + FP + IDSW) / GT`.
 
