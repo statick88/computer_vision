@@ -50,13 +50,15 @@ print("torch:", torch.__version__, "| cuda:", torch.cuda.is_available())
 Antes de entrenar con tus propios datos, entrena con `coco8`: 8 imágenes públicas en formato YOLO que Ultralytics descarga y prepara automáticamente.
 
 ```python
+from pathlib import Path
 from ultralytics import YOLO
-from ultralytics.utils import ASSETS
+from ultralytics.data.utils import check_det_dataset
 
-# Descarga y descomprime coco8.zip (~1 MB) en ASSETS
+# Lee la configuración incluida y descarga el dataset si falta.
+coco = check_det_dataset("coco8.yaml")
 model = YOLO("yolo11n.pt")
 results = model.train(
-    data="coco8.yaml",   # Ultralytics lo descarga si no existe
+    data=coco["yaml_file"],
     epochs=5,
     imgsz=640,
     batch=8,
@@ -66,10 +68,11 @@ results = model.train(
     exist_ok=True,
     verbose=False,
 )
+print("mejor checkpoint:", Path(results.save_dir) / "weights" / "best.pt")
 print("métricas finales:", results.results_dict)
 ```
 
-**Verificación**: el entrenamiento termina sin errores y crea `runs_coco8/yolo11n_coco8/weights/best.pt`. El `mAP50` de 5 épocas en `coco8` es bajo (dataset de juguete, 4 imágenes de val); lo importante es que el pipeline corre de principio a fin.
+**Verificación**: el entrenamiento termina sin errores y crea `weights/best.pt` en el directorio de salida indicado. Con solo 4 imágenes de validación, el `mAP50` sirve para comprobar que el flujo funciona, no para estimar la calidad real.
 
 **Pregunta guiada**: ¿por qué `coco8` tiene solo 8 imágenes y no sirve para medir calidad real? ¿Qué sí demuestra ejecutarlo?
 
@@ -78,24 +81,16 @@ print("métricas finales:", results.results_dict)
 Entiende exactamente qué espera Ultralytics antes de crear tus propios datos.
 
 ```python
-from pathlib import Path
-import yaml
-
-root = Path("datasets/coco8")   # ajusta si tu versión lo ubica en otro lado
-# Localiza la carpeta real descargada
-for cand in [root, Path(ASSETS) / "coco8"]:
-    if cand.exists():
-        root = cand
-        break
-print("dataset root:", root)
+coco_root = Path(coco["path"])
+print("raíz del dataset:", coco_root)
 
 for split in ["train", "val"]:
-    imgs = sorted((root / "images" / split).glob("*"))
-    lbls = sorted((root / "labels" / split).glob("*.txt"))
+    imgs = sorted(Path(coco[split]).glob("*.jpg"))
+    lbls = sorted((coco_root / "labels" / split).glob("*.txt"))
     print(split, "imágenes:", len(imgs), "etiquetas:", len(lbls))
 
-with open(root / "labels" / "train" / sorted(
-        (root / "labels" / "train").glob("*.txt"))[0].name) as f:
+primera_etiqueta = sorted((coco_root / "labels" / "train").glob("*.txt"))[0]
+with primera_etiqueta.open() as f:
     print("primeras líneas de etiqueta:")
     for line in list(f)[:5]:
         print(" ", line.strip())
@@ -128,10 +123,12 @@ def draw_scene(rng, size=(416, 416)):
     for _ in range(rng.randint(1, 3)):
         cls = rng.randint(0, 2)
         r = rng.randint(28, 70)
-        cx = rng.randint(r+4, size[0]-r-4)
+        radio_x = r + 12 if cls == 2 else r  # deja margen para el anillo
+        cx = rng.randint(radio_x+4, size[0]-radio_x-4)
         cy = rng.randint(r+4, size[1]-r-4)
         color = (rng.randint(140, 255), rng.randint(140, 255), rng.randint(140, 255))
-        if cls == 0:   # luna: círculo con muesca
+        x1, y1, x2, y2 = cx-radio_x, cy-r, cx+radio_x, cy+r
+        if cls == 0:   # luna: usa el círculo de referencia
             d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=color)
             d.ellipse([cx-r+10, cy-r+8, cx+r+8, cy+r-8],
                       fill=img.getpixel((cx-r-2, cy)))
@@ -140,10 +137,13 @@ def draw_scene(rng, size=(416, 416)):
                     cy + int(r*0.9*math.sin(a)))
                    for a in [i * 4.0 for i in range(5)]]
             d.polygon(pts, fill=color)
+            xs, ys = zip(*pts)
+            x1, y1, x2, y2 = min(xs), min(ys), max(xs), max(ys)
         else:           # planeta: círculo con anillo
             d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=color)
-            d.ellipse([cx-r-12, cy-5, cx+r+12, cy+5], outline=(200, 200, 0), width=3)
-        boxes.append((cls, cx-r, cy-r, cx+r, cy+r))
+            d.ellipse([x1, cy-5, x2, cy+5], outline=(200, 200, 0), width=3)
+        # Pillow incluye el último píxel; la caja usa bordes derecho e inferior exclusivos.
+        boxes.append((cls, x1, y1, x2 + 1, y2 + 1))
     img = img.filter(ImageFilter.GaussianBlur(0.6))
     return img, boxes
 
@@ -214,11 +214,13 @@ res2 = model2.train(
     patience=10,
     verbose=False,
 )
-print("best:", res2.best)
+run_dir = Path(res2.save_dir)
+best_path = run_dir / "weights" / "best.pt"
+print("mejor checkpoint:", best_path)
 print("métricas:", {k: round(float(v), 4) for k, v in res2.results_dict.items()})
 ```
 
-**Verificación**: se crean `runs_moon/yolo11n_moon/weights/best.pt` y `results.csv`. En este dataset sintético, un `yolo11n` afinado durante 30 épocas suele superar `mAP50 = 0.7` en validación. Si no lo alcanza, revisa `device`, `imgsz` y la integridad de etiquetas.
+**Verificación**: comprueba que `weights/best.pt` y `results.csv` existan dentro de `run_dir`. Registra el mAP de validación obtenido. Si es bajo, inspecciona las etiquetas y las predicciones antes de ajustar el entrenamiento.
 
 **Pregunta guiada**: ¿por qué se usa `imgsz=416` y no 640? ¿Qué compromiso hace la resolución de entrada entre velocidad, mAP y objetos pequeños?
 
@@ -226,7 +228,7 @@ print("métricas:", {k: round(float(v), 4) for k, v in res2.results_dict.items()
 
 ```python
 import pandas as pd
-run_dir = Path("runs_moon/yolo11n_moon")
+
 df = pd.read_csv(run_dir / "results.csv")
 df.columns = [c.strip() for c in df.columns]
 print("columnas:", list(df.columns))
@@ -260,7 +262,7 @@ val_root = Path(root, "images/val")
 val_imgs = sorted(val_root.glob("*.jpg"))
 
 # Predicciones sobre el conjunto de validación
-m = YOLO(run_dir / "weights/best.pt")
+m = YOLO(best_path)
 preds = m.predict([str(p) for p in val_imgs[:6]], conf=0.25, verbose=False)
 
 fig, axes = plt.subplots(2, 3, figsize=(15, 10))
@@ -273,7 +275,7 @@ plt.tight_layout(); plt.show()
 
 **Verificación**: revisa las cajas y las clases de las seis predicciones. Identifica al menos un error (clase confundida, objeto no detectado o caja desplazada) y anótalo. Estas imágenes sirven para diagnosticar y ajustar el modelo con datos de validación; no constituyen un conjunto de prueba independiente.
 
-**Pregunta guiada**: las tres clases sintéticas se ven parecidas (círculos, anillos, polígonos). ¿Qué error de etiquetado introdujo `draw_scene` al usar la caja del círculo para la estrella? ¿Cómo arreglarías el generador?
+**Pregunta guiada**: las tres clases sintéticas se ven parecidas (círculos, anillos, polígonos). ¿Qué error de etiquetado introduciría usar la caja del círculo para la estrella o para el planeta con anillo? Comprueba ambas cajas antes del desenfoque.
 
 ## Paso 8 — Verificar *data leakage* y duplicados cercanos
 
