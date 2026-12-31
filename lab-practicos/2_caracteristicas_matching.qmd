@@ -17,7 +17,9 @@ draft: false
 
 - [Plantilla de laboratorio en Colab](https://colab.research.google.com/github/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab02-feature-matching/lab02_submission.ipynb)
 
-![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab02-feature-matching/lab02_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/lupa-lab02-submission.excalidraw){download="lupa-lab02-submission.excalidraw"}](../images/diagrams/2_caracteristicas_matching/lupa-lab02-submission.svg){fig-alt="Lab 2 · ¿Cómo comparas los detectores? En la lupa: sobre el mismo par. Usa las mismas dos imágenes para que solo cambie el detector."}
+La consigna «compará SIFT, ORB y AKAZE sobre el mismo par» fija las imágenes de entrada. Documenta si tu versión de OpenCV no incluye alguno de los detectores.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab02-feature-matching/lab02_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/lupa-lab02-submission.excalidraw){download="lupa-lab02-submission.excalidraw"}](../images/diagrams/2_caracteristicas_matching/lupa-lab02-submission.svg){fig-alt="Captura del TODO de Colab. La flecha señala «sobre el mismo par»: fija las dos imágenes y prueba SIFT, ORB y AKAZE por separado."}
 
 
 Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
@@ -48,10 +50,6 @@ Una distribución sin GUI (`opencv-python-headless`) también puede incluir SIFT
 ## Paso 1 — Preparar una escena sintética
 
 Trabajar con datos que controlas te permite saber si el algoritmo acierta.
-
-Cuenta las figuras y los dos trazos antes de detectar nada. La semilla hace repetible el ruido suave. Al pasar a gris, ¿qué pistas sobreviven si ya no puedes distinguir por color?
-
-![Elaboración propia a partir de [OpenCV: operaciones de imagen](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/escena-controlada.excalidraw){download="escena-controlada.excalidraw"}](../images/diagrams/2_caracteristicas_matching/escena-controlada.svg){fig-alt="Círculo, rectángulo y triángulo con dos trazos; un pico representa cambio de intensidad y una trama irregular representa la textura."}
 
 ```python
 import cv2
@@ -84,11 +82,11 @@ plt.imshow(cv2.cvtColor(scene, cv2.COLOR_BGR2RGB))
 plt.title("Escena sintética"); plt.axis("off"); plt.show()
 ```
 
+Cuenta las figuras y los dos trazos antes de detectar nada. La semilla hace repetible el ruido suave. Al pasar a gris, ¿qué pistas sobreviven si ya no puedes distinguir por color?
+
+![Elaboración propia a partir de [OpenCV: operaciones de imagen](https://github.com/opencv/opencv/blob/4.10.0/modules/imgproc/include/opencv2/imgproc.hpp). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/escena-controlada.excalidraw){download="escena-controlada.excalidraw"}](../images/diagrams/2_caracteristicas_matching/escena-controlada.svg){fig-alt="Escena sintética con círculo, rectángulo, triángulo y dos trazos. Una flecha cruza un borde en gris; debajo, el gradiente alcanza su pico en ese borde. Una muestra de ruido cambia levemente de gris entre píxeles."}
+
 ## Paso 2 — Bordes: Sobel, Laplaciano y Canny
-
-La magnitud hace visibles los dos signos del laplaciano como dos crestas. Canny adelgaza la respuesta y conserva los tramos débiles unidos a uno fuerte. ¿Qué bordes perderías al subir ambos umbrales?
-
-![Elaboración propia a partir de [OpenCV: Canny](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/canny_detector/canny_detector.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/bordes-perfiles.excalidraw){download="bordes-perfiles.excalidraw"}](../images/diagrams/2_caracteristicas_matching/bordes-perfiles.svg){fig-alt="Sobel tiene un pico ancho, el laplaciano cruza el cero y Canny conserva los vecinos conectados mientras descarta el punto aislado."}
 
 ```python
 sobel_x = cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3)
@@ -114,13 +112,13 @@ print("pixeles de borde Canny 50/150 :", int((canny > 0).sum()))
 print("pixeles de borde Canny 100/200:", int((cv2.Canny(gray, 100, 200) > 0).sum()))
 ```
 
+La magnitud hace visibles los dos signos del laplaciano como dos crestas. Canny adelgaza la respuesta y conserva los tramos débiles unidos a uno fuerte. ¿Qué bordes perderías al subir ambos umbrales?
+
+![Elaboración propia a partir de [OpenCV: Canny](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/canny_detector/canny_detector.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/bordes-perfiles.excalidraw){download="bordes-perfiles.excalidraw"}](../images/diagrams/2_caracteristicas_matching/bordes-perfiles.svg){fig-alt="Sobel muestra un pico ancho y el laplaciano con signo cruza el cero. En Canny, los píxeles débiles unidos al tramo fuerte se conservan y un píxel débil aislado se descarta."}
+
 **Pregunta guiada**: sube `threshold1`/`threshold2` hasta que desaparezcan los bordes débiles de la textura. ¿Qué se pierde primero y por qué Canny tiene dos umbrales (histéresis) mientras Sobel calcula gradientes sin aplicar umbrales?
 
 ## Paso 3 — Contornos, propiedades y clasificación de formas
-
-Otsu elige el umbral; la inversión deja claras las figuras y la apertura quita motas, pero puede borrar trazos finos. Se descartan áreas menores de 400. ¿Por qué medir ancho y alto no comprueba los ángulos de un cuadrilátero?
-
-![Elaboración propia a partir de [OpenCV: propiedades de los contornos](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contour_features/py_contour_features.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/segmentar-medir.excalidraw){download="segmentar-medir.excalidraw"}](../images/diagrams/2_caracteristicas_matching/segmentar-medir.svg){fig-alt="Una máscara tiene un bloque claro y motas sueltas; tres vértices resumen un triángulo y se marcan ancho y alto de una caja fija."}
 
 ```python
 # Binarizamos la escena: fondo claro -> invertimos
@@ -166,13 +164,13 @@ for c in contours:
 plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)); plt.title("Formas clasificadas"); plt.axis("off"); plt.show()
 ```
 
+Otsu elige el umbral; la inversión deja claras las figuras y la apertura quita motas, pero puede borrar trazos finos. Se descartan áreas menores de 400. ¿Por qué medir ancho y alto no comprueba los ángulos de un cuadrilátero?
+
+![Elaboración propia a partir de [OpenCV: propiedades de los contornos](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_imgproc/py_contours/py_contour_features/py_contour_features.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/segmentar-medir.excalidraw){download="segmentar-medir.excalidraw"}](../images/diagrams/2_caracteristicas_matching/segmentar-medir.svg){fig-alt="La máscara de Otsu muestra un triángulo blanco y una mota. Tres vértices aproximan el contorno y una caja alineada indica el ancho w y el alto h. Debajo se comparan el umbral y los vértices con las cajas y sus relaciones w/h."}
+
 **Verificación**: debes obtener `circulo`, `rectangulo` y `triangulo`. También puede quedar un trazo etiquetado como `linea`: el umbral lo convirtió en una región estrecha con área. El criterio de ancho/alto distingue las figuras aquí alineadas con los ejes; no verifica que un cuadrilátero arbitrario sea un cuadrado. Si el círculo sale como `poligono(N)`, revisa su circularidad: cambiar `eps_ratio` modifica los vértices, no la circularidad del contorno original.
 
 ## Paso 4 — Hough para líneas y círculos
-
-`HoughLinesP` usa Canny y exige votos y longitud mínima; `HoughCircles` usa gris suavizado y limita centros y radios. Si bajaras `param2`, ¿qué propuestas pasarían ahora el filtro?
-
-![Elaboración propia a partir de [OpenCV: Hough para círculos](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/hough_circle/hough_circle.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/lineas-y-radios.excalidraw){download="lineas-y-radios.excalidraw"}](../images/diagrams/2_caracteristicas_matching/lineas-y-radios.svg){fig-alt="Se marcan extremos a ambos lados de un hueco, radio y centro de un círculo y tres detecciones separadas en una pieza."}
 
 ```python
 # Líneas: HoughLinesP trabaja sobre bordes Canny
@@ -224,13 +222,13 @@ axes[1].imshow(cv2.cvtColor(vis_circ, cv2.COLOR_BGR2RGB)); axes[1].set_title("Ho
 plt.tight_layout(); plt.show()
 ```
 
+`HoughLinesP` usa Canny y exige votos y longitud mínima; `HoughCircles` usa gris suavizado y limita centros y radios. Si bajaras `param2`, ¿qué propuestas pasarían ahora el filtro?
+
+![Elaboración propia a partir de [OpenCV: Hough para círculos](https://github.com/opencv/opencv/blob/4.10.0/doc/tutorials/imgproc/imgtrans/hough_circle/hough_circle.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/lineas-y-radios.excalidraw){download="lineas-y-radios.excalidraw"}](../images/diagrams/2_caracteristicas_matching/lineas-y-radios.svg){fig-alt="HoughLinesP traza un segmento entre dos extremos sobre bordes de Canny con un hueco. En gris suavizado, HoughCircles marca centros y radio; una guía mide la separación entre centros."}
+
 **Pregunta guiada**: con `param2=15` deberías ver círculos falsos. ¿Por qué bajar el umbral del acumulador aumenta los falsos positivos? Relaciónalo con la votación en el espacio de parámetros.
 
 ## Paso 5 — Keypoints y descriptores: SIFT vs ORB vs AKAZE
-
-`detectAndCompute` devuelve las marcas y los datos para compararlas. Los círculos muestran escala y orientación, no son el descriptor. ¿Qué dos cifras permiten distinguir cantidad de puntos de longitud de descriptor?
-
-![Elaboración propia a partir de [OpenCV: detectores y descriptores](https://github.com/opencv/opencv/blob/4.10.0/modules/features2d/include/opencv2/features2d.hpp). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/puntos-y-vectores.excalidraw){download="puntos-y-vectores.excalidraw"}](../images/diagrams/2_caracteristicas_matching/puntos-y-vectores.svg){fig-alt="Círculos con flechas rodean cruces; los gradientes se organizan en celdas y una comparación binaria muestra dos diferencias."}
 
 ```python
 detectors = {
@@ -266,13 +264,13 @@ for ax, (name, (kps, _)) in zip(axes, results.items()):
 plt.tight_layout(); plt.show()
 ```
 
+`detectAndCompute` devuelve las marcas y los datos para compararlas. Los círculos muestran escala y orientación, no son el descriptor. ¿Qué dos cifras permiten distinguir cantidad de puntos de longitud de descriptor?
+
+![Elaboración propia a partir de [OpenCV: detectores y descriptores](https://github.com/opencv/opencv/blob/4.10.0/modules/features2d/include/opencv2/features2d.hpp). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/puntos-y-vectores.excalidraw){download="puntos-y-vectores.excalidraw"}](../images/diagrams/2_caracteristicas_matching/puntos-y-vectores.svg){fig-alt="Círculos de distinto tamaño y flechas de orientación señalan puntos de interés. SIFT agrupa gradientes en 4 × 4 celdas con 8 direcciones por celda. Dos filas de bits difieren en dos posiciones según Hamming."}
+
 **Observa**: SIFT dibuja círculos de tamaño variable (escala) con orientación. ORB produce muchos puntos pequeños y concentrados en esquinas. El costo y la robustez de AKAZE dependen de los datos y de los parámetros: mídelo en lugar de asumir un orden fijo.
 
 ## Paso 6 — Matching con ratio test de Lowe
-
-Las marcas dan pistas tras girar 25°, reducir a 0,8 y cambiar el brillo. BF usa L2 con SIFT y Hamming con binarios. `drawMatches` enseña los pares tras la prueba de los dos vecinos. ¿Puede quedar un enlace falso antes de RANSAC?
-
-![Elaboración propia a partir de [OpenCV: comparación de descriptores](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_feature2d/py_matcher/py_matcher.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/criba-correspondencias.excalidraw){download="criba-correspondencias.excalidraw"}](../images/diagrams/2_caracteristicas_matching/criba-correspondencias.svg){fig-alt="Marcas irregulares en un rectángulo, dos barras de distancia casi iguales y un enlace que no llega al cuadrilátero de la escena."}
 
 ```python
 def match_with_ratio(des1, des2, norm_type, ratio=0.75):
@@ -343,13 +341,13 @@ for name, det in detectors.items():
     plt.title(f"{name} — {len(good)} matches tras ratio test"); plt.axis("off"); plt.show()
 ```
 
+Las marcas dan pistas tras girar 25°, reducir a 0,8 y cambiar el brillo. BF usa L2 con SIFT y Hamming con binarios. `drawMatches` enseña los pares tras la prueba de los dos vecinos. ¿Puede quedar un enlace falso antes de RANSAC?
+
+![Elaboración propia a partir de [OpenCV: comparación de descriptores](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_feature2d/py_matcher/py_matcher.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/criba-correspondencias.excalidraw){download="criba-correspondencias.excalidraw"}](../images/diagrams/2_caracteristicas_matching/criba-correspondencias.svg){fig-alt="Un rectángulo contiene marcas irregulares. Dos vecinos con distancias 6 y 7 no pasan el umbral 0,75 de Lowe. RANSAC examina los pares restantes y rechaza uno que no concuerda con el modelo."}
+
 **Pregunta guiada**: prueba `ratio=0.6`, `0.75` y `0.9`. ¿Cómo cambian los matches aceptados y cuántos son inliers? Lowe ilustra un umbral de 0.8 para su experimento con SIFT; 0.75 es un punto de partida, no una constante universal.
 
 ## Paso 7 — Homografía: localizar un objeto en la escena
-
-Si hay suficientes matches y una homografía válida con apoyo espacial, proyecta las cuatro esquinas. Para comparar con `M`, que actúa sobre la escena original, ¿qué desplazamiento debes sumar a las coordenadas del recorte?
-
-![Elaboración propia a partir de [OpenCV: matching y homografía](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_feature2d/py_feature_homography/py_feature_homography.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/proyectar-recorte.excalidraw){download="proyectar-recorte.excalidraw"}](../images/diagrams/2_caracteristicas_matching/proyectar-recorte.svg){fig-alt="Los cuatro vértices del recorte horizontal pasan a un contorno inclinado; los pares de apoyo se reparten por el plano."}
 
 ```python
 def locate_object(img_obj, img_scene, min_matches=10):
@@ -389,13 +387,13 @@ plt.imshow(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB))
 plt.title("Objeto localizado por homografía"); plt.axis("off"); plt.show()
 ```
 
+Si hay suficientes matches y una homografía válida con apoyo espacial, proyecta las cuatro esquinas. Para comparar con `M`, que actúa sobre la escena original, ¿qué desplazamiento debes sumar a las coordenadas del recorte?
+
+![Elaboración propia a partir de [OpenCV: matching y homografía](https://github.com/opencv/opencv/blob/4.10.0/doc/py_tutorials/py_feature2d/py_feature_homography/py_feature_homography.markdown). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/proyectar-recorte.excalidraw){download="proyectar-recorte.excalidraw"}](../images/diagrams/2_caracteristicas_matching/proyectar-recorte.svg){fig-alt="Cuatro esquinas de colores pasan de la plantilla al cuadrilátero inclinado mediante H. A la derecha, los inliers alineados no dan apoyo en dos direcciones; los repartidos sí."}
+
 **Verificación**: el polígono verde debe rodear el rectángulo transformado. Como conoces la matriz `M`, puedes usarla para transformar las cuatro esquinas del recorte en coordenadas de la escena original y contrastarlas con `corners`.
 
 ## Paso 8 — Análisis: ¿cuándo falla el matching?
-
-Una octava permite buscar a otra escala, pero no recupera marcas perdidas. Compara cada ensayo con el caso sin cambio. ¿Qué diferencia hay entre pocos pares y pocos inliers? El cociente de inliers no mide el error en píxeles.
-
-![Elaboración propia a partir de [Lowe (2004): SIFT](https://www.cs.ubc.ca/~lowe/papers/ijcv04.pdf). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/perdida-detalle.excalidraw){download="perdida-detalle.excalidraw"}](../images/diagrams/2_caracteristicas_matching/perdida-detalle.svg){fig-alt="El giro cambia la flecha de orientación; al reducir, las marcas ocupan menos píxeles y al desenfocar se representan con bordes difusos."}
 
 ```python
 def test_robustness(make_variant, label):
@@ -433,6 +431,10 @@ test_robustness(scaled(0.25), "escala 0.25x")
 test_robustness(blurred(2.0), "blur σ=2")
 test_robustness(blurred(4.0), "blur σ=4")
 ```
+
+Una octava permite buscar a otra escala, pero no recupera marcas perdidas. Compara cada ensayo con el caso sin cambio. ¿Qué diferencia hay entre pocos pares y pocos inliers? El cociente de inliers no mide el error en píxeles.
+
+![Elaboración propia a partir de [Lowe (2004): SIFT](https://www.cs.ubc.ca/~lowe/papers/ijcv04.pdf). [Descargar para Excalidraw](../images/diagrams/2_caracteristicas_matching/perdida-detalle.excalidraw){download="perdida-detalle.excalidraw"}](../images/diagrams/2_caracteristicas_matching/perdida-detalle.svg){fig-alt="La misma muestra con marcas gira 30°, se reduce a 0,5× o se desenfoca con sigma 4. En las imágenes de abajo se anotan 156 puntos SIFT en el original y 98 con menos detalle."}
 
 **Interpreta**: ¿a partir de qué escala o desenfoque se degrada? Explica con el concepto de octava en la pirámide de escala: SIFT busca extremos en múltiples escalas, pero un objeto demasiado pequeño pierde detalle de alta frecuencia.
 
