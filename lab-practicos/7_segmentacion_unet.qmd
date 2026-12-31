@@ -47,6 +47,8 @@ print("torch:", torch.__version__, "| cuda:", torch.cuda.is_available())
 device = "cuda" if torch.cuda.is_available() else "cpu"
 ```
 
+![Elaboración propia sobre una captura de [Colab · lab07](https://github.com/statick88/computer_vision_practicas/blob/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet/lab07.ipynb). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/lupa-dispositivo.excalidraw){download="lupa-dispositivo.excalidraw"}](../images/diagrams/7_segmentacion_unet/lupa-dispositivo.svg){fig-alt="Celda completa de lab07 en Colab oscuro. La celda detecta CUDA al ejecutarse. Si no hay GPU disponible, elige CPU."}
+
 ## Paso 1 — Dataset sintético de segmentación
 
 Generamos imágenes de 128×128 con figuras geométricas y su máscara multiclase: 0 = fondo, 1 = círculo, 2 = cuadrado, 3 = triángulo.
@@ -86,6 +88,10 @@ def make_sample(seed):
     return img, mask
 ```
 
+![Elaboración propia a partir de [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/geometria-compartida.excalidraw){download="geometria-compartida.excalidraw"}](../images/diagrams/7_segmentacion_unet/geometria-compartida.svg){fig-alt="Una imagen RGB de 128 por 128 y su máscara repiten las posiciones de círculo, cuadrado y triángulo. En cada píxel solapado, la última figura dibujada reemplaza el valor."}
+
+![Elaboración propia sobre una captura de [Colab · lab07](https://github.com/statick88/computer_vision_practicas/blob/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet/lab07.ipynb). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/lupa-generar-muestras.excalidraw){download="lupa-generar-muestras.excalidraw"}](../images/diagrams/7_segmentacion_unet/lupa-generar-muestras.svg){fig-alt="Celda completa de lab07 en Colab oscuro. Mismo centro y tamaño para la figura y su etiqueta: la imagen guarda color; la máscara guarda la clase."}
+
 **Verificación**: con `img, mask = make_sample(0)`, `mask.max() <= 3` y las figuras de la máscara coinciden con las de la imagen. Une las dos con el colormap `COLORS` para comprobarlo visualmente:
 
 ```python
@@ -95,6 +101,10 @@ overlay = COLORS[mask]
 plt.imshow(np.hstack([cv2.cvtColor(img, cv2.COLOR_BGR2RGB), overlay]))
 plt.axis("off"); plt.show()
 ```
+
+![Elaboración propia a partir de [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/verificar-colores.excalidraw){download="verificar-colores.excalidraw"}](../images/diagrams/7_segmentacion_unet/verificar-colores.svg){fig-alt="La consulta COLORS por los ID 0 a 3 crea una vista a color de la máscara. La imagen cambia de orden BGR a RGB para mostrarla al lado en Matplotlib."}
+
+![Elaboración propia sobre una captura de [Colab · lab07](https://github.com/statick88/computer_vision_practicas/blob/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet/lab07.ipynb). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/lupa-comprobar-mascara.excalidraw){download="lupa-comprobar-mascara.excalidraw"}](../images/diagrams/7_segmentacion_unet/lupa-comprobar-mascara.svg){fig-alt="Celda completa de lab07 en Colab oscuro. COLORS[mask] solo colorea la vista. Compara la posición de las figuras antes de entrenar."}
 
 **Pregunta guiada**: ¿qué problema tendría entrenar una red que prediga la imagen por píxel si olvidaras el fondo clase 0?
 
@@ -122,6 +132,8 @@ val_dl = DataLoader(val_ds, batch_size=16)
 xb, yb = next(iter(train_dl))
 print("x:", xb.shape, "y:", yb.shape, "| clases únicas:", torch.unique(yb).tolist())
 ```
+
+![Elaboración propia a partir de [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet) y [PyTorch · Dataset y DataLoader](https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/lotes-y-alineacion.excalidraw){download="lotes-y-alineacion.excalidraw"}](../images/diagrams/7_segmentacion_unet/lotes-y-alineacion.svg){fig-alt="Train tiene 240 muestras y validación 60 con semillas de partida distintas. Cada lote de 16 contiene x flotante con tres canales y y entera sin canal; el mismo espejo se aplica a ambas."}
 
 **Verificación**: `xb` es `(16, 3, 128, 128)` en float `[0,1]`; `yb` es `(16, 128, 128)` en `long` con valores en `{0,1,2,3}`.
 
@@ -172,6 +184,8 @@ y = model(xb.to(device))
 print("params:", f"{n_params:,}", "| salida:", tuple(y.shape))
 ```
 
+![Elaboración propia a partir de [Ronneberger et al. · U-Net](https://arxiv.org/abs/1505.04597) y [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/smallunet-128.excalidraw){download="smallunet-128.excalidraw"}](../images/diagrams/7_segmentacion_unet/smallunet-128.svg){fig-alt="Lab 7 lleva 128 a 64, 32 y 16 por eje, luego vuelve a 128. A 32 por 32, up3 y e3 reúnen 128 canales antes de dec3; salen cuatro logits por píxel."}
+
 **Verificación**: `params: ~483,492` (≈0.48M) y la salida conserva la resolución `(16, 4, 128, 128)`.
 
 **Pregunta guiada**: elimina mentalmente las conexiones de salto (`torch.cat`). ¿Qué información espacial se pierde por el camino y por qué es crítica para segmentar?
@@ -203,6 +217,8 @@ loss, ce_v, dice_v = seg_loss(logits, yb.to(device))
 print(f"loss={loss.item():.4f}  ce={ce_v:.4f}  dice_loss={dice_v:.4f}")
 ```
 
+![Elaboración propia a partir de [PyTorch · CrossEntropyLoss](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html) y [Sudre et al. · Generalised Dice](https://arxiv.org/abs/1707.03237) y [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/dice-sin-fondo.excalidraw){download="dice-sin-fondo.excalidraw"}](../images/diagrams/7_segmentacion_unet/dice-sin-fondo.svg){fig-alt="La CE sin pesos incluye todos los píxeles; Dice compara las clases 1 a 3 por imagen, excluye fondo y promedia. La combinación por defecto pesa 0,5 cada término."}
+
 **Verificación**: `loss` debe ser finita. El Dice suave ignora el fondo, pero no las clases de objeto ausentes: sin píxeles verdaderos, su coeficiente es $\epsilon/(\sum p + \epsilon)$. Incluso con `argmax` perfecto, *softmax* puede dejar masa residual en esas clases.
 
 ```python
@@ -214,6 +230,8 @@ print("dice_loss con argmax correcto:", residual)
 print("dice_loss perfecta:", perfect)  # ~0 con softmax saturado
 assert 0 <= perfect < 1e-6 < residual
 ```
+
+![Elaboración propia a partir de [Sudre et al. · Generalised Dice](https://arxiv.org/abs/1707.03237) y [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/argmax-y-masa-residual.excalidraw){download="argmax-y-masa-residual.excalidraw"}](../images/diagrams/7_segmentacion_unet/argmax-y-masa-residual.svg){fig-alt="El ejemplo de prueba tiene verdad y argmax 0 y 1, pero softmax deja masa en clases ausentes 2 y 3. Con verdad cero, su Dice suave es épsilon sobre suma de probabilidad más épsilon."}
 
 Los logits saturados son solo para esta prueba, no para entrenar.
 
@@ -250,6 +268,8 @@ def metrics_from_confusion(conf, class_names, verbose=True):
 iou0, miou0 = metrics_from_confusion(compute_confusion(model, val_dl), CLASSES)
 print(f"mIoU inicial (sin entrenar): {miou0:.3f}")
 ```
+
+![Elaboración propia a partir de [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet) y [Cheng et al. · Boundary IoU](https://arxiv.org/abs/2103.16562) y [Ejemplo del curso](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session09-semantic-segmentation/synthetic_masks_example.ipynb). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/convencion-miou.excalidraw){download="convencion-miou.excalidraw"}](../images/diagrams/7_segmentacion_unet/convencion-miou.svg){fig-alt="Para L07, una clase sin píxeles verdaderos ni predichos tiene IoU y Dice cero y cuenta en el promedio. S9 marca N/D y la omite; con unión positiva y sin intersección ambas cuentan cero."}
 
 **Verificación**: obtienes una tabla de 4 filas (fondo + 3 clases). Con predicciones perfectas, cada clase presente tiene IoU y Dice de 1. Si una clase no aparece ni en la referencia ni en la predicción, este laboratorio le asigna 0 en ambas métricas y la incluye en `mIoU`; la Sesión 9 la muestra como **N/D** y la excluye. Si aparece solo en una máscara, ambas convenciones le asignan 0 y la incluyen.
 
@@ -298,6 +318,8 @@ hist, best_miou = fit_seg(model, train_dl, val_dl, epochs=12, lr=1e-3)
 print(f"mejor mIoU en validación: {best_miou:.3f}")
 ```
 
+![Elaboración propia a partir de [PyTorch · Bucle de optimización](https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html) y [PyTorch · Guardar el mejor estado](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html) y [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/restaurar-mejor-estado.excalidraw){download="restaurar-mejor-estado.excalidraw"}](../images/diagrams/7_segmentacion_unet/restaurar-mejor-estado.svg){fig-alt="El bucle actualiza con AdamW en entrenamiento y mide mIoU en validación. Una mejora guarda una copia de pesos y reinicia la espera; cuatro épocas sin mejora detienen el bucle y se restaura la copia."}
+
 **Verificación**: el `mIoU` de validación sube desde el inicial y se estabiliza arriba de ~0.75 en ≤12 épocas. Guarda `torch.save(model.state_dict(), "smallunet.pt")`.
 
 **Pregunta guiada**: ¿por qué restauramos `best_state` (menor `val_loss`/mayor `mIoU`) al final en lugar de quedarnos con la última época?
@@ -320,6 +342,8 @@ for i in range(4):
         ax.axis("off")
 plt.tight_layout(); plt.show()
 ```
+
+![Elaboración propia a partir de [Cheng et al. · Boundary IoU](https://arxiv.org/abs/2103.16562) y [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/bordes-clases-y-omisiones.excalidraw){download="bordes-clases-y-omisiones.excalidraw"}](../images/diagrams/7_segmentacion_unet/bordes-clases-y-omisiones.svg){fig-alt="Esquemas sin resultados de entrenamiento: una franja de borde, una clase geométrica confundida y un triángulo pequeño omitido."}
 
 **Verificación**: las máscaras predichas se parecen a la verdad; los errores se concentran en bordes (píxeles de transición) y en figuras pequeñas o solapadas. La tasa de error por píxel suele ser < 2%.
 
@@ -351,6 +375,8 @@ for name, kw in {"V0": dict(base=16), "V1": dict(base=32), "V2": dict(base=16, d
     resultados[name] = (np.mean(vals), np.std(vals))
     print(f"{name}: mIoU {np.mean(vals):.3f} ± {np.std(vals):.3f}")
 ```
+
+![Elaboración propia a partir de [Laboratorio 7 · versión verificada](https://github.com/statick88/computer_vision_practicas/tree/21bf74bceafcb5e214b42b7a857b318eba8d43fb/lab07-segmentacion-unet) y [Ronneberger et al. · U-Net](https://arxiv.org/abs/1505.04597). [Descargar para Excalidraw](../images/diagrams/7_segmentacion_unet/variantes-y-semillas.excalidraw){download="variantes-y-semillas.excalidraw"}](../images/diagrams/7_segmentacion_unet/variantes-y-semillas.svg){fig-alt="V0 se compara con base 32, mayor peso Dice o dropout como cambio individual, sobre semillas emparejadas. Reporta variabilidad y costo sin simular rendimientos."}
 
 > **Nota**: si tu `fit_seg` aún no acepta `dice_w`, pásalo como argumento y úsalo dentro de `seg_loss(logits, y, dice_w=dice_w)`. Esto es parte del desafío.
 
