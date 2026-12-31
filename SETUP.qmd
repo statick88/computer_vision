@@ -34,13 +34,32 @@ Google Colab permite ejecutar notebooks en la nube con **GPU gratuita** (sujeta 
 Necesitas conexión a internet, un navegador y una cuenta de Google para guardar tu copia y ejecutar el código. No necesitas instalar Python ni VS Code.
 
 1. **Abre el ejemplo.** En [Cuadernos en Colab](#cuadernos-en-colab), elige **Ejemplo resuelto y Práctica guiada**. Comprueba que arriba diga `color_example.ipynb`. Pulsa **Iniciar sesión** si aún no lo hiciste.
+
+![Elaboración propia sobre una captura de [Google Colab](https://research.google.com/colaboratory/faq.html). [Descargar para Excalidraw](images/diagrams/SETUP/lupa-sesion.excalidraw){download="lupa-sesion.excalidraw"}](images/diagrams/SETUP/lupa-sesion.svg){fig-alt="1. Iniciar sesión en la barra superior de Colab."}
+
 2. **Guarda tu copia.** Pulsa **Copiar en Drive**. En la copia, haz clic en el nombre y escribe `mi_prueba.ipynb`. Así puedes hacer cambios sin tocar el original.
+
+![Elaboración propia sobre una captura de [Google Colab](https://research.google.com/colaboratory/faq.html). [Descargar para Excalidraw](images/diagrams/SETUP/lupa-copia.excalidraw){download="lupa-copia.excalidraw"}](images/diagrams/SETUP/lupa-copia.svg){fig-alt="2. Copiar en Drive en la barra superior de Colab."}
+
 3. **Conecta el cuaderno.** Pulsa **Conectar** arriba a la derecha. Deja la configuración de CPU y espera a que termine la conexión.
+
+![Elaboración propia sobre una captura de [Google Colab](https://research.google.com/colaboratory/faq.html). [Descargar para Excalidraw](images/diagrams/SETUP/lupa-conectar.excalidraw){download="lupa-conectar.excalidraw"}](images/diagrams/SETUP/lupa-conectar.svg){fig-alt="3. Conectar en la barra superior de Colab."}
+
 4. **Ejecuta una celda.** Busca la que empieza por `import platform`. Pasa el puntero por el margen izquierdo y pulsa el triángulo, o selecciona la celda y presiona **Mayús + Intro**. La celda anterior, que instala paquetes, solo se usa si falta alguno.
 
-![Capturas propias de la interfaz de Google Colab con el [ejemplo del curso](#cuadernos-en-colab). Elaboración propia: recortes y anotaciones. [Descargar para Excalidraw](images/diagrams/SETUP/colab-guia.excalidraw){download="colab-guia.excalidraw"}](images/diagrams/SETUP/colab-guia.svg){fig-alt="En Colab: Iniciar sesión, Copiar en Drive, Conectar y pulsar el triángulo junto a import platform."}
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb). [Descargar para Excalidraw](images/diagrams/SETUP/colab-guia.excalidraw){download="colab-guia.excalidraw"}](images/diagrams/SETUP/colab-guia.svg){fig-alt="4. ¿Qué línea carga OpenCV? En la lupa: import cv2. Esta línea carga OpenCV con el nombre cv2. Ejecuta la celda. ¿Ves su versión debajo?"}
 
 **¿Funcionó?** Debajo de la celda deben aparecer las versiones de Python, OpenCV, NumPy y Matplotlib. Si ves `ModuleNotFoundError` para una de esas bibliotecas, ejecuta la celda de instalación del ejemplo y repite la de importación. Luego continúa con la [práctica de color](#practica-color). No necesitas configurar las otras herramientas.
+
+### Cómo leer las celdas de la práctica
+
+Abre el [cuaderno correspondiente](#cuadernos-en-colab). Sigue la flecha amarilla desde el globo hasta el código. El globo amplía el fragmento y explica qué observar. **Ejecuta la celda completa**, no solo el fragmento. En los bloques de Python del libro, pulsa **Ampliar código** para acercar el texto y vuelve a pulsar el control para restaurarlo.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb). [Descargar para Excalidraw](images/diagrams/SETUP/lupa-color-example.excalidraw){download="lupa-color-example.excalidraw"}](images/diagrams/SETUP/lupa-color-example.svg){fig-alt="Ejemplo · ¿Por qué cambia el color? En la lupa: cv2.COLOR_BGR2RGB. El rojo es (0, 0, 255) en BGR. Al pasar a RGB, queda (255, 0, 0). ¡Ahora el visor lo ve rojo!"}
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_exercise.ipynb). [Descargar para Excalidraw](images/diagrams/SETUP/lupa-color-exercise.excalidraw){download="lupa-color-exercise.excalidraw"}](images/diagrams/SETUP/lupa-color-exercise.svg){fig-alt="Ejercicio · ¿Con qué imagen empiezas? En la lupa: np.zeros((32, 32, 3), dtype=np.uint8). Imagina una cuadrícula de 32 filas y 32 columnas. Cada píxel empieza en (0, 0, 0). ¿Qué ves? Negro."}
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_submission.ipynb). [Descargar para Excalidraw](images/diagrams/SETUP/lupa-color-submission.excalidraw){download="lupa-color-submission.excalidraw"}](images/diagrams/SETUP/lupa-color-submission.svg){fig-alt="Entrega · ¿Qué debes comparar? En la lupa: las dos vistas y sus píxeles centrales. Mira el mismo píxel en ambas vistas. ¿Qué cambió? Anota sus tres valores y compáralos con tu predicción."}
 
 ### Pasos básicos
 
