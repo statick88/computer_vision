@@ -67,10 +67,10 @@ D) `attn[0, :, :, :]` → (num_heads, N, N)
 
 ¿Por qué se suma **Identity (I)** y se divide por 2?
 
-A) Para que la matriz sea **doblemente estocástica** (filas y columnas suman 1)  
-B) Para **preservar información residual** (skip connection implícita) y evitar que la atención se concentre solo en la diagonal\
-C) Para normalizar entre 0 y 1  
-D) Para hacer la matriz simétrica  
+A) Para que la matriz sea **doblemente estocástica** (filas y columnas suman 1)\
+B) Para eliminar la contribución de los tokens a sí mismos\
+C) Para incorporar la conexión residual reforzando la diagonal y conservar la suma de 1 por fila si A ya está normalizada\
+D) Para hacer la matriz simétrica
 
 ---
 
@@ -78,14 +78,14 @@ D) Para hacer la matriz simétrica
 
 CLIP entrena con batch de N pares (imagen, texto). La loss es **simétrica**: Image-to-Text + Text-to-Image.
 
-Para un batch, se construye una matriz de similitud `S = I @ T.T` (I: image features, T: text features, ambos normalizados).
+Para un batch, se construye una matriz de similitud `S = escala * (I @ T.T)` con escala positiva aprendida (I: image features, T: text features, ambos normalizados).
 
 La loss **Image-to-Text** para imagen `i` es:
 
-A) `CrossEntropy(S[i, :], target=i)` — la imagen `i` debe matchear con texto `i`  
-B) `MSE(S[i, :], one_hot(i))`  
-C) `BCE(S[i, i], 1) + sum(BCE(S[i, j≠i], 0))`  
-D) `1 - S[i, i]`  
+A) `1 - S[i, i]`\
+B) `MSE(S[i, :], one_hot(i))`\
+C) `BCE(S[i, i], 1) + sum(BCE(S[i, j≠i], 0))`\
+D) `CrossEntropy(S[i, :], target=i)` — la imagen `i` debe matchear con texto `i`
 
 ---
 
@@ -93,7 +93,7 @@ D) `1 - S[i, i]`
 
 Clasificas imagen con CLIP zero-shot en 100 clases. Usas **prompt engineering**: 80 templates ("a photo of a {}", "a blurry photo of a {}", ...).
 
-¿Cómo se obtiene el score final por clase?
+En el ensamble de logits del Lab 9, ¿cómo se obtienen las probabilidades por clase?
 
 A) Promediar logits sobre templates → `softmax`  
 B) Tomar `max` sobre templates → `softmax`  
@@ -106,15 +106,15 @@ D) Usar solo template "a photo of a {}"
 
 Evalúas retrieval imagen→texto en 5,000 pares. Métricas estándar:
 
-- **Recall@K**: % queries donde ground truth está en top-K
+- **Recall@K**: aquí, porcentaje de consultas con al menos un resultado relevante en los primeros K (Hit@K)
 - **mAP**: mean Average Precision
 
 Si **R@1 = 0.45, R@5 = 0.78, R@10 = 0.89**, ¿qué indica?
 
-A) El modelo **rankea bien** el ground truth en top-10 pero **top-1 es débil** → mejorar fine-tuning / prompt engineering  
-B) El modelo es perfecto  
-C) El dataset tiene errores de anotación  
-D) Métricas no son interpretables  
+A) El modelo es perfecto\
+B) El 45 % de las consultas tiene un acierto en el primer puesto y otro 44 % tiene su primer acierto entre los puestos 2 y 10\
+C) El dataset tiene errores de anotación\
+D) Métricas no son interpretables
 
 ---
 
@@ -124,10 +124,10 @@ BLIP (Bootstrapping Language-Image Pre-training) unifica **entendimiento** (VQA,
 
 Sus tres componentes principales:
 
-A) **Image Encoder (ViT)** + **Text Encoder (BERT)** + **Text Decoder (BERT causal)** — compartiendo pesos encoder/decoder  
-B) Solo Image Encoder + Text Decoder  
-C) CLIP + GPT  
-D) CNN + RNN  
+A) CLIP + GPT\
+B) Solo Image Encoder + Text Decoder\
+C) **Image Encoder (ViT)** + **Text Encoder (BERT)** + **Text Decoder (BERT causal)** — compartiendo pesos encoder/decoder\
+D) CNN + RNN
 
 ---
 
@@ -137,12 +137,12 @@ BLIP usa **CapFilt** (Caption Filtering and Generation) para limpiar datos ruido
 1. **Captioner** genera captions sintéticos
 2. **Filter** selecciona pares (imagen, texto) de alta calidad (score alto)
 
-¿Qué métrica usa el **Filter** para scoring?
+¿Qué usa el filtro para decidir si el texto corresponde a la imagen?
 
-A) **CLIP similarity** (image-text cosine similarity) + **fluency score** (LM perplexity)  
-B) Solo longitud del caption  
-C) BLEU score vs ground truth  
-D) Número de sustantivos  
+A) Número de sustantivos\
+B) Solo longitud del caption\
+C) BLEU score vs ground truth\
+D) El clasificador de correspondencia imagen-texto (ITM) de BLIP
 
 ---
 
@@ -152,10 +152,10 @@ D) Número de sustantivos
 
 Ventaja principal vs ViT estándar (atención global):
 
-A) **Complejidad cuadrática O(N²) → lineal O(N)** respecto al número de parches → escalable a alta resolución\
-B) Elimina positional embeddings  
-C) No necesita `[CLS]` token  
-D) Entrena 10x más rápido en CPU  
+A) Elimina positional embeddings\
+B) **Complejidad cuadrática O(N²) → lineal O(N)** respecto al número de parches → escalable a alta resolución\
+C) No necesita `[CLS]` token\
+D) Entrena 10x más rápido en CPU
 
 ---
 
@@ -163,12 +163,12 @@ D) Entrena 10x más rápido en CPU
 
 Diseñas un sistema de **búsqueda visual por texto** para e-commerce (1M productos, consultas en lenguaje natural: "vestido rojo floral manga larga").
 
-Pipeline **óptimo** balanceando precisión, latencia (<100ms) y escalabilidad:
+Con las latencias hipotéticas indicadas, ¿qué opción permite consultas de texto libre en menos de 100 ms?
 
-A) **CLIP (ViT-B/32) + FAISS (IVF-PQ)** → indexar 1M embeddings imagen, query: text encoder + búsqueda ANN → ~20ms  
-B) BLIP retrieval (cross-attention) para cada query → ~2s por query  
-C) ViT + classifier por cada atributo (color, pattern, sleeve) → 20+ heads  
-D) ResNet-50 + k-NN brute force → ~500ms  
+A) ViT + classifier por cada atributo (color, pattern, sleeve) → 20+ heads\
+B) BLIP retrieval (cross-attention) para cada query → ~2s por query\
+C) **CLIP (ViT-B/32) + FAISS (IVF-PQ)** → indexar 1M embeddings imagen, query: text encoder + búsqueda ANN → ~20ms\
+D) ResNet-50 + k-NN brute force → ~500ms
 
 ---
 
@@ -176,23 +176,23 @@ D) ResNet-50 + k-NN brute force → ~500ms
 
 Fine-tuneas ViT-Base en dataset médico (10k imágenes) usando **LoRA (Low-Rank Adaptation)** rank=16.
 
-¿Qué matrices se adaptan (entrenan) y cuáles se congelan?
+Si configuras adaptadores solo en las proyecciones QKV y congelas el resto, ¿qué parámetros se entrenan?
 
-A) **Solo LoRA adapters (A, B matrices rank=16) en qkv projections** → ~0.5% parámetros; backbone congelado  
-B) Todo el backbone + head  
-C) Solo últimas 2 capas del encoder  
-D) Solo positional embeddings  
+A) Solo positional embeddings\
+B) Todo el backbone + head\
+C) Solo últimas 2 capas del encoder\
+D) **Solo LoRA adapters (A, B matrices rank=16) en qkv projections**; backbone congelado
 
 ---
 
 ## Pregunta 14 — Evaluación de Alineación Imagen-Texto (Bloom: Evaluar)
 
-Generas captions con BLIP y evalúas su calidad. Métricas **sin referencia** (sin ground truth):
+¿Qué métrica evalúa la correspondencia de una descripción de BLIP con la imagen **sin una descripción de referencia**?
 
-A) **CLIPScore** (cosine similarity CLIP image-text) + **RefCLIPScore** (referencia)  
-B) BLEU, ROUGE, CIDEr (requieren ground truth)  
-C) Perplexity del language model  
-D) Accuracy de clasificador downstream  
+A) RefCLIPScore, que incorpora descripciones de referencia\
+B) CLIPScore, basado en la similitud entre las representaciones de imagen y texto\
+C) Perplexity del language model\
+D) Accuracy de clasificador downstream
 
 ---
 
@@ -211,10 +211,10 @@ dynamic_axes = {
 }
 ```
 
-A) Correcto — dimensión del batch dinámica en todas las entradas/salidas\
-B) Incorrecto — `input_text` tiene forma fija (seq_len)  
-C) Incorrecto — solo `input_image` puede ser dinámico  
-D) Incorrecto — requiere `dynamic_axes` por cada head  
+A) Incorrecto — solo `input_image` puede ser dinámico\
+B) Incorrecto — `input_text` tiene forma fija (seq_len)\
+C) Correcto — dimensión del batch dinámica en todas las entradas/salidas\
+D) Incorrecto — requiere `dynamic_axes` por cada head
 
 ---
 
@@ -229,17 +229,17 @@ D) Incorrecto — requiere `dynamic_axes` por cada head
 | 2 | B | Sesión 11 | Analizar |
 | 3 | A | Sesión 11 | Entender |
 | 4 | A | Sesión 11 | Aplicar |
-| 5 | B | Sesión 11 | Analizar |
-| 6 | A | Sesión 12 | Entender |
+| 5 | C | Sesión 11 | Analizar |
+| 6 | D | Sesión 12 | Entender |
 | 7 | A | Sesión 12 | Aplicar |
-| 8 | A | Sesión 12 | Analizar |
-| 9 | A | Sesión 12 | Entender |
-| 10 | A | Sesión 12 | Analizar |
-| 11 | A | Sesión 11 | Evaluar |
-| 12 | A | Sesión 12 | Crear |
-| 13 | A | Sesión 11 | Aplicar |
-| 14 | A | Sesión 12 | Evaluar |
-| 15 | A | Sesión 12 | Aplicar |
+| 8 | B | Sesión 12 | Analizar |
+| 9 | C | Sesión 12 | Entender |
+| 10 | D | Sesión 12 | Analizar |
+| 11 | B | Sesión 11 | Evaluar |
+| 12 | C | Sesión 12 | Crear |
+| 13 | D | Sesión 11 | Aplicar |
+| 14 | B | Sesión 12 | Evaluar |
+| 15 | C | Sesión 12 | Aplicar |
 
 </details>
 
