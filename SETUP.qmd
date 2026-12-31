@@ -4,9 +4,12 @@ Al terminar podrás identificar la versión del material que usas, ejecutar una 
 
 Para empezar, elige **una** ruta: Google Colab, que funciona en el navegador, o un entorno local con Jupyter Notebook, Spyder o VS Code. La práctica de nivelación funciona con CPU: no necesitas GPU ni instalar todos los editores.
 
-Elige una de las dos rutas del diagrama. Si no quieres instalar nada, abre Colab. Si prefieres trabajar en tu equipo, prepara Python allí. En ambos casos basta el procesador principal (CPU).
+Un **cuaderno** es un archivo `.ipynb` que reúne explicaciones, código y resultados. Cada bloque se llama **celda**. El **núcleo** es el programa que ejecuta el código de las celdas. Puedes abrir el mismo archivo de tres maneras:
 
-![Elaboración propia a partir de [Google Colab](https://research.google.com/colaboratory/faq.html). [Descargar para Excalidraw](images/diagrams/SETUP/rutas.excalidraw){download="rutas.excalidraw"}](images/diagrams/SETUP/rutas.svg){fig-alt="¿Dónde vas a ejecutar tu primer programa? En el navegador → Abre Google Colab → Prueba de color; En tu equipo → Prepara Python → Prueba de color."}
+- **Sin instalar programas:** [Google Colab](#guia-colab) ejecuta el código en la nube.
+- **En tu computadora:** [prepara Python](#preparar-python) y elige [Jupyter Notebook](#guia-jupyter) si prefieres el navegador o [VS Code](#guia-vscode) si quieres trabajar en un editor.
+
+![Mapa de decisión. Elaboración propia a partir de [Colab](https://research.google.com/colaboratory/faq.html), [Jupyter](https://jupyter.org/install) y [VS Code](https://code.visualstudio.com/docs/datascience/jupyter-notebooks). [Descargar para Excalidraw](images/diagrams/SETUP/mapa-entornos.excalidraw){download="mapa-entornos.excalidraw"}](images/diagrams/SETUP/mapa-entornos.svg){fig-alt="Sin instalación local: Colab. Con Python local: Jupyter Notebook en el navegador o VS Code con extensiones."}
 
 ## Cuadernos en Colab {#cuadernos-en-colab}
 
@@ -26,7 +29,22 @@ Sin un entorno funcional no podrás ejecutar los laboratorios ni entrenar modelo
 
 Google Colab permite ejecutar notebooks en la nube con **GPU gratuita** (sujeta a disponibilidad) y sin instalar nada localmente.
 
+### Abrir y ejecutar el ejemplo en Colab {#guia-colab}
+
+Necesitas conexión a internet, un navegador y una cuenta de Google para guardar tu copia y ejecutar el código. No necesitas instalar Python ni VS Code.
+
+1. **Abre el ejemplo.** En [Cuadernos en Colab](#cuadernos-en-colab), elige **Ejemplo resuelto y Práctica guiada**. Comprueba que arriba diga `color_example.ipynb`. Pulsa **Iniciar sesión** si aún no lo hiciste.
+2. **Guarda tu copia.** Pulsa **Copiar en Drive**. En la copia, haz clic en el nombre y escribe `mi_prueba.ipynb`. Así puedes hacer cambios sin tocar el original.
+3. **Conecta el cuaderno.** Pulsa **Conectar** arriba a la derecha. Deja la configuración de CPU y espera a que termine la conexión.
+4. **Ejecuta una celda.** Busca la que empieza por `import platform`. Pasa el puntero por el margen izquierdo y pulsa el triángulo, o selecciona la celda y presiona **Mayús + Intro**. La celda anterior, que instala paquetes, solo se usa si falta alguno.
+
+![Capturas propias de la interfaz de Google Colab con el [ejemplo del curso](#cuadernos-en-colab). Elaboración propia: recortes y anotaciones. [Descargar para Excalidraw](images/diagrams/SETUP/colab-guia.excalidraw){download="colab-guia.excalidraw"}](images/diagrams/SETUP/colab-guia.svg){fig-alt="En Colab: Iniciar sesión, Copiar en Drive, Conectar y pulsar el triángulo junto a import platform."}
+
+**¿Funcionó?** Debajo de la celda deben aparecer las versiones de Python, OpenCV, NumPy y Matplotlib. Si ves `ModuleNotFoundError` para una de esas bibliotecas, ejecuta la celda de instalación del ejemplo y repite la de importación. Luego continúa con la [práctica de color](#practica-color). No necesitas configurar las otras herramientas.
+
 ### Pasos básicos
+
+Si ya abriste el ejemplo, no necesitas repetir los pasos 1 y 2. Para este módulo basta la CPU.
 
 Para la prueba de color no necesitas una tarjeta gráfica (GPU). Si otra práctica pide una, consulta la línea «CUDA disponible»: True indica que PyTorch puede usar una GPU compatible y False que no la detecta.
 
@@ -73,6 +91,14 @@ Piensa en una receta y en el plato terminado. Guardar el cuaderno conserva la re
 
 ## Opción 2: Entorno Local
 
+### Antes de empezar: prepara Python {#preparar-python}
+
+1. Crea una carpeta llamada `vision` para tus cuadernos. Abre una terminal en esa carpeta: PowerShell en Windows o Terminal en macOS y Linux. La terminal es la ventana donde escribes los comandos de instalación, no una celda del cuaderno.
+2. Escribe `py --version` en Windows o `python3 --version` en macOS y Linux. Si aparece `Python 3` seguido de otros números, ya tienes Python. Si no reconoce el comando, instala [Python 3](https://www.python.org/downloads/) o usa el gestor de paquetes de tu distribución Linux. Vuelve a abrir la terminal y repite la comprobación.
+3. Completa los pasos 1 y 2 de abajo en **esa misma terminal**. Guarda los cuadernos dentro de `vision`, pero fuera de `cv-env`.
+
+![Elaboración propia a partir de [Google Colab](https://research.google.com/colaboratory/faq.html) y [Python](https://docs.python.org/3/library/venv.html). [Descargar para Excalidraw](images/diagrams/SETUP/rutas.excalidraw){download="rutas.excalidraw"}](images/diagrams/SETUP/rutas.svg){fig-alt="Con Colab puedes pasar a la prueba de color. Si trabajas en tu equipo, prepara primero Python."}
+
 ### 1. Crear un entorno virtual
 
 Un entorno virtual es una carpeta que separa las herramientas de un proyecto de las de otros. Sigue solo la fila de tu sistema y usa el comando de abajo. Si la ruta que muestra `sys.executable` incluye `cv-env`, elegiste el entorno de la práctica.
@@ -104,6 +130,8 @@ python -m pip install opencv-python numpy matplotlib
 ```
 
 Con estas bibliotecas basta para la práctica del Módulo 0. Para los módulos posteriores instala `scikit-learn` y `ultralytics` cuando lo indique el laboratorio. Para PyTorch y `torchvision`, utiliza el [selector oficial de instalación](https://pytorch.org/get-started/locally/) según tu sistema y dispositivo. Empieza con la opción de CPU si no necesitas aceleración; no uses una rueda CUDA en macOS ni en un equipo sin GPU NVIDIA.
+
+**Ahora elige una guía:** [VS Code con extensiones](#guia-vscode) o [Jupyter Notebook en el navegador](#guia-jupyter). Las dos usan el mismo entorno `cv-env`. No hace falta instalar ambas.
 
 Si ya instalaste PyTorch y Ultralytics para las prácticas posteriores, puedes usar estas comprobaciones. Para la nivelación, pasa directamente a la imagen de prueba.
 
@@ -220,6 +248,46 @@ Después de guardar el cambio en tu equipo, todavía falta enviarlo con git push
 ![Después de subir la rama, busca **Compare & pull request**. Captura oficial de [GitHub Docs](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request), sin modificaciones, [CC BY 4.0](https://github.com/github/docs/blob/main/LICENSE).](images/diagrams/SETUP/compare.png){fig-alt="Aviso de GitHub tras un push, con el botón Compare & pull request a la derecha."}
 
 ## Jupyter Notebook, Spyder y VS Code
+
+### VS Code: instalar las extensiones y abrir un cuaderno {#guia-vscode}
+
+1. **Instala el editor.** Descarga [Visual Studio Code](https://code.visualstudio.com/download) para tu sistema, instálalo y abre **Archivo → Abrir carpeta**. Selecciona la carpeta `vision` que creaste al [preparar Python](#preparar-python).
+2. **Abre Extensiones.** Pulsa el icono de los cuatro bloques de la barra lateral, o usa **Ctrl + Mayús + X** (**⌘ + Mayús + X** en macOS). Busca cada identificador por separado. Comprueba que el proveedor sea **Microsoft** y pulsa **Instalar** en cada ficha:
+   - [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python): `@id:ms-python.python`. Permite elegir qué instalación de Python usar.
+   - [Jupyter](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.jupyter): `@id:ms-toolsai.jupyter`. Permite abrir y ejecutar cuadernos. Si ves **Desinstalar** en lugar de **Instalar**, ya tienes esa extensión; comprueba que esté habilitada.
+
+![Elaboración propia basada en las extensiones [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python) y [Jupyter](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.jupyter) de Microsoft. [Descargar para Excalidraw](images/diagrams/SETUP/extensiones-vscode.excalidraw){download="extensiones-vscode.excalidraw"}](images/diagrams/SETUP/extensiones-vscode.svg){fig-alt="Busca Python y Jupyter por sus identificadores, verifica Microsoft e instala las dos extensiones."}
+
+3. **Prepara el núcleo.** En la terminal donde activaste `cv-env`, ejecuta `python -m pip install ipykernel`. Este paquete conecta Python con el cuaderno. Las extensiones del editor no sustituyen a las bibliotecas de Python.
+4. **Elige el intérprete.** Presiona **F1**, busca `Python: Select Interpreter` y selecciona la ruta que contiene `cv-env`. Si no aparece, usa **Enter interpreter path** y busca `cv-env\Scripts\python.exe` en Windows o `cv-env/bin/python` en macOS y Linux.
+5. **Crea el cuaderno.** Presiona **F1**, ejecuta `Jupyter: Create New Jupyter Notebook` y guarda el archivo como `vision/prueba_vscode.ipynb`. Arriba a la derecha, pulsa **Select Kernel** (Seleccionar núcleo). Si hace falta, entra en **Select Another Kernel → Python Environments** y elige `cv-env`. Esta selección corresponde al cuaderno; la del paso anterior corresponde a los scripts.
+6. **Ejecuta la prueba.** Pulsa **+ Code** si no hay una celda vacía. Copia la [prueba común](#prueba-local), pulsa el triángulo de la izquierda y guarda el cuaderno.
+
+![Recortes de [Microsoft, Jupyter Notebooks in VS Code](https://code.visualstudio.com/docs/datascience/jupyter-notebooks), [CC BY 3.0 US](https://github.com/microsoft/vscode-docs/blob/main/LICENSE.md). Elaboración propia: montaje y anotaciones. [Descargar para Excalidraw](images/diagrams/SETUP/vscode-guia.excalidraw){download="vscode-guia.excalidraw"}](images/diagrams/SETUP/vscode-guia.svg){fig-alt="Select Kernel está arriba a la derecha, + Code en la barra superior y el botón triangular a la izquierda de la celda."}
+
+### Jupyter Notebook: trabajar en el navegador local {#guia-jupyter}
+
+1. **Instala Jupyter Notebook.** En la terminal de `vision` con `cv-env` activo, ejecuta `python -m pip install notebook ipykernel`. Solo necesitas instalarlo una vez en ese entorno.
+2. **Inicia el servidor local.** Escribe `python -m notebook`. Mantén abierta la terminal: tu equipo está sirviendo la página que ves en el navegador. Si no se abre automáticamente, abre la dirección local que aparece en tu terminal. No compartas esa dirección si incluye un código de acceso.
+3. **Crea un cuaderno.** En la pestaña **Files**, pulsa **New → Python 3 (ipykernel)**. Si tu versión muestra **Notebook**, pulsa esa opción y elige **Python 3 (ipykernel)** del entorno activo. Haz clic en el título `Untitled` y guarda el nombre `prueba_jupyter.ipynb`.
+4. **Ejecuta una celda.** Pega la [prueba común](#prueba-local) en la primera celda de tipo **Code** y pulsa **Mayús + Intro**. El resultado aparece justo debajo del código.
+
+![Capturas propias de [Jupyter Notebook](https://jupyter.org/install) en una instalación local. Elaboración propia: recortes y anotaciones. [Descargar para Excalidraw](images/diagrams/SETUP/jupyter-guia.excalidraw){download="jupyter-guia.excalidraw"}](images/diagrams/SETUP/jupyter-guia.svg){fig-alt="Desde el listado de archivos, abre New y elige Python 3 (ipykernel). Ejecuta la celda y comprueba la versión de OpenCV debajo."}
+
+5. **Guarda y cierra.** Guarda con **Ctrl + S** o **⌘ + S**. Al terminar, vuelve a la terminal, pulsa **Ctrl + C** y confirma el cierre si se solicita. Para volver otro día, activa `cv-env`, ejecuta `python -m notebook` y abre el archivo que guardaste.
+
+### Prueba común para VS Code y Jupyter Notebook {#prueba-local}
+
+Ejecuta esto en una **celda de código**. No lo pegues en la terminal.
+
+```python
+import cv2, numpy, matplotlib
+print("OpenCV listo:", cv2.__version__)
+```
+
+**Resultado esperado:** `OpenCV listo:` seguido de un número de versión. No tiene que coincidir con el de la captura. Ejecuta `import sys; print(sys.executable)` en otra celda: la ruta debe incluir `cv-env`. Si no aparece o falta `cv2`, revisa primero el núcleo elegido y luego la instalación de las bibliotecas. Cuando todo funcione, ejecuta la [prueba de color](#practica-color).
+
+### Referencia rápida de los editores
 
 Ejecuta `import sys; print(sys.executable)` en el programa que elegiste. Si funciona en uno y falla en otro, compara las rutas: si apuntan a entornos distintos, una biblioteca instalada en el primero puede faltar en el segundo.
 
