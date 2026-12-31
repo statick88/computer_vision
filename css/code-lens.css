@@ -80,3 +80,18 @@ main:has(#guia-colab) code:not(pre code) {
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+@media screen and (max-width: 768px) {
+    main:has(img[src*="/lupa-"]):not(:has(#guia-colab)) {
+        overflow-wrap: anywhere;
+    }
+    main:has(img[src*="/lupa-"]):not(:has(#guia-colab)) code:not(pre code) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    main:has(img[src*="/lupa-"]):not(:has(#guia-colab)) table.table {
+        display: block;
+        overflow-x: auto;
+        overflow-wrap: normal;
+    }
+}
