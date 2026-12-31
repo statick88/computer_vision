@@ -53,7 +53,7 @@ Necesitas conexión a internet, un navegador y una cuenta de Google para guardar
 
 ### Cómo leer las celdas de la práctica
 
-Abre el [cuaderno correspondiente](#cuadernos-en-colab). Sigue la flecha amarilla desde el globo hasta el código. El globo amplía el fragmento y explica qué observar. **Ejecuta la celda completa**, no solo el fragmento. En los bloques de Python del libro, pulsa **Ampliar código** para acercar el texto y vuelve a pulsar el control para restaurarlo.
+Abre el [cuaderno correspondiente](#cuadernos-en-colab). Sigue la flecha amarilla desde el globo hasta el código. El globo amplía el fragmento y explica qué observar. **Ejecuta la celda completa**, no solo el fragmento. Pulsa la imagen para verla completa. Para acercar solo el recuadro amarillo de una captura, pulsa **Ampliar detalle** debajo de la imagen. Vuelve a pulsarlo o presiona **Esc** para cerrar la ampliación.
 
 ![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/pilot/color_example.ipynb). [Descargar para Excalidraw](images/diagrams/SETUP/lupa-color-example.excalidraw){download="lupa-color-example.excalidraw"}](images/diagrams/SETUP/lupa-color-example.svg){fig-alt="Ejemplo · ¿Por qué cambia el color? En la lupa: cv2.COLOR_BGR2RGB. El rojo es (0, 0, 255) en BGR. Al pasar a RGB, queda (255, 0, 0). ¡Ahora el visor lo ve rojo!"}
 
@@ -264,7 +264,7 @@ Después de guardar el cambio en tu equipo, todavía falta enviarlo con git push
 
 ![Elaboración propia a partir de [GitHub Flow](https://docs.github.com/es/get-started/using-github/github-flow). [Descargar para Excalidraw](images/diagrams/SETUP/commit.excalidraw){download="commit.excalidraw"}](images/diagrams/SETUP/commit.svg){fig-alt="¿En qué momento llegan tus cambios a GitHub? Revisa → Compara el archivo → antes y después; Guarda en tu equipo → git commit registra → el cambio local; Sube a GitHub → git push envía → la rama."}
 
-![Después de subir la rama, busca **Compare & pull request**. Captura oficial de [GitHub Docs](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request), sin modificaciones, [CC BY 4.0](https://github.com/github/docs/blob/main/LICENSE).](images/diagrams/SETUP/compare.png){fig-alt="Aviso de GitHub tras un push, con el botón Compare & pull request a la derecha."}
+![Elaboración propia. Después de subir la rama, busca **Compare & pull request**. Captura oficial de [GitHub Docs](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request), sin modificaciones, [CC BY 4.0](https://github.com/github/docs/blob/main/LICENSE). [Captura original](images/diagrams/SETUP/compare.png){download="compare.png"} · [Descargar para Excalidraw](images/diagrams/SETUP/comparar-rama.excalidraw){download="comparar-rama.excalidraw"}](images/diagrams/SETUP/comparar-rama.svg){fig-alt="Aviso de GitHub tras un push, con el botón Compare & pull request a la derecha."}
 
 ## Jupyter Notebook, Spyder y VS Code
 
