@@ -24,6 +24,14 @@ draft: false
 
 Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
+![Elaboración propia sobre una captura de [Colab · dataset_audit_example](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session08-custom-yolo/dataset_audit_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion8/lupa-auditar-caja.excalidraw){download="lupa-auditar-caja.excalidraw"}](../../images/diagrams/sesion8/lupa-auditar-caja.svg){fig-alt="Captura del ejemplo resuelto. La flecha apunta a la condición que comprueba los cuatro bordes tras reconstruirlos a partir del centro y el tamaño."}
+
+![Elaboración propia sobre una captura de [Colab · yolo_custom_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session08-custom-yolo/yolo_custom_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion8/lupa-protocolo.excalidraw){download="lupa-protocolo.excalidraw"}](../../images/diagrams/sesion8/lupa-protocolo.svg){fig-alt="Captura de la configuración del desafío con 80 imágenes, dos clases como mínimo, semilla 42 y las particiones train, val y test. La flecha señala SPLITS."}
+
+![Elaboración propia sobre una captura de [Colab · yolo_custom_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session08-custom-yolo/yolo_custom_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion8/lupa-preparar-dataset.excalidraw){download="lupa-preparar-dataset.excalidraw"}](../../images/diagrams/sesion8/lupa-preparar-dataset.svg){fig-alt="Captura de la celda TODO del desafío que pide preparar las particiones y la validación programática, sin código de solución."}
+
+![Elaboración propia sobre una captura de [Colab · yolo_custom_submission](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session08-custom-yolo/yolo_custom_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion8/lupa-documentar-fallos.excalidraw){download="lupa-documentar-fallos.excalidraw"}](../../images/diagrams/sesion8/lupa-documentar-fallos.svg){fig-alt="Captura de la celda TODO que pide entrenar, evaluar y analizar fallos con evidencias reales. No se muestran salidas."}
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -77,6 +85,8 @@ Entrenar un detector no es un solo comando: es un ciclo iterativo en el que el a
 
 **¿Cuándo afinar (fine-tune) un YOLO preentrenado?** Casi siempre. Los pesos de COCO ya aprendieron filtros genéricos (bordes, texturas, formas); tu dataset solo necesita adaptar la cabeza y las características específicas. Entrenar desde cero con cientos o pocos miles de imágenes suele rendir peor y converger más lento. La excepción es un dominio muy distinto (imágenes médicas, térmicas, profundidad) o un dataset muy grande.
 
+![Elaboración propia a partir de [Ultralytics · Entrenamiento](https://docs.ultralytics.com/modes/train/) y [Gebru et al. · Datasheets for Datasets](https://arxiv.org/abs/1803.09010). [Descargar para Excalidraw](../../images/diagrams/sesion8/ciclo-detector.excalidraw){download="ciclo-detector.excalidraw"}](../../images/diagrams/sesion8/ciclo-detector.svg){fig-alt="De la definición y la captura se pasa al etiquetado, la partición y el ajuste. La evaluación lleva de nuevo a la captura o las etiquetas, según el error observado."}
+
 ### 8.2 Recolección de datos y ética
 
 **Cobertura del dominio.** El modelo aprende lo que ve. Si tu cámara de producción verá el objeto con lluvia, de noche y a 3 m, tu dataset debe incluir algo de eso:
@@ -100,6 +110,8 @@ Entrenar un detector no es un solo comando: es un ciclo iterativo en el que el a
 - **Ficha del dataset (*datasheet*)**: fuente, fechas, cámara, número de imágenes, clases, criterios de etiquetado, licencia y responsable. Sin esto, el modelo no es auditable ni reproducible.
 - **Datos sensibles**: salud, menores, seguridad, ámbito laboral o financiero exigen revisión antes de recolectar.
 
+![Elaboración propia a partir de [Gebru et al. · Datasheets for Datasets](https://arxiv.org/abs/1803.09010) y [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/). [Descargar para Excalidraw](../../images/diagrams/sesion8/ficha-de-captura.excalidraw){download="ficha-de-captura.excalidraw"}](../../images/diagrams/sesion8/ficha-de-captura.svg){fig-alt="Tres escenas esquemáticas contrastan fondo limpio, objeto lejano con oclusión e imagen negativa. La ficha registra qué condiciones y clases faltan, además de procedencia, permiso y responsable."}
+
 ### 8.3 Etiquetado: convenciones y herramientas
 
 Una caja a la vez, **ajustada** al objeto y con **una clase** por instancia. Las decisiones ambiguas deben quedar escritas antes de etiquetar:
@@ -111,6 +123,8 @@ Una caja a la vez, **ajustada** al objeto y con **una clase** por instancia. Las
 - **Consistencia**: pide una segunda revisión o un acuerdo entre etiquetadores (*inter-annotator agreement*); errores sistemáticos de etiqueta se convierten en techo de mAP.
 
 **Herramientas gratuitas o con plan gratuito**: **Label Studio** (local o servidor, exporta varios formatos), **CVAT** (local, muy usado en industria), **Roboflow** (nube, conversión y aumentos integrados; revisa costos y privacidad). En este curso puedes etiquetar pocas imágenes con Label Studio local o, para el laboratorio, usar el dataset de ejemplo `coco8`.
+
+![Elaboración propia a partir de [CVAT · Anotación con rectángulos](https://docs.cvat.ai/docs/annotation/manual-annotation/shapes/annotation-with-rectangles/) y [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/). [Descargar para Excalidraw](../../images/diagrams/sesion8/criterio-etiquetado.excalidraw){download="criterio-etiquetado.excalidraw"}](../../images/diagrams/sesion8/criterio-etiquetado.svg){fig-alt="En un objeto ocluido se marca lo visible con una caja ajustada; en otro, el marco trunca la pieza. Antes de anotar, fija y documenta qué instancias se incluyen y qué clase tienen."}
 
 ### 8.4 Formato YOLO y `data.yaml`
 
@@ -173,6 +187,8 @@ names:
 
 Notas prácticas: los **índices empiezan en 0** y no pueden saltar; `names` puede ser lista o diccionario; la clave `nc` ya no es obligatoria (Ultralytics la infiere de `names`); las rutas se resuelven relativas a `path`. Si usas `train:` como lista de directorios, Ultralytics admite varias carpetas.
 
+![Elaboración propia a partir de [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/). [Descargar para Excalidraw](../../images/diagrams/sesion8/geometria-y-yaml.excalidraw){download="geometria-y-yaml.excalidraw"}](../../images/diagrams/sesion8/geometria-y-yaml.svg){fig-alt="En una imagen de 640 por 480, la caja (100, 60, 260, 300) tiene centro (180, 180) y tamaño (160, 240). La línea queda 0 0.28125 0.375 0.25 0.5; data.yaml enlaza las carpetas y los nombres."}
+
 ### 8.5 Particiones sin fuga
 
 | Conjunto | Proporción típica | Uso |
@@ -182,6 +198,8 @@ Notas prácticas: los **índices empiezan en 0** y no pueden saltar; `names` pue
 | Test | 10–15 % | Reporte final, una sola mirada |
 
 Con datasets pequeños (< 200 imágenes), considera **validación cruzada por grupos** o al menos fija un test externo y no lo toques. Documenta la semilla (`seed`) y el criterio de partición; un mismo objeto en tomas muy cercanas va al mismo grupo. Ultralytics no hace el split por ti cuando usas carpetas: tú creas las carpetas y el `data.yaml`.
+
+![Elaboración propia a partir de [scikit-learn · Validación por grupos](https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-iterators-for-grouped-data) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/fotogramas-sin-fuga.excalidraw){download="fotogramas-sin-fuga.excalidraw"}](../../images/diagrams/sesion8/fotogramas-sin-fuga.svg){fig-alt="Tres fotogramas vecinos del video 1 conservan el mismo fondo. Si se separan entre train y val producen fuga; al agruparlos van juntos a train. Los videos 2 y 3 se reservan para val y test."}
 
 ### 8.6 Entrenamiento con Ultralytics
 
@@ -217,6 +235,8 @@ results = model.train(
 
 **Señales de sobreajuste**: `train/box_loss` y `train/cls_loss` siguen bajando mientras `val/box_loss` o `metrics/mAP50-95(B)` se estancan o empeoran. Mitigaciones: más datos y aumentos, `patience` más corto, regularización (`weight_decay`), modelos más pequeños (`yolo11n` vs `yolo11s`), congelar capas iniciales. **Señales de subajuste**: ambas pérdidas altas y mAP bajo → más épocas, mayor capacidad o mejor dataset.
 
+![Elaboración propia a partir de [Ultralytics · Entrenamiento](https://docs.ultralytics.com/modes/train/). [Descargar para Excalidraw](../../images/diagrams/sesion8/ajuste-y-checkpoints.excalidraw){download="ajuste-y-checkpoints.excalidraw"}](../../images/diagrams/sesion8/ajuste-y-checkpoints.svg){fig-alt="Diagrama sin métricas de una corrida: los lotes de train actualizan pesos y val evalúa al final de cada época. best.pt corresponde al mejor fitness; last.pt al último estado guardado."}
+
 ### 8.7 Evaluación: más allá del mAP
 
 Usa `model.val(data=..., split="val")` para diagnosticar errores y ajustar el modelo. Si `data.yaml` declara un conjunto `test`, usa `model.val(data=..., split="test")` solo para el informe final, una vez fijados el modelo y los umbrales. Ambos devuelven un objeto con:
@@ -245,6 +265,8 @@ metrics = model.val(data="dataset/data.yaml", split="val", plots=True)
 print(metrics.box.map, metrics.box.map50)
 ```
 
+![Elaboración propia a partir de [Ultralytics · Validación](https://docs.ultralytics.com/modes/val/). [Descargar para Excalidraw](../../images/diagrams/sesion8/leer-matriz-y-ap.excalidraw){download="leer-matriz-y-ap.excalidraw"}](../../images/diagrams/sesion8/leer-matriz-y-ap.svg){fig-alt="En una matriz sin cifras, las filas son predicciones y las columnas etiquetas reales. Predicción A con verdad fondo es falso positivo; predicción fondo con verdad A es falso negativo; predicción A con verdad B es una confusión."}
+
 ### 8.8 Análisis de errores y priorización
 
 Un análisis útil responde estas preguntas: **¿qué error domina y por qué?** Procedimiento:
@@ -256,6 +278,8 @@ Un análisis útil responde estas preguntas: **¿qué error domina y por qué?**
 5. **Mide el efecto**: vuelve a entrenar o ajustar y compara la misma métrica sobre el mismo conjunto de validación. Sin esa comparación no puedes afirmar que hubo mejora. Reserva el test para el informe final.
 
 **Cuidado con optimizar sobre validación**: cada ajuste de hiperparámetros o umbral basado en el mismo conjunto de val lo va "gastando". Mantén un test intacto y, si cambias mucho el modelo, considera una nueva partición documentada.
+
+![Elaboración propia a partir de [Ultralytics · Validación](https://docs.ultralytics.com/modes/val/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/priorizar-causas.excalidraw){download="priorizar-causas.excalidraw"}](../../images/diagrams/sesion8/priorizar-causas.svg){fig-alt="Cada grupo de errores orienta una intervención: falsas alarmas en el fondo, objetos pequeños perdidos y clases confundidas. La acción se contrasta en la misma validación y con la misma métrica."}
 
 ---
 
@@ -289,6 +313,8 @@ for split in ("train", "val"):
     print(split, ":", coco[split])
 ```
 
+![Elaboración propia a partir de [Ultralytics · COCO8](https://docs.ultralytics.com/datasets/detect/coco8/). [Descargar para Excalidraw](../../images/diagrams/sesion8/coco8-preparacion.excalidraw){download="coco8-preparacion.excalidraw"}](../../images/diagrams/sesion8/coco8-preparacion.svg){fig-alt="check_det_dataset lee coco8.yaml y descarga los archivos si faltan. El conjunto tiene cuatro imágenes en train y cuatro en val y conserva los 80 IDs de COCO."}
+
 ### Paso 2 — Inspeccionar `coco8.yaml`, imágenes y etiquetas
 
 ```python
@@ -311,6 +337,8 @@ print("Líneas en etiqueta:", len(lines))
 for line in lines[:5]:
     print(" ", line)
 ```
+
+![Elaboración propia a partir de [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/coco8-pares.excalidraw){download="coco8-pares.excalidraw"}](../../images/diagrams/sesion8/coco8-pares.svg){fig-alt="El código indexa los .txt por stem. foto_02.jpg se une con foto_02.txt aunque haya otros archivos en las listas; cada renglón no vacío describe una instancia."}
 
 ### Paso 3 — Convertir una etiqueta YOLO a cajas en píxeles y visualizarlas
 
@@ -349,6 +377,8 @@ names = coco["names"]
 show_bgr(draw_labels(str(img_ejemplo), str(label_ejemplo), names))
 ```
 
+![Elaboración propia a partir de [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/etiqueta-a-pixeles.excalidraw){download="etiqueta-a-pixeles.excalidraw"}](../../images/diagrams/sesion8/etiqueta-a-pixeles.svg){fig-alt="Una etiqueta válida se transforma en una caja con x igual a (cx más o menos w/2) por W y la fórmula equivalente para y. Una caja fuera de los bordes sigue siendo inválida aunque se pueda dibujar."}
+
 ### Paso 4 — Entrenar YOLO11n con `coco8`
 
 ```python
@@ -375,6 +405,8 @@ print(sorted(os.listdir(results.save_dir)))
 
 **Observa** en la salida por época: `train/box_loss`, `train/cls_loss`, `val/box_loss`, `metrics/mAP50(B)`, `metrics/mAP50-95(B)`. Las métricas mAP mostradas durante el entrenamiento se calculan en validación, no en train. Con solo 4 imágenes de validación, sirven para comprobar el flujo, no para estimar la calidad del detector.
 
+![Elaboración propia a partir de [Ultralytics · COCO8](https://docs.ultralytics.com/datasets/detect/coco8/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/coco8-ensayo.excalidraw){download="coco8-ensayo.excalidraw"}](../../images/diagrams/sesion8/coco8-ensayo.svg){fig-alt="El código solicita 20 épocas como máximo para coco8, con tamaño 640 y lotes de 8. La corrida escribe artefactos y métricas de validación; con cuatro imágenes solo comprueba el flujo."}
+
 ### Paso 5 — Curvas y validación final
 
 ```python
@@ -395,6 +427,8 @@ display(Image(filename=str(pr_curve)))
 
 Lee los ejes de la matriz: en Ultralytics las filas son las clases predichas y las columnas, las verdaderas. Fuera de la diagonal, la fila `background` muestra objetos perdidos y su columna, falsos positivos de fondo.
 
+![Elaboración propia a partir de [Ultralytics · Entrenamiento](https://docs.ultralytics.com/modes/train/) y [Ultralytics · Validación](https://docs.ultralytics.com/modes/val/). [Descargar para Excalidraw](../../images/diagrams/sesion8/coco8-artefactos.excalidraw){download="coco8-artefactos.excalidraw"}](../../images/diagrams/sesion8/coco8-artefactos.svg){fig-alt="El CSV o results.png muestran evolución por época; la matriz normalizada separa falsos positivos, falsos negativos y clases confundidas; BoxPR_curve.png muestra el compromiso precisión–recall."}
+
 ### Paso 6 — Evaluar el mejor modelo sobre validación
 
 ```python
@@ -412,6 +446,8 @@ for i, cls_idx in enumerate(metrics.box.ap_class_index):
     print(f"  {best.names[int(cls_idx)]:10s} AP@0.5={ap50:.3f} | AP@[.5:.95]={ap:.3f}")
 ```
 
+![Elaboración propia a partir de [Ultralytics · Validación](https://docs.ultralytics.com/modes/val/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/coco8-best-por-clase.excalidraw){download="coco8-best-por-clase.excalidraw"}](../../images/diagrams/sesion8/coco8-best-por-clase.svg){fig-alt="best.pt se carga para validar coco8. El índice i recorre filas de métricas y ap_class_index da el ID de clase correspondiente; el nombre se obtiene con ese ID, no con i."}
+
 ### Paso 7 — Predicciones sobre validación
 
 ```python
@@ -422,6 +458,8 @@ for p in pred:
     print(os.path.basename(p.path), "->", len(p.boxes), "detecciones",
           {p.names[int(c)] for c in p.boxes.cls})
 ```
+
+![Elaboración propia a partir de [Ultralytics · Predicción](https://docs.ultralytics.com/modes/predict/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/coco8-prediccion.excalidraw){download="coco8-prediccion.excalidraw"}](../../images/diagrams/sesion8/coco8-prediccion.svg){fig-alt="best.predict recibe imágenes de val. El umbral de confianza filtra detecciones y el umbral IoU controla la supresión de cajas solapadas. La salida por archivo enumera cajas y clases, pero no calcula AP."}
 
 ### Paso 8 — Convertir píxeles a YOLO: tu propio mini-dataset {#ejemplo-s08}
 
@@ -479,6 +517,8 @@ print("Archivos train:", len(list((root / "images" / "train").glob("*.jpg"))))
 print("Etiquetas train:", len(list((root / "labels" / "train").glob("*.txt"))))
 ```
 
+![Elaboración propia a partir de [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/luna-dataset.excalidraw){download="luna-dataset.excalidraw"}](../../images/diagrams/sesion8/luna-dataset.svg){fig-alt="La práctica genera un círculo brillante sobre ruido y aplica desenfoque. Toma la caja de referencia en píxeles y escribe la línea normalizada de la clase luna; este ejemplo guiado usa 60 imágenes train y 15 val, no el protocolo de tres particiones del desafío."}
+
 **Verificación ida y vuelta** (siempre que escribas un conversor, compruébalo):
 
 ```python
@@ -489,6 +529,8 @@ cls_id, x1, y1, x2, y2 = yolo_line_to_xyxy(lbl_path.read_text().strip(), W, H)
 print("Clase:", cls_id, "| x1,y1,x2,y2:", round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1))
 show_bgr(draw_labels(str(img_path), str(lbl_path), {0: "luna"}))
 ```
+
+![Elaboración propia a partir de [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/luna-vuelta.excalidraw){download="luna-vuelta.excalidraw"}](../../images/diagrams/sesion8/luna-vuelta.svg){fig-alt="La primera imagen de entrenamiento se empareja con su etiqueta. Con el tamaño real W y H se reconstruyen las esquinas; al superponerlas, la caja debe coincidir con el círculo de referencia, salvo el redondeo."}
 
 **Auditoría mínima antes de entrenar.** Este ejemplo usa etiquetas sintéticas y una lista de `(archivo, grupo, split)` con grupos ya asignados según su origen. Reporta los errores sin recortar cajas ni mover archivos. Al aplicarlo a tus datos, identifica cada error de etiqueta con su archivo y número de línea.
 
@@ -544,6 +586,8 @@ for grupo, splits in grupos_en_varios_splits(asignaciones).items():
 
 La primera caja cubre toda la imagen y es válida; la segunda tiene el borde izquierdo en `−0.0625`. Solo se señala `video-1`: sus archivos son distintos, pero comparten grupo y están en splits diferentes.
 
+![Elaboración propia a partir de [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/auditoria-bordes-grupos.excalidraw){download="auditoria-bordes-grupos.excalidraw"}](../../images/diagrams/sesion8/auditoria-bordes-grupos.svg){fig-alt="La segunda etiqueta tiene cx 0.0625 y w 0.25, pero x1 es −0.0625 y la caja desborda a la izquierda. Por separado, solo video-1 cruza splits: a.jpg está en train y b.jpg en val; c.jpg y d.jpg están juntos en test."}
+
 ### Paso 9 — Entrenar sobre tu mini-dataset y comparar con inferencia
 
 ```python
@@ -567,12 +611,16 @@ print("Detecciones:", [(best2.names[int(c)], round(float(s), 2))
 show_bgr(r.plot())
 ```
 
+![Elaboración propia a partir de [Ultralytics · Validación](https://docs.ultralytics.com/modes/val/) y [Ultralytics · Predicción](https://docs.ultralytics.com/modes/predict/). [Descargar para Excalidraw](../../images/diagrams/sesion8/luna-validar-visualizar.excalidraw){download="luna-validar-visualizar.excalidraw"}](../../images/diagrams/sesion8/luna-validar-visualizar.svg){fig-alt="best.pt alimenta val para medir mAP en el mini-dataset y predict para inspeccionar una imagen a confianza 0.25. Se trata de evidencia cuantitativa y visual de validación, no de prueba final."}
+
 ### Paso 10 — Reflexión
 
 1. Con `coco8` (8 imágenes), ¿qué mAP obtuviste y por qué no debes extrapolarlo a tu dominio?
 2. En tu conversión `xyxy_to_yolo`, ¿qué ocurre si la caja se sale del borde de la imagen? ¿Qué chequeos añadirías antes de entrenar?
 3. En la matriz de confusión de `coco8`, ¿qué clase tiene más confusiones y qué hipótesis propones (pocas imágenes, tamaño pequeño, taxonomía)?
 4. ¿Por qué dividir por video/escena y no por fotogramas aleatorios al hacer el split?
+
+![Elaboración propia a partir de [Ultralytics · COCO8](https://docs.ultralytics.com/datasets/detect/coco8/) y [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio). [Descargar para Excalidraw](../../images/diagrams/sesion8/reflexion-flujo.excalidraw){download="reflexion-flujo.excalidraw"}](../../images/diagrams/sesion8/reflexion-flujo.svg){fig-alt="La corrida de ocho imágenes comprueba el flujo, no la calidad; la caja necesita validación geométrica; una confusión pide una hipótesis, y los fotogramas relacionados no se dividen por separado."}
 
 ---
 
@@ -591,6 +639,8 @@ show_bgr(r.plot())
 **Entregable:** cuaderno con la ficha del dataset, el código del pipeline, `data.yaml`, las curvas y la matriz de confusión, la tabla de errores, los recortes y el plan de mejora con su evidencia. **Prohibido:** reportar solo el mAP final sin incluir el mAP por clase, no documentar la partición, inflar el test con ajustes hechos sobre él, o presentar imágenes de validación como si fueran de test. Si usas un asistente de IA para revisar código, decláralo y explica a mano cómo verificas la conversión píxel→YOLO de una caja.
 
 </div>
+
+![Elaboración propia a partir de [Sesión 8 · práctica guiada](https://statick88.github.io/computer_vision/modulos/modulo3/sesion8.html#pr%C3%A1ctica-guiada-laboratorio) y [scikit-learn · Validación por grupos](https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-iterators-for-grouped-data). [Descargar para Excalidraw](../../images/diagrams/sesion8/protocolo-desafio.excalidraw){download="protocolo-desafio.excalidraw"}](../../images/diagrams/sesion8/protocolo-desafio.svg){fig-alt="El desafío registra procedencia y caja, comprueba grupos y casi duplicados, afina y evalúa en val con dos FP y dos FN. El test se abre una vez, con el modelo y los umbrales fijados."}
 
 ---
 
@@ -612,6 +662,8 @@ Con esto cierras el **Módulo 3**: sabes entender, usar y entrenar detectores. L
 2. ¿Por qué es peligroso hacer el split train/val extrayendo fotogramas de los mismos videos y dividiéndolos al azar?
 3. En la matriz de confusión de un detector de dos clases, la clase `arana` se predice muchas veces como `insecto`. Menciona dos causas posibles y una acción para cada una.
 4. Un colega reporta mAP@0.5 = 0.92 en su dataset con 6 imágenes de test y lo presenta como evidencia para producción. ¿Qué le respondes?
+
+![Elaboración propia a partir de [Ultralytics · Formato YOLO](https://docs.ultralytics.com/datasets/detect/) y [Ultralytics · Validación](https://docs.ultralytics.com/modes/val/). [Descargar para Excalidraw](../../images/diagrams/sesion8/autoevaluacion-pistas.excalidraw){download="autoevaluacion-pistas.excalidraw"}](../../images/diagrams/sesion8/autoevaluacion-pistas.svg){fig-alt="Las pistas invitan a dibujar el centro y el tamaño de una caja, rastrear el video de cada fotograma, separar etiqueta y predicción al buscar confusiones y cuestionar la cobertura de un test pequeño."}
 
 ---
 
