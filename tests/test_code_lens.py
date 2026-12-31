@@ -16,7 +16,9 @@ DOCS = Path(os.environ.get("CODE_LENS_DOCS", ROOT / "docs")).resolve()
 SETUP = "SETUP.html"
 LESSON = "modulos/modulo1/sesion1.html"
 LAB = "lab-practicos/1_opencv_fundamentos.html"
-COLAB_PAGES = {"modulos/modulo3/sesion8.html": 4, "lab-practicos/6_yolo_custom.html": 3,
+COLAB_PAGES = {
+    "modulos/modulo3/sesion6.html": 5,
+    "modulos/modulo3/sesion8.html": 4, "lab-practicos/6_yolo_custom.html": 3,
                "modulos/modulo2/sesion5.html": 5, "lab-practicos/4_transfer_learning.html": 4,
                "modulos/modulo2/sesion4.html": 5, "lab-practicos/3_cnn_pytorch.html": 2,
                "modulos/modulo2/sesion3.html": 6,

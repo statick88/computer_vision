@@ -23,6 +23,8 @@ draft: false
 
 Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
+Las capturas completas y anotadas están junto a la práctica: [ejemplo de IoU](#fig-colab-iou) y [plantilla del desafío](#fig-colab-protocolo).
+
 ## Objetivos de aprendizaje
 
 Al finalizar esta sesión, el estudiante será capaz de:
@@ -69,6 +71,8 @@ A diferencia de la clasificación, el número de objetos es desconocido y variab
 - **Dos etapas**: primero se generan **propuestas de región** (*region proposals*) que podrían contener objetos; luego se clasifica y refina cada propuesta (R-CNN → Fast R-CNN → Faster R-CNN).
 - **Una etapa**: se predicen cajas y clases directamente sobre una rejilla densa de ubicaciones en una sola pasada (YOLO, SSD, RetinaNet).
 
+![Elaboración propia a partir de [YOLO](https://arxiv.org/abs/1506.02640). [Descargar para Excalidraw](../../images/diagrams/sesion6/de-clasificar-a-detectar.excalidraw){download="de-clasificar-a-detectar.excalidraw"}](../../images/diagrams/sesion6/de-clasificar-a-detectar.svg){fig-alt="Una clasificación dice «auto» para toda la imagen. La detección devuelve instancias separadas con clase, confianza y posición. Para el primer auto, las esquinas (2,1) y (6,4) equivalen a centro (4; 2,5), ancho 4 y alto 3. El número de detecciones puede variar."}
+
 ### 6.2 Intersection over Union (IoU)
 
 Para comparar dos cajas necesitamos una medida de solapamiento espacial. El **IoU** es el área de la intersección dividida por el área de la unión:
@@ -91,6 +95,8 @@ El IoU tiene tres usos clave:
 2. **Deduplicación**: dentro del NMS, dos cajas de la misma clase con IoU alto representan probablemente el mismo objeto.
 3. **Métrica de localización**: mAP@[.5:.95] promedia el desempeño sobre varios umbrales, premiando cajas mejor alineadas.
 
+![Elaboración propia a partir de [Protocolo VOC 2007](https://host.robots.ox.ac.uk/pascal/VOC/voc2007/htmldoc/index.html), [Código de la práctica guiada](#ejemplo-s06). [Descargar para Excalidraw](../../images/diagrams/sesion6/geometria-iou.excalidraw){download="geometria-iou.excalidraw"}](../../images/diagrams/sesion6/geometria-iou.svg){fig-alt="A = (0,0,10,10) y B = (5,0,15,10). La franja compartida va de x=5 a x=10 y de y=0 a y=10. A y B tienen área 100 cada una: la intersección mide 50 y la unión 150. IoU = 50/150 = 1/3."}
+
 ### 6.3 Non-Maximum Suppression (NMS)
 
 Un detector basado en anclas o en rejilla produce **muchas** cajas candidatas alrededor del mismo objeto. El NMS se queda con la mejor y elimina las duplicadas:
@@ -100,6 +106,8 @@ Un detector basado en anclas o en rejilla produce **muchas** cajas candidatas al
 3. Repetir con la siguiente caja no eliminada hasta agotar la lista.
 
 El umbral $\tau_{\text{nms}}$ controla el compromiso: un valor bajo (p. ej., 0.3) es agresivo y puede eliminar objetos **reales** que se solapan mucho (personas apiñadas); un valor alto (0.7) deja pasar más duplicados. El NMS se aplica **por clase** para no suprimir, por ejemplo, una persona que sostiene un perro.
+
+![Elaboración propia a partir de [Neubeck y Van Gool (2006)](https://doi.org/10.1109/ICPR.2006.479), [NMS por clase](https://pytorch.org/vision/stable/generated/torchvision.ops.batched_nms.html). [Descargar para Excalidraw](../../images/diagrams/sesion6/nms-decision.excalidraw){download="nms-decision.excalidraw"}](../../images/diagrams/sesion6/nms-decision.svg){fig-alt="En la misma clase se ordena por confianza, se conserva la líder y solo se suprime una candidata si su IoU con ella supera estrictamente el umbral. Con empate exacto en el umbral se conserva. Las clases se procesan por separado; un umbral bajo es más agresivo."}
 
 ### 6.4 Precision, recall y curva precisión-recall
 
@@ -119,6 +127,8 @@ $$\mathrm{Precision} = \frac{TP}{TP + FP}, \qquad \mathrm{Recall} = \frac{TP}{TP
 
 **Precision** mide cuántas de las detecciones entregadas son correctas (*calidad*); **recall** mide cuántos de los objetos reales se encontraron (*cobertura*). Al bajar el umbral de confianza se aceptan más detecciones: el recall sube y la precisión normalmente baja.
 
+![Elaboración propia a partir de [Protocolo VOC 2007](https://host.robots.ox.ac.uk/pascal/VOC/voc2007/htmldoc/index.html). [Descargar para Excalidraw](../../images/diagrams/sesion6/precision-y-recall.excalidraw){download="precision-y-recall.excalidraw"}](../../images/diagrams/sesion6/precision-y-recall.svg){fig-alt="Ejemplo didáctico con cuatro anotaciones y cinco detecciones: tres coincidencias, dos falsas alarmas y un objeto omitido. La precisión es 3 de 5 detecciones; el recall es 3 de 4 anotaciones. Un TP requiere clase correcta, IoU suficiente y anotación disponible."}
+
 La **curva precisión-recall** se construye ordenando las detecciones por confianza. Para cada prefijo se calculan precisión y recall acumulados y se grafica la precisión frente al recall. El **Average Precision (AP)** es el área bajo esa curva (en la práctica, la versión interpolada a 11 puntos o la integral escalonada). El **mean Average Precision (mAP)** promedia el AP de todas las clases:
 
 <div class="formula-box">
@@ -136,6 +146,8 @@ Dos umbrales de IoU conviven en los reportes modernos:
 
 Un modelo con mAP@0.5 alto y mAP@[.5:.95] bajo encuentra los objetos pero con cajas imprecisas. Recuerda además que **mAP@0.5** suele ser más interpretable para diagnosticar clases, mientras que **mAP@[.5:.95]** es el estándar para pavonear en comparativas.
 
+![Elaboración propia a partir de [Protocolo VOC 2007](https://host.robots.ox.ac.uk/pascal/VOC/voc2007/htmldoc/index.html), [COCOeval](https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/cocoeval.py). [Descargar para Excalidraw](../../images/diagrams/sesion6/ap-y-umbrales.excalidraw){download="ap-y-umbrales.excalidraw"}](../../images/diagrams/sesion6/ap-y-umbrales.svg){fig-alt="Para cada clase se ordenan detecciones por confianza, se construye la curva PR y se resume con AP. Luego se promedian los AP entre clases. mAP a 0,50 usa un umbral de IoU; COCO repite la evaluación para 0,50 a 0,95 en incrementos de 0,05."}
+
 ### 6.5 La evolución: de R-CNN a los detectores de una etapa
 
 **R-CNN (2014)** — Método clásico de dos etapas: extrae ~2,000 propuestas con *Selective Search*, corre una CNN sobre cada propuesta recortada y redimensionada y clasifica cada una con SVMs más un regresor de cajas. Es exacto pero lentísimo (decenas de segundos por imagen) porque la CNN se ejecuta 2,000 veces por imagen.
@@ -143,6 +155,8 @@ Un modelo con mAP@0.5 alto y mAP@[.5:.95] bajo encuentra los objetos pero con ca
 **Fast R-CNN (2015)** — Corre la CNN **una vez** sobre la imagen completa para obtener un mapa de características; las propuestas se proyectan sobre ese mapa y un **RoI Pooling** extrae un vector de tamaño fijo por propuesta. Cambia las SVMs por una cabeza softmax y un regresor de cajas multitarea. Reduce el tiempo de segundos a ~1–2 s por imagen. Las propuestas aún vienen de Selective Search.
 
 **Faster R-CNN (2015)** — Reemplaza Selective Search por una **Region Proposal Network (RPN)**: una red convolucional pequeña que desliza **anclas** (*anchors*, cajas de referencia de varios tamaños y proporciones) sobre el mapa de características y predice para cada ancla si hay objeto y cómo ajustar la caja. La RPN y el detector comparten la CNN. Resultado: detección casi en tiempo real (~5–10 FPS en GPU) y el esqueleto de los detectores de dos etapas actuales (Mask R-CNN, Cascade R-CNN).
+
+![Elaboración propia a partir de [R-CNN](https://arxiv.org/abs/1311.2524), [Fast R-CNN](https://arxiv.org/abs/1504.08083), [Faster R-CNN](https://arxiv.org/abs/1506.01497). [Descargar para Excalidraw](../../images/diagrams/sesion6/historia-dos-etapas.excalidraw){download="historia-dos-etapas.excalidraw"}](../../images/diagrams/sesion6/historia-dos-etapas.svg){fig-alt="R-CNN extrae propuestas externas y aplica la CNN a cada recorte. Fast R-CNN extrae un mapa una vez y usa RoI Pooling para propuestas externas. Faster R-CNN entrena una RPN sobre ese mismo mapa para generar propuestas, que luego clasifica y refina."}
 
 **Detectores de una etapa.** Eliminan el paso de propuestas y predicen clases y cajas directamente sobre una rejilla densa de anclas o puntos:
 
@@ -158,6 +172,10 @@ $$\mathrm{FL}(p_t) = -\alpha_t (1 - p_t)^{\gamma} \log(p_t)$$
 
 El factor $(1 - p_t)^{\gamma}$ (con $\gamma = 2$) reduce la contribución de los ejemplos fáciles (muy bien clasificados) y concentra el gradiente en los difíciles, permitiendo que una etapa iguale la precisión de dos etapas.
 
+![Elaboración propia a partir de [YOLO](https://arxiv.org/abs/1506.02640), [SSD](https://arxiv.org/abs/1512.02325), [Focal Loss](https://arxiv.org/abs/1708.02002). [Descargar para Excalidraw](../../images/diagrams/sesion6/familias-una-etapa.excalidraw){download="familias-una-etapa.excalidraw"}](../../images/diagrams/sesion6/familias-una-etapa.svg){fig-alt="YOLO original emite predicciones desde una cuadrícula. SSD usa mapas densos y gruesos para distintas escalas. RetinaNet usa Focal Loss para reducir el peso de las anclas fáciles de clasificar, a menudo fondo. El esquema es conceptual y no compara rendimiento medido."}
+
+![Elaboración propia a partir de [Focal Loss](https://arxiv.org/abs/1708.02002). [Descargar para Excalidraw](../../images/diagrams/sesion6/focal-loss.excalidraw){download="focal-loss.excalidraw"}](../../images/diagrams/sesion6/focal-loss.svg){fig-alt="Con gamma igual a 2 y omitiendo alfa, la entropía cruzada se multiplica por (1 − p_t) al cuadrado. El factor vale 0,64 cuando p_t es 0,20 y 0,01 cuando p_t es 0,90. Cuanto mejor clasificado está el ejemplo, menos pesa."}
+
 **Compromiso de diseño.** Dos etapas suelen sacrificar velocidad por precisión y mejor localización; una etapa prioriza velocidad. La frontera se ha ido difuminando (detectores de una etapa modernos superan a dos etapas clásicos), así que la elección real depende de latencia, tamaño del objeto y presupuesto de cómputo, que medirás con tu propio benchmark.
 
 ### 6.6 ¿Qué métrica usar para elegir un detector?
@@ -166,6 +184,8 @@ El factor $(1 - p_t)^{\gamma}$ (con $\gamma = 2$) reduce la contribución de los
 - **mAP@[.5:.95]** — comparación rigurosa y uso donde la caja alimenta otra etapa (medición, recorte para OCR).
 - **AP por clase** — revela clases difíciles; un mAP global de 0.80 puede esconder una clase con AP de 0.35.
 - **Latencia y tamaño** — un detector no vive solo: mide FPS en el hardware objetivo, como en la Sesión 5.
+
+![Elaboración propia a partir de [Protocolo VOC 2007](https://host.robots.ox.ac.uk/pascal/VOC/voc2007/htmldoc/index.html), [COCOeval](https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/cocoeval.py). [Descargar para Excalidraw](../../images/diagrams/sesion6/elegir-metrica.excalidraw){download="elegir-metrica.excalidraw"}](../../images/diagrams/sesion6/elegir-metrica.svg){fig-alt="Para conteo puede bastar una caja aproximada y mAP a 0,50 ayuda al diagnóstico. Si un recorte alimenta OCR o medición, importa la alineación y conviene mirar mAP de 0,50 a 0,95. En ambos casos se revisa AP por clase y se mide latencia en el hardware final."}
 
 ---
 
@@ -199,6 +219,10 @@ print(iou([0, 0, 10, 10], [5, 0, 15, 10]))   # 1/3 partial overlap
 ```
 
 **Observa:** el caso de solapamiento parcial da $50 / 150 = 1/3$. El `max(0.0, ...)` es imprescindible: sin él, cajas disjuntas producen anchos negativos y un área inventada. Este bloque es la base de NMS y de la evaluación.
+
+![Elaboración propia a partir de [cuaderno de IoU](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/iou_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion6/iou-salidas.excalidraw){download="iou-salidas.excalidraw"}](../../images/diagrams/sesion6/iou-salidas.svg){fig-alt="Con A = [0,0,10,10], una caja idéntica da 1, la caja [20,20,30,30] da 0 y la caja [5,0,15,10] da 50/150 = 1/3. Las dimensiones de la intersección se acotan a cero; si la unión no es positiva se devuelve cero."}
+
+![Elaboración propia sobre una captura de Google Colab: [cuaderno de IoU](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/iou_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion6/lupa-iou.excalidraw){download="lupa-iou.excalidraw"}](../../images/diagrams/sesion6/lupa-iou.svg){#fig-colab-iou fig-alt="Celda del ejemplo de IoU con la función y sus tres comprobaciones. La flecha señala la última: [0,0,10,10] frente a [5,0,15,10]. La intersección es 50 y la unión 150; el IoU esperado es 1/3."}
 
 ### Paso 2 — Non-Maximum Suppression por clase
 
@@ -234,6 +258,8 @@ print("Kept indices:", kept)   # A1 (0), B1 (3) and C1 (4) — A2/A3 suppressed
 
 **Observa:** A2 y A3 se suprimen porque su IoU con A1 supera 0.5; C1 **sobrevive** porque, aunque se solapa con A1, pertenece a otra clase. El NMS se hace clase por clase: una persona con una mochila cuenta como dos objetos válidos. Prueba también con `iou_threshold=0.3` y observa qué cambia.
 
+![Elaboración propia a partir de [Código de la práctica guiada](#ejemplo-s06), [NMS por clase](https://pytorch.org/vision/stable/generated/torchvision.ops.batched_nms.html). [Descargar para Excalidraw](../../images/diagrams/sesion6/nms-cajas-del-laboratorio.excalidraw){download="nms-cajas-del-laboratorio.excalidraw"}](../../images/diagrams/sesion6/nms-cajas-del-laboratorio.svg){fig-alt="En los datos del paso 2, A1 es la persona líder con 0,95. Con umbral 0,50 suprime a A2 y A3. B1 está lejos y permanece. C1 es una mochila: aunque se solape con A1, nunca compite con ella. Las cinco cajas se dibujan a escala con sus coordenadas originales."}
+
 ### Paso 3 — Emparejamiento detección-anotación y conteo TP/FP/FN
 
 ```python
@@ -261,6 +287,8 @@ def match_detections(det_boxes, det_scores, det_labels,
 ```
 
 **Observa:** cada anotación se asigna **una sola vez**: una segunda caja sobre el mismo objeto es FP. La búsqueda avanza por confianza descendente, igual que en la evaluación estándar de COCO/VOC.
+
+![Elaboración propia a partir de [Código de la práctica guiada](#ejemplo-s06), [Protocolo VOC 2007](https://host.robots.ox.ac.uk/pascal/VOC/voc2007/htmldoc/index.html). [Descargar para Excalidraw](../../images/diagrams/sesion6/emparejar-una-vez.excalidraw){download="emparejar-una-vez.excalidraw"}](../../images/diagrams/sesion6/emparejar-una-vez.svg){fig-alt="Ejemplo esquemático en una imagen: la detección de mayor confianza reclama una anotación libre de su clase si el IoU alcanza el umbral. Una segunda detección del mismo objeto queda como FP si no hay otra coincidencia válida. Una anotación sin asignar se cuenta como FN."}
 
 ### Paso 4 — AP y mAP@0.5
 
@@ -294,6 +322,8 @@ print("AP:", round(average_precision(tp_flags, scores, num_gt=3), 3))
 ```
 
 **Observa:** la interpolación a 11 puntos es la definición VOC; COCO usa una integración más fina (101 puntos). Ambas suavizan la curva y hacen que el AP sea comparable entre modelos. La clave conceptual: el AP premia rankear los TP **arriba** (alta confianza) y los FP **abajo**. En el ejemplo, ordenar bien las detecciones produce un AP notablemente mayor que si los FP estuvieran al principio.
+
+![Elaboración propia a partir de [Código de la práctica guiada](#ejemplo-s06), [Protocolo VOC 2007](https://host.robots.ox.ac.uk/pascal/VOC/voc2007/htmldoc/index.html). [Descargar para Excalidraw](../../images/diagrams/sesion6/ap-once-puntos.excalidraw){download="ap-once-puntos.excalidraw"}](../../images/diagrams/sesion6/ap-once-puntos.svg){fig-alt="Caso del código: cuatro detecciones de una clase ordenadas por confianza 0,90; 0,85; 0,70; 0,40, con TP, FP, TP, FP y tres anotaciones. La precisión interpolada es 1 en cuatro cortes de recall, 2/3 en tres y 0 en cuatro. El AP es 6/11, aproximadamente 0,545."}
 
 ### Paso 5 — Escenario sintético completo
 
@@ -349,11 +379,15 @@ def mean_ap(scenarios, n_classes=3, iou_threshold=0.5):
 
 **Observa:** este esqueleto es intencionalmente incompleto: el desafío es implementar la agregación **global por clase**. El error típico es evaluar imagen por imagen; la curva PR se construye una sola vez por clase sobre todas las detecciones ordenadas por confianza, como indica el contrato en el docstring. Prueba tu implementación de `mean_ap` con `make_scenario()` y verifica que el mAP cambie al variar `iou_threshold` de 0.5 a 0.75.
 
+![Elaboración propia a partir de [Código de la práctica guiada](#ejemplo-s06), [COCOeval](https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/cocoeval.py). [Descargar para Excalidraw](../../images/diagrams/sesion6/pr-global-por-clase.excalidraw){download="pr-global-por-clase.excalidraw"}](../../images/diagrams/sesion6/pr-global-por-clase.svg){fig-alt="El código genera 20 imágenes y 3 clases por defecto con la semilla 7. Primero empareja detecciones con anotaciones en cada imagen. Para cada clase reúne los indicadores TP, puntuaciones y total de anotaciones de todas las imágenes, ordena globalmente y calcula una sola curva PR y un AP. Finalmente promedia AP entre clases; no promedia AP por imagen."}
+
 ### Paso 6 — Reflexión
 
 1. Si subes el umbral de confianza de 0.5 a 0.9, ¿qué esperas que ocurra con precision, recall y AP? Verifícalo mentalmente y contrástalo con tu implementación.
 2. Un detector reporta mAP@0.5 = 0.88 y mAP@[.5:.95] = 0.52. ¿Qué te dice la brecha entre ambas cifras?
 3. Dos personas apiñadas se detectan como una sola caja. ¿Es un problema de NMS con umbral demasiado alto o demasiado bajo, o es un problema del modelo? Argumenta.
+
+![Elaboración propia a partir de [Protocolo VOC 2007](https://host.robots.ox.ac.uk/pascal/VOC/voc2007/htmldoc/index.html), [COCOeval](https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/cocoeval.py), [NMS por clase](https://pytorch.org/vision/stable/generated/torchvision.ops.batched_nms.html). [Descargar para Excalidraw](../../images/diagrams/sesion6/reflexion-diagnostico.excalidraw){download="reflexion-diagnostico.excalidraw"}](../../images/diagrams/sesion6/reflexion-diagnostico.svg){fig-alt="El corte de confianza selecciona un punto de operación y normalmente reduce cobertura al subirlo; no reemplaza el ranking de AP. Una brecha entre mAP a 0,50 y mAP en una serie de IoU sugiere localización imprecisa. Si falta una caja antes de NMS, la supresión no puede recuperarla; si desaparece después, revisar el umbral."}
 
 ---
 
@@ -373,6 +407,18 @@ def mean_ap(scenarios, n_classes=3, iou_threshold=0.5):
 
 </div>
 
+![Elaboración propia a partir de [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/detection_metrics_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion6/plan-del-desafio.excalidraw){download="plan-del-desafio.excalidraw"}](../../images/diagrams/sesion6/plan-del-desafio.svg){fig-alt="En NumPy, validar primero la matriz de IoU, NMS por clase y AP manual. Fijar un conjunto de al menos 50 imágenes y 5 clases. Reutilizar esas imágenes en IoU 0,50 y 0,75; reportar AP de cada clase, mAP, la curva PR de la peor clase y un conteo de errores sin duplicarlos. El esquema no contiene resultados."}
+
+**Celdas de la plantilla.** Las anotaciones ayudan a ubicar el protocolo y los tres `TODO` sin resolverlos. Las capturas no muestran resultados de ejecución.
+
+![Elaboración propia sobre una captura de Google Colab: [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/detection_metrics_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion6/lupa-protocolo.excalidraw){download="lupa-protocolo.excalidraw"}](../../images/diagrams/sesion6/lupa-protocolo.svg){#fig-colab-protocolo fig-alt="Celda inicial del desafío: semilla 42, 50 imágenes y 5 clases. La flecha señala los umbrales de IoU 0,50 y 0,75 que se comparan sobre el mismo conjunto."}
+
+![Elaboración propia sobre una captura de Google Colab: [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/detection_metrics_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion6/lupa-iou-nms.excalidraw){download="lupa-iou-nms.excalidraw"}](../../images/diagrams/sesion6/lupa-iou-nms.svg){fig-alt="Celda TODO de la matriz de IoU y NMS. La flecha marca la instrucción de implementar ambas funciones y comprobar sus resultados. La pista propone probar dos cajas solapadas de clases distintas."}
+
+![Elaboración propia sobre una captura de Google Colab: [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/detection_metrics_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion6/lupa-ap-map.excalidraw){download="lupa-ap-map.excalidraw"}](../../images/diagrams/sesion6/lupa-ap-map.svg){fig-alt="Celda TODO de mAP_at. La flecha señala la verificación con un cálculo manual. La pista recuerda ordenar las detecciones de cada clase sobre todas las imágenes."}
+
+![Elaboración propia sobre una captura de Google Colab: [plantilla del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session06-detection-metrics/detection_metrics_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion6/lupa-experimento.excalidraw){download="lupa-experimento.excalidraw"}](../../images/diagrams/sesion6/lupa-experimento.svg){fig-alt="Celda TODO del experimento. La flecha señala el análisis pendiente. La pista pide trazar la curva de la peor clase y distinguir errores de localización y clasificación; no muestra resultados."}
+
 ---
 
 ## Síntesis
@@ -381,6 +427,8 @@ def mean_ap(scenarios, n_classes=3, iou_threshold=0.5):
 - El **NMS por clase** elimina detecciones duplicadas: ordena por confianza y suprime cajas con IoU > umbral respecto a la mejor.
 - **Precision** = TP/(TP+FP), **Recall** = TP/(TP+FN); la curva PR resume el compromiso y su área es **AP**; el promedio por clases es **mAP**, con **mAP@0.5** para detección razonable y **mAP@[.5:.95]** para exigir buena localización.
 - Los detectores de **dos etapas** (R-CNN → Fast → Faster R-CNN con RPN) priorizan la precisión y la localización; los de **una etapa** (YOLO, SSD, RetinaNet con Focal Loss) priorizan la velocidad.
+
+![Elaboración propia a partir de [Protocolo VOC 2007](https://host.robots.ox.ac.uk/pascal/VOC/voc2007/htmldoc/index.html), [COCOeval](https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/cocoeval.py), [NMS por clase](https://pytorch.org/vision/stable/generated/torchvision.ops.batched_nms.html). [Descargar para Excalidraw](../../images/diagrams/sesion6/mapa-de-deteccion.excalidraw){download="mapa-de-deteccion.excalidraw"}](../../images/diagrams/sesion6/mapa-de-deteccion.svg){fig-alt="Un detector produce cajas, clases y confianza. El NMS se aplica por clase y compara predicciones entre sí con IoU mayor que su umbral. Evaluar compara las detecciones entregadas con anotaciones mediante IoU mayor o igual al umbral, y reúne por clase para calcular PR, AP y mAP."}
 
 Con estas herramientas de evaluación puedes interpretar cualquier detector. La **Sesión 7** entra en **YOLO** en la práctica: inferencia con Ultralytics sobre imágenes, video y cámara, ajuste de umbrales y clases, y análisis de resultados.
 
