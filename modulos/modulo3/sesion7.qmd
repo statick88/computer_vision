@@ -69,6 +69,9 @@ Al finalizar esta sesión, el estudiante será capaz de:
 
 YOLO11 es el nombre actual de la generación más reciente dentro de Ultralytics. Para este curso lo importante no es memorizar versiones, sino entender el **formato de salida**, los **umbrales** y el **costo computacional**, que son los mismos conceptos en toda la familia.
 
+![Elaboración propia a partir de [Redmon et al.: YOLO](https://arxiv.org/abs/1506.02640) y [Redmon y Farhadi: YOLOv3](https://arxiv.org/abs/1804.02767) y [Bochkovskiy et al.: YOLOv4](https://arxiv.org/abs/2004.10934) y [Ultralytics: YOLO11](https://docs.ultralytics.com/models/yolo11/). [Descargar para Excalidraw](../../images/diagrams/sesion7/linaje-yolo.excalidraw){download="linaje-yolo.excalidraw"}](../../images/diagrams/sesion7/linaje-yolo.svg){fig-alt="Una línea de tiempo conecta la rejilla de YOLOv1 con las anclas y la multiescala de v2/v3, las recetas de v4/v5 y la cabeza sin anclas de v8/YOLO11. La detección en una etapa permanece."}
+
+
 ### 7.2 Cómo YOLO produce una predicción
 
 Aunque la arquitectura interna es compleja, la inferencia se puede entender como un proceso de cinco pasos:
@@ -89,6 +92,11 @@ $$x_{\text{original}} = \frac{x' - p_x}{s}, \qquad y_{\text{original}} = \frac{y
 
 Por eso, cuando inspeccionas `boxes.xyxy`, ves coordenadas coherentes con la imagen original y puedes dibujarlas directamente sobre ella.
 
+![Elaboración propia a partir de [Ultralytics: LetterBox](https://docs.ultralytics.com/reference/data/augment/#ultralytics.data.augment.LetterBox) y [Ultralytics: scale_boxes](https://docs.ultralytics.com/reference/utils/ops/#ultralytics.utils.ops.scale_boxes). [Descargar para Excalidraw](../../images/diagrams/sesion7/letterbox-coordenadas.excalidraw){download="letterbox-coordenadas.excalidraw"}](../../images/diagrams/sesion7/letterbox-coordenadas.svg){fig-alt="Caso cuadrado: la imagen de 1920 por 1080 se reduce por un factor de un tercio a 640 por 360; se añaden 140 píxeles arriba y abajo. La caja original (480, 270, 1440, 810) pasa a (160, 230, 480, 410). Restar el relleno y dividir por un tercio recupera ambas esquinas."}
+
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/) y [Ultralytics: cabeza de detección](https://docs.ultralytics.com/reference/nn/modules/head/). [Descargar para Excalidraw](../../images/diagrams/sesion7/una-pasada.excalidraw){download="una-pasada.excalidraw"}](../../images/diagrams/sesion7/una-pasada.svg){fig-alt="La imagen preparada alimenta al extractor y al cuello multiescala. La cabeza separa las puntuaciones de clase de las distancias a los bordes. Después de decodificar se aplican confianza, NMS y max_det y se devuelven cajas en el espacio original."}
+
+
 ### 7.3 Anatomía de la salida en Ultralytics
 
 Cuando ejecutas `results = model.predict(source)`, obtienes una lista de objetos `Results`, uno por imagen o fotograma. Los campos que usarás:
@@ -108,6 +116,9 @@ Cuando ejecutas `results = model.predict(source)`, obtienes una lista de objetos
 
 El modelo preentrenado `yolo11n.pt` fue entrenado con **COCO**: 80 clases comunes (índice 0 = `person`, 5 = `bus`, 15 = `cat`, 16 = `dog`, 2 = `car`, 39 = `bottle`, 67 = `cell phone`, etc.). Las clases están en `model.names`. Es habitual necesitar solo un subconjunto: para eso existe el argumento `classes=[...]`.
 
+![Elaboración propia a partir de [Ultralytics: Results](https://docs.ultralytics.com/reference/engine/results/). [Descargar para Excalidraw](../../images/diagrams/sesion7/leer-xyxy.excalidraw){download="leer-xyxy.excalidraw"}](../../images/diagrams/sesion7/leer-xyxy.svg){fig-alt="En una imagen de 400 por 240, x crece a la derecha e y hacia abajo. La caja ilustrada va de (80, 40) a (280, 180); su centro y tamaño son (180, 110, 200, 140). Se muestran la fila XYXY normalizada y la correspondencia entre confianza, índice de clase y nombre."}
+
+
 ### 7.4 Umbrales: confianza e IoU
 
 Dos hiperparámetros de inferencia deciden cuántas detecciones sobreviven y son la palanca principal de precisión/recall:
@@ -120,6 +131,9 @@ Dos hiperparámetros de inferencia deciden cuántas detecciones sobreviven y son
 **La confianza no es una probabilidad calibrada.** Un score de 0.5 no significa exactamente "50 % de probabilidad de acierto": depende del entrenamiento y del dominio. Por eso los umbrales se eligen mirando un conjunto de validación (lo harás en la Sesión 8) y no por intuición.
 
 Consejo práctico: cuando subes `conf` para reducir falsos positivos, revisa también el **recall**. Un sistema que no detecta nada tiene precision perfecta y utilidad nula.
+
+![Elaboración propia a partir de [Ultralytics: NMS](https://docs.ultralytics.com/reference/utils/nms/) y [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/). [Descargar para Excalidraw](../../images/diagrams/sesion7/nms-cajas.excalidraw){download="nms-cajas.excalidraw"}](../../images/diagrams/sesion7/nms-cajas.svg){fig-alt="Dos cajas de persona de 150 por 100 se desplazan 30 píxeles en horizontal: su intersección mide 120 por 100, la unión 180 por 100 y el IoU es aproximadamente 0,67. Después de aceptar ambas por confianza, NMS a 0,50 suprime B, de menor confianza; a 0,70 conserva las dos. Los números son ilustrativos."}
+
 
 ### 7.5 Video en tiempo real: streaming y presupuesto de latencia
 
@@ -144,6 +158,9 @@ $$\text{FPS}_{\text{modelo}} = \frac{1000}{t_{\text{pre}} + t_{\text{inf}} + t_{
 
 Si el pipeline completo excede el presupuesto, hay tres caminos: usar un modelo más pequeño, reducir `imgsz` o procesar menos fotogramas por segundo (*frame skipping*). El **FPS del modelo** se calcula a partir de la suma de los tiempos de preprocesamiento, inferencia y postprocesamiento de `results.speed`, no solo del tiempo de inferencia. El **FPS del bucle de video** mide cuántos fotogramas se procesan por segundo de reloj de pared dentro del tramo cronometrado.
 
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/). [Descargar para Excalidraw](../../images/diagrams/sesion7/tres-fotogramas.excalidraw){download="tres-fotogramas.excalidraw"}](../../images/diagrams/sesion7/tres-fotogramas.svg){fig-alt="A 20 FPS llegan fotogramas ilustrativos a 0, 50 y 100 ms. Una persona detectada en el primero queda tapada en parte y no pasa el umbral en el segundo; vuelve a detectarse en el tercero. Son predicciones independientes, no un seguimiento ni una medición."}
+
+
 ### 7.6 Familia de modelos y costo computacional
 
 Los modelos YOLO se distribuyen en cinco tamaños con la misma interfaz. Valores aproximados de la documentación de Ultralytics (COCO val, `imgsz=640`):
@@ -165,6 +182,9 @@ Las decisiones que más mueven el costo en inferencia:
 
 La elección final es otra vez un problema **Pareto** como el de la Sesión 5: ningún modelo es mejor en todo y se elige con mediciones sobre el hardware real.
 
+![Elaboración propia a partir de [Ultralytics: YOLO11](https://docs.ultralytics.com/models/yolo11/). [Descargar para Excalidraw](../../images/diagrams/sesion7/elegir-yolo11.excalidraw){download="elegir-yolo11.excalidraw"}](../../images/diagrams/sesion7/elegir-yolo11.svg){fig-alt="Gráfico de referencia oficial de YOLO11 en COCO. Eje horizontal: millones de parámetros de 0 a 60; eje vertical: mAP50–95 de 38 a 56. El tamaño crece desde n hasta x. El gráfico no contiene latencias: hay que medirlas en el entorno real."}
+
+
 ### 7.7 Aplicaciones y limitaciones
 
 **Aplicaciones típicas**: conteo de personas y aforo, monitoreo de tráfico, seguridad industrial (detección de EPP), control de calidad en manufactura, fauna con cámaras trampa, análisis deportivo, preprocesamiento para OCR documental y accesibilidad.
@@ -180,6 +200,9 @@ La elección final es otra vez un problema **Pareto** como el de la Sesión 5: n
 - **Clases confundidas**: objetos parecidos (p. ej., `bus` vs. `truck`, `cup` vs. `bottle`) generan falsos positivos.
 - **Sesgo y ética**: el rendimiento puede variar entre condiciones de iluminación, géneros, tonos de piel o contextos; en vigilancia hay que evaluar privacidad, consentimiento y sesgos antes de desplegar.
 
+![Elaboración propia a partir de [Lin et al.: Microsoft COCO](https://arxiv.org/abs/1405.0312) y [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/). [Descargar para Excalidraw](../../images/diagrams/sesion7/una-caja-no-basta.excalidraw){download="una-caja-no-basta.excalidraw"}](../../images/diagrams/sesion7/una-caja-no-basta.svg){fig-alt="En un anaquel, una caja visible y otra tapada muestran por qué ausencias de detección no prueban falta de inventario. En una cinta, el mismo paquete reaparece en dos fotogramas; para contarlo una vez se requiere seguimiento. Antes de desplegar se revisan dominio, iluminación, privacidad y sesgos."}
+
+
 ### 7.8 Protocolo para medir desempeño de inferencia
 
 Un benchmark honesto tiene reglas. Sin ellas, dos personas obtienen cifras incomparables:
@@ -192,6 +215,9 @@ Un benchmark honesto tiene reglas. Sin ellas, dos personas obtienen cifras incom
 6. **Declara el hardware**: "20 FPS" sin CPU/GPU no significa nada.
 
 ---
+
+![Elaboración propia a partir de [Ultralytics: Results](https://docs.ultralytics.com/reference/engine/results/) y [Python: perf_counter](https://docs.python.org/3/library/time.html#time.perf_counter). [Descargar para Excalidraw](../../images/diagrams/sesion7/protocolo-medicion.excalidraw){download="protocolo-medicion.excalidraw"}](../../images/diagrams/sesion7/protocolo-medicion.svg){fig-alt="Las inferencias de calentamiento quedan fuera de la ventana de medida. En la ventana se separan las tres etapas de Results.speed del reloj del bucle. Se reportan media, mediana y p95 junto con hardware, versiones y parámetros, sin resultados de rendimiento inventados."}
+
 
 ## Práctica guiada (Laboratorio)
 
@@ -213,6 +239,9 @@ print("OpenCV:", cv2.__version__)
 print("Ultralytics:", __import__("ultralytics").__version__)
 ```
 
+![Elaboración propia sobre una captura de [Google Colab: sesión](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/inference_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion7/lupa-entorno.excalidraw){download="lupa-entorno.excalidraw"}](../../images/diagrams/sesion7/lupa-entorno.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con Ultralytics:. La salida identifica las versiones del entorno que ejecutó el ejemplo. Anótalas antes de comparar la latencia con otra máquina."}
+
+
 ### Paso 2 — Descargar y visualizar la imagen de ejemplo
 
 ```python
@@ -233,6 +262,9 @@ def show_bgr(img_bgr):
 show_bgr(img)
 ```
 
+![Elaboración propia sobre una captura de [Google Colab: sesión](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/inference_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion7/lupa-imagen-bgr.excalidraw){download="lupa-imagen-bgr.excalidraw"}](../../images/diagrams/sesion7/lupa-imagen-bgr.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con cv2.imread. imread abre la foto como una matriz BGR. show_bgr la codifica de nuevo como JPEG para mostrarla en el cuaderno."}
+
+
 ### Paso 3 — Cargar el modelo e inspeccionar sus clases
 
 ```python
@@ -245,6 +277,9 @@ print("Clases de interés:", {i: model.names[i] for i in (0, 5, 15, 16, 67)})
 
 model.info()   # resumen de capas, parámetros y operaciones
 ```
+
+![Elaboración propia sobre una captura de [Google Colab: sesión](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/inference_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion7/lupa-pesos.excalidraw){download="lupa-pesos.excalidraw"}](../../images/diagrams/sesion7/lupa-pesos.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con yolo11n.pt. Los pesos se descargan en el primer uso. model.names traduce índices como 0 (person) y 5 (bus) a sus nombres."}
+
 
 ### Paso 4 — Primera inferencia y lectura de la salida
 
@@ -267,6 +302,9 @@ print("Conteo por clase:", dict(counts))
 annotated = r.plot()
 show_bgr(annotated)
 ```
+
+![Elaboración propia sobre una captura de [Google Colab: sesión](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/inference_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion7/lupa-resultados.excalidraw){download="lupa-resultados.excalidraw"}](../../images/diagrams/sesion7/lupa-resultados.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con boxes.xyxy. En cada fila, xyxy usa píxeles de la imagen original. La fila correspondiente de conf y cls aporta puntaje y clase."}
+
 
 **Observa:** el bus está acompañado por personas. Verifica en el conteo cuántas `person` hay y si el bus aparece como `bus`.
 
@@ -298,6 +336,9 @@ manual = draw_detections(img, boxes, r.names)
 show_bgr(manual)
 ```
 
+![Elaboración propia a partir de [OpenCV: dibujo](https://docs.opencv.org/4.x/d6/d6e/group__imgproc__draw.html) y [Cuaderno resuelto de la sesión](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/inference_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion7/rotular-a-mano.excalidraw){download="rotular-a-mano.excalidraw"}](../../images/diagrams/sesion7/rotular-a-mano.svg){fig-alt="El dibujo parte de una copia BGR. Por cada fila de XYXY, confianza y clase se elige un color y se dibujan caja, fondo y etiqueta. El fondo de la etiqueta se desplaza hacia dentro si la caja toca el borde de arriba."}
+
+
 ### Paso 6 — Barrido de umbrales de confianza e IoU
 
 ```python
@@ -319,6 +360,9 @@ sweep = pd.DataFrame(rows)
 print(sweep.to_string(index=False))
 ```
 
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/) y [Ultralytics: NMS](https://docs.ultralytics.com/reference/utils/nms/). [Descargar para Excalidraw](../../images/diagrams/sesion7/barrido-conf-iou.excalidraw){download="barrido-conf-iou.excalidraw"}](../../images/diagrams/sesion7/barrido-conf-iou.svg){fig-alt="Matriz de cuatro umbrales de confianza por tres de IoU. Para comparar confianza se lee una columna; para comparar NMS se lee una fila. Se anotan los conteos observados, no se infieren falsos positivos o negativos sin referencia."}
+
+
 **Observa:** con `conf` bajo aparecen detecciones de personas y falsos positivos; al subir `conf` se pierden objetos reales. Con `iou` más bajo, si el modelo proponía cajas duplicadas, el total baja. Anota qué combinación conserva todas las personas sin ruido.
 
 ### Paso 7 — Filtrado por clase y NMS entre clases
@@ -336,6 +380,9 @@ print("agnostic_nms=True ->", len(r_agnostic.boxes), "detecciones")
 # Figuras con clases que no nos interesan suprimidas
 show_bgr(draw_detections(img, r_filtered.boxes, r_filtered.names))
 ```
+
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/) y [Ultralytics: NMS](https://docs.ultralytics.com/reference/utils/nms/). [Descargar para Excalidraw](../../images/diagrams/sesion7/clases-y-nms.excalidraw){download="clases-y-nms.excalidraw"}](../../images/diagrams/sesion7/clases-y-nms.svg){fig-alt="El selector classes con 0 y 5 conserva person y bus y excluye otras clases. En una escena ilustrativa distinta, una persona sobre una motocicleta está muy solapada con ella. NMS por clase puede conservar ambas cajas y un NMS agnóstico puede eliminar una detección válida."}
+
 
 ### Paso 8 — Video sintético y procesamiento en streaming
 
@@ -364,6 +411,9 @@ finally:
     writer.release()
 print("demo.mp4 creado:", n_frames, "fotogramas a", fps_out, "FPS")
 ```
+
+![Elaboración propia a partir de [Cuaderno resuelto de la sesión](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/inference_example.ipynb) y [OpenCV: VideoWriter](https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoWriter.html). [Descargar para Excalidraw](../../images/diagrams/sesion7/ventana-de-paneo.excalidraw){download="ventana-de-paneo.excalidraw"}](../../images/diagrams/sesion7/ventana-de-paneo.svg){fig-alt="Sobre la imagen ampliada a una escala 1,5 se desplaza horizontalmente una ventana de tamaño W por H. En los fotogramas 0, 40 y 79 el centro vertical no cambia; en el último una persona queda fuera de la ventana. Las posiciones ilustran la idea, no predicciones medidas."}
+
 
 Ahora procesa el video cuadro a cuadro, dibuja con tu propia función, calcula estadísticas y mide el FPS del bucle de video:
 
@@ -426,6 +476,9 @@ print(df[["n", "n_person", "mean_conf", "inference_ms", "model_ms"]].describe().
 print("Primeros fotogramas:\n", df[["n", "n_person", "mean_conf"]].head(8).to_string(index=False))
 ```
 
+![Elaboración propia a partir de [Ultralytics: Results](https://docs.ultralytics.com/reference/engine/results/) y [Python: perf_counter](https://docs.python.org/3/library/time.html#time.perf_counter) y [OpenCV: VideoWriter](https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoWriter.html). [Descargar para Excalidraw](../../images/diagrams/sesion7/presupuesto-50-ms.excalidraw){download="presupuesto-50-ms.excalidraw"}](../../images/diagrams/sesion7/presupuesto-50-ms.svg){fig-alt="A 20 FPS se dispone de 50 ms por fotograma. Inferencia es solo la red; el modelo suma preproceso, red y posproceso. El reloj del bucle de la sesión agrega lectura, dibujo, escritura y estadísticas, con calentamiento previo aparte."}
+
+
 **Observa:** el **FPS del bucle de video** (`len(records) / elapsed`) incluye lectura y decodificación (también el intento final de lectura), predicción, dibujo, llamadas a `writer.write` y recolección de estadísticas. Excluye la apertura, el calentamiento y el cierre, incluido el vaciado final del codificador. Los **FPS estimados del modelo** se obtienen como `1000 / media(model_ms)`; `model_ms` suma las tres etapas de `res.speed`, mientras que `inference_ms` mide solo la inferencia. Ninguna de esas dos columnas mide la entrada o salida de video.
 
 Además, `n` varía entre fotogramas: el paneo corta objetos en los bordes y eso hace fluctuar las detecciones.
@@ -443,6 +496,9 @@ print("Personas por fotograma (primeros 10):", n_person_frames[:10])
 print("Promedio:", round(float(np.mean(n_person_frames)), 2))
 ```
 
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/) y [OpenCV: VideoCapture](https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoCapture.html). [Descargar para Excalidraw](../../images/diagrams/sesion7/consumir-stream.excalidraw){download="consumir-stream.excalidraw"}](../../images/diagrams/sesion7/consumir-stream.svg){fig-alt="El generador de Ultralytics entrega un Results por fotograma. Se cuenta cuántas clases valen cero y se guarda un número por cuadro, no una lista de objetos Results."}
+
+
 ### Paso 9 — Cámara web (opcional, ejecución local)
 
 En Colab `source=0` no corresponde a una cámara; en tu máquina local sí. Este fragmento abre la cámara, dibuja las detecciones y cierra con la tecla `q`:
@@ -456,6 +512,9 @@ for res in model.predict(source=0, stream=True, show=True,
 
 cv2.destroyAllWindows()
 ```
+
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/) y [OpenCV: HighGUI](https://docs.opencv.org/4.x/d7/dfc/group__highgui.html). [Descargar para Excalidraw](../../images/diagrams/sesion7/webcam-local.excalidraw){download="webcam-local.excalidraw"}](../../images/diagrams/sesion7/webcam-local.svg){fig-alt="La cámara local se pasa a Ultralytics con source igual a cero; la ventana se cierra con q. Colab corre en un entorno remoto: se usa un archivo o captura autorizada del navegador, no la cámara local mediante source cero."}
+
 
 En Colab puedes usar el fragmento de cámara del navegador (JavaScript) o subir un video grabado a la sesión y ajustar `source`.
 
@@ -483,6 +542,15 @@ En Colab puedes usar el fragmento de cámara del navegador (JavaScript) o subir 
 **Entregable:** cuaderno con el código completo, el video anotado, el CSV, la tabla de sensibilidad, la tabla de auditoría manual con los recortes de error, el benchmark de los dos modelos y una conclusión de máximo 8 líneas. **Prohibido:** usar el guardado o el dibujo integrado de Ultralytics, reportar FPS sin declarar hardware, `imgsz`, dispositivo y protocolo de calentamiento, o presentar la auditoría manual sin criterios explícitos. Si usas un asistente de IA para revisar, decláralo y demuestra que puedes reproducir a mano el filtrado y la métrica de un fotograma.
 
 </div>
+
+![Elaboración propia a partir de [Cuaderno del desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/yolo_video_submission.ipynb) y [Ultralytics: Results](https://docs.ultralytics.com/reference/engine/results/) y [Ultralytics: YOLO11](https://docs.ultralytics.com/models/yolo11/). [Descargar para Excalidraw](../../images/diagrams/sesion7/evidencia-del-desafio.excalidraw){download="evidencia-del-desafio.excalidraw"}](../../images/diagrams/sesion7/evidencia-del-desafio.svg){fig-alt="El desafío conserva un video anotado y un CSV por fotograma. El barrido mide estabilidad entre fotogramas; una auditoría de cinco o más compara cajas de la misma clase con IoU de al menos 0,5; n y s se comparan en los mismos 30 cuadros con las condiciones fijas."}
+
+![Elaboración propia sobre una captura de [Google Colab: desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/yolo_video_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion7/lupa-cuadricula-desafio.excalidraw){download="lupa-cuadricula-desafio.excalidraw"}](../../images/diagrams/sesion7/lupa-cuadricula-desafio.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con list(product(CONF, IOU)). product cruza cada valor de confianza con cada valor de IoU. Estos son valores iniciales de la plantilla, no los exigidos en la consigna."}
+
+![Elaboración propia sobre una captura de [Google Colab: desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/yolo_video_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion7/lupa-implementar-desafio.excalidraw){download="lupa-implementar-desafio.excalidraw"}](../../images/diagrams/sesion7/lupa-implementar-desafio.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con Implement. El TODO pide escribir la inferencia, el dibujo, la exportación y la auditoría. El video y el CSV salen de tu implementación."}
+
+![Elaboración propia sobre una captura de [Google Colab: desafío](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session07-yolo-inference/yolo_video_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion7/lupa-comparar-modelos.excalidraw){download="lupa-comparar-modelos.excalidraw"}](../../images/diagrams/sesion7/lupa-comparar-modelos.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con datos observados. Ejecuta la cuadrícula y compara n y s en los mismos fotogramas. La plantilla no contiene un resultado de rendimiento."}
+
 
 ---
 
