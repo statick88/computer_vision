@@ -72,6 +72,14 @@ Las CNN profundas se diseñaron respondiendo a preguntas concretas. Conocer el *
 
 **VGG.** La intuición es que dos convoluciones $3 \times 3$ consecutivas tienen el mismo campo receptivo que una $5 \times 5$ (5 vs 5), pero usan menos parámetros (18 pesos frente a 25 por canal) y añaden una no linealidad extra. VGG-16 tiene 138 millones de parámetros, casi todos en las capas densas finales; hoy se usa más como referencia que como modelo de producción.
 
+Compara un canal, sin sesgos. En VGG, apilar dos filtros pequeños mantiene el alcance y permite añadir una activación entre ambos.
+
+![Elaboración propia a partir de [Simonyan y Zisserman: VGG](https://arxiv.org/abs/1409.1556). [Descargar para Excalidraw](../../images/diagrams/sesion5/vgg-campo.excalidraw){download="vgg-campo.excalidraw"}](../../images/diagrams/sesion5/vgg-campo.svg){fig-alt="Dos convoluciones de 3 × 3 en serie cubren un campo de 5 × 5 con 18 pesos; una de 5 × 5 cubre lo mismo con 25."}
+
+Lee las filas como caminos en paralelo: el módulo reúne sus salidas, no aplica un tamaño después del otro.
+
+![Elaboración propia a partir de [Szegedy et al.: Inception](https://arxiv.org/abs/1409.4842). [Descargar para Excalidraw](../../images/diagrams/sesion5/inception-paralelo.excalidraw){download="inception-paralelo.excalidraw"}](../../images/diagrams/sesion5/inception-paralelo.svg){fig-alt="Un mismo mapa alimenta filtros paralelos de 1 × 1, 3 × 3 y 5 × 5; sus mapas de salida se concatenan por canales."}
+
 **ResNet y conexiones residuales.** Al apilar muchas capas, una red de 50 capas entrenaba **peor** que una de 20: no era solo sobreajuste; el gradiente se degradaba. La conexión residual suma la entrada del bloque a su salida:
 
 <div class="formula-box">
@@ -82,6 +90,10 @@ $$y = F(x) + x$$
 
 Donde $F(x)$ es el bloque convolucional. La red aprende una **corrección** $F(x)$ sobre la identidad, no la transformación completa. En la ecuación anterior, si $F=0$ y el atajo es la identidad, la suma devuelve $x$. El atajo ofrece una ruta directa para el gradiente; no garantiza que una red más profunda generalice mejor. ResNet-50 tiene ~25 millones de parámetros y es una de las bases más usadas para transfer learning.
 
+Sigue ambos caminos desde x. Si la rama aprendida devuelve cero, el atajo de identidad permite que la salida siga siendo x.
+
+![Elaboración propia a partir de [He et al.: aprendizaje residual](https://arxiv.org/abs/1512.03385). [Descargar para Excalidraw](../../images/diagrams/sesion5/resnet-atajo.excalidraw){download="resnet-atajo.excalidraw"}](../../images/diagrams/sesion5/resnet-atajo.svg){fig-alt="La entrada x se bifurca en una rama que aprende F(x) y un atajo de identidad. La suma da y = F(x) + x; si F(x) vale cero, sale x."}
+
 **MobileNet y convoluciones separables en profundidad.** Una convolución estándar cuesta $k^2 \cdot C_{\text{in}} \cdot C_{\text{out}}$. La **depthwise separable convolution** la divide en dos:
 
 1. **Depthwise**: una convolución $k \times k$ por canal independiente (no mezcla canales): parámetros $k^2 \cdot C_{\text{in}}$.
@@ -89,9 +101,21 @@ Donde $F(x)$ es el bloque convolucional. La red aprende una **corrección** $F(x
 
 El costo total baja de $k^2 C_{\text{in}} C_{\text{out}}$ a $k^2 C_{\text{in}} + C_{\text{in}} C_{\text{out}}$. Para $k=3$, $C_{\text{in}}=C_{\text{out}}=128$: $147\,456$ frente a $17\,536$, unas 8.4 veces menos pesos (sin contar sesgos) (y en $k=3$ con más canales la razón se acerca a 9). MobileNetV2/V3 además usan expansión $1 \times 1$ → depthwise → reducción $1 \times 1$ y son la base de modelos en móviles y edge.
 
+Suma los pesos de los dos pasos: 17 536 sin sesgos, frente a 147 456 de una convolución estándar con 128 canales de entrada y salida.
+
+![Elaboración propia a partir de [Howard et al.: MobileNets](https://arxiv.org/abs/1704.04861). [Descargar para Excalidraw](../../images/diagrams/sesion5/mobilenet-dos-filtros.excalidraw){download="mobilenet-dos-filtros.excalidraw"}](../../images/diagrams/sesion5/mobilenet-dos-filtros.svg){fig-alt="Tres canales dibujados ilustran dos operaciones para 128 canales: depthwise filtra por separado con 1 152 pesos y pointwise mezcla con 16 384. Total 17 536 frente a 147 456 de la convolución estándar."}
+
 **EfficientNet y escalamiento compuesto.** Para hacer más grande una red se podía aumentar profundidad (capas), ancho (canales) o resolución de entrada, pero la ganancia es mayor si se escalan **las tres a la vez** con coeficientes controlados por un único parámetro $\phi$: profundidad $1.2^\phi$, ancho $1.1^\phi$, resolución $1.15^\phi$ (EfficientNet-B0). EfficientNet-B0 logra superar a VGG/MobileNet con 5.3 millones de parámetros.
 
+En vez de aumentar solo una dimensión, el mismo nivel de escala ajusta capas, canales y resolución de forma coordinada.
+
+![Elaboración propia a partir de [Tan y Le: EfficientNet](https://arxiv.org/abs/1905.11946). [Descargar para Excalidraw](../../images/diagrams/sesion5/efficientnet-escalas.excalidraw){download="efficientnet-escalas.excalidraw"}](../../images/diagrams/sesion5/efficientnet-escalas.svg){fig-alt="Un gráfico de puntos con base 1,00 compara los factores para φ = 1: profundidad 1,20, ancho 1,10 y resolución 1,15."}
+
 **Cómo leer una tabla de arquitecturas.** Presta atención a estos criterios: parámetros (tamaño del archivo de pesos), FLOPs (costo de una pasada), latencia real (depende del hardware, no solo de los FLOPs) y exactitud en el dominio de interés.
+
+Una red con menos operaciones no necesariamente responde antes. Mide el tiempo en el equipo donde la vas a usar.
+
+![Elaboración propia a partir de [Tan y Le: EfficientNet, exactitud frente a costo](https://arxiv.org/abs/1905.11946). [Descargar para Excalidraw](../../images/diagrams/sesion5/leer-costos.excalidraw){download="leer-costos.excalidraw"}](../../images/diagrams/sesion5/leer-costos.svg){fig-alt="Tabla ilustrativa: A tiene 2 M de pesos, 80 M de FLOPs, 16 ms y 90 % de exactitud; B tiene 3 M, 100 M, 12 ms y 90 %. Menos FLOPs no garantiza menos latencia."}
 
 ### 5.2 Transfer Learning: reutilizar representaciones
 
@@ -104,6 +128,10 @@ Múltiples configuraciones posibles:
 | **Feature extraction** | Todo el backbone; se entrena solo la cabeza nueva | Dominio parecido a ImageNet, pocos datos | Cientos de imágenes |
 | **Fine-tuning parcial** | Capas tempranas; se afinan las últimas capas + cabeza | Dominio moderadamente distinto | Miles de imágenes |
 | **Fine-tuning completo** | Nada; todo se actualiza con LR pequeño | Dominio distinto, muchos datos | Decenas de miles |
+
+Con pocos datos parecidos a los de origen, empieza por entrenar solo la cabeza; reserva ajustes más amplios para cuando el dominio y los datos los justifiquen.
+
+![Elaboración propia a partir de [PyTorch: tutorial de transferencia](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/estrategias-transferencia.excalidraw){download="estrategias-transferencia.excalidraw"}](../../images/diagrams/sesion5/estrategias-transferencia.svg){fig-alt="Tres filas de una ResNet: extracción entrena solo la cabeza; ajuste parcial entrena layer4 y cabeza; ajuste completo entrena todas las capas y la cabeza."}
 
 **Pasos del flujo estándar en PyTorch:**
 
@@ -123,6 +151,10 @@ num_classes = 3
 model.fc = nn.Linear(model.fc.in_features, num_classes)
 ```
 
+El orden importa: si congelas todos los parámetros antes de crear la cabeza, la capa nueva queda entrenable.
+
+![Elaboración propia a partir de [PyTorch: tutorial de transferencia](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/reemplazar-cabeza.excalidraw){download="reemplazar-cabeza.excalidraw"}](../../images/diagrams/sesion5/reemplazar-cabeza.svg){fig-alt="ResNet18 conserva el extractor de ImageNet. La capa model.fc pasa de 1 000 salidas de origen a 3 salidas nuevas entrenables."}
+
 Detalles que importan:
 
 - **Congelar** es poner `requires_grad = False`; el optimizador puede recibir solo los parámetros que sí se entrenan: `torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=1e-3)`. Aunque se use `model.parameters()`, `requires_grad=False` impide actualizarlos.
@@ -131,6 +163,8 @@ Detalles que importan:
 - **Tasa de aprendizaje diferencial** en fine-tuning: el backbone usa un LR pequeño (p. ej., $10^{-5}$ o $10^{-4}$) para no destruir lo aprendido; la cabeza nueva usa uno mayor ($10^{-3}$). Se logra con grupos de parámetros en el optimizador.
 
 **Normalización de entrada.** Usa `weights.transforms()` para consultar el preprocesado de inferencia recomendado para los pesos concretos. En esta práctica las entradas se redimensionan a $64 \times 64$ para ahorrar cómputo; se conservan los tres canales y la normalización de ImageNet. Cambiar el tamaño o la distribución de entrada puede afectar la exactitud.
+
+En esta práctica cambia el tamaño, no la normalización. Si cambias la distribución de la entrada, vuelve a medir la exactitud.
 
 ### 5.3 Selección por precisión frente a costo
 
@@ -147,6 +181,10 @@ Metodología de **benchmark**: mide con las mismas imágenes, el mismo dispositi
 
 No existe «la mejor arquitectura» en abstracto: si tu exactitud objetivo es 0.90 y MobileNetV3 la alcanza en 8 ms mientras ResNet-50 la logra en 30 ms, MobileNetV3 gana. La decisión es **Pareto**: elige un modelo que no sea dominado por otro en precisión y costo simultáneamente.
 
+En el ejemplo, MobileNetV3 domina a ResNet-50: iguala sus aciertos y responde antes. Son cifras ilustrativas, no un resultado del laboratorio.
+
+![Elaboración propia a partir de [Tan y Le: EfficientNet, exactitud frente a costo](https://arxiv.org/abs/1905.11946). [Descargar para Excalidraw](../../images/diagrams/sesion5/pareto-8-30.excalidraw){download="pareto-8-30.excalidraw"}](../../images/diagrams/sesion5/pareto-8-30.svg){fig-alt="Dispersión: MobileNetV3 a 8 ms y ResNet-50 a 30 ms empatan en 90 % de exactitud. MobileNetV3 domina porque tarda menos."}
+
 ### 5.4 Errores comunes en Transfer Learning
 
 - **Normalizar mal** o no normalizar: puede bajar la exactitud al cambiar la distribución que recibe la red.
@@ -157,6 +195,10 @@ No existe «la mejor arquitectura» en abstracto: si tu exactitud objetivo es 0.
 - **No comparar contra un baseline estable**: si entrenar desde cero supera al preentrenado en tu dominio, di que lo mediste, no lo presentes como «fallo».
 
 ---
+
+Si la exactitud cae, revisa primero estas condiciones. Con pocos datos, compara con el backbone congelado antes de entrenarlo entero.
+
+![Elaboración propia a partir de [PyTorch: tutorial de transferencia](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/evitar-errores.excalidraw){download="evitar-errores.excalidraw"}](../../images/diagrams/sesion5/evitar-errores.svg){fig-alt="Bitácora de diagnóstico: comprueba normalización de ImageNet, modo eval, particiones sin imágenes repetidas y una tasa baja antes de comparar contra el modelo base."}
 
 ## Práctica guiada (Laboratorio)
 
@@ -236,9 +278,23 @@ val_loader = DataLoader(MappedSubset(ds_val_full, idx_val), batch_size=64)
 print("Train:", len(idx_train), "| Val:", len(idx_val))
 ```
 
+En el código de la página, entrenamiento tiene aumentos aleatorios y validación no. Ambos usan la normalización de ImageNet.
+
+![Elaboración propia a partir de [torchvision: modelos y pesos preentrenados](https://pytorch.org/vision/stable/models.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/normalizar-entrada.excalidraw){download="normalizar-entrada.excalidraw"}](../../images/diagrams/sesion5/normalizar-entrada.svg){fig-alt="Ejemplo de un píxel gris de intensidad 0,5: se copia en R, G y B y se normaliza por canal con las estadísticas de ImageNet; los resultados son 0,07, 0,20 y 0,42."}
+
+![Elaboración propia a partir de [FashionMNIST: dataset original](https://github.com/zalandoresearch/fashion-mnist). [Descargar para Excalidraw](../../images/diagrams/sesion5/datos-fashion.excalidraw){download="datos-fashion.excalidraw"}](../../images/diagrams/sesion5/datos-fashion.svg){fig-alt="Las etiquetas 0, 1 y 7 se remapean a 0, 1 y 2. Por clase, se extraen 250 imágenes de entrenamiento y 40 de validación sin reemplazo del entrenamiento oficial. La prueba viene de la partición oficial de prueba."}
+
 **Observa:** `Grayscale(num_output_channels=3)` replica el canal gris en RGB para que la primera convolución preentrenada (3 canales) reciba lo que espera. El `Resize(64)` reduce el costo respecto a $224 \times 224$; en esta práctica usamos `MEAN/STD` de ImageNet tanto en entrenamiento como en evaluación.
 
 Por cada clase, un único muestreo sin reemplazo del entrenamiento oficial asigna 250 imágenes a entrenamiento y 40 distintas a validación. Las dos instancias con `train=True` tienen las mismas imágenes en el mismo orden, pero la de validación usa `eval_tf` (sin aumentos aleatorios). La partición oficial de prueba se reserva para después de elegir el modelo.
+
+En el cuaderno de Colab enlazado, validación y prueba son subconjuntos disjuntos de la partición oficial de prueba. En cambio, el código de esta página toma la validación del entrenamiento oficial y reserva toda la partición oficial de prueba para la evaluación final.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session05-transfer-learning/transfer_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion5/lupa-ejemplo-particiones.excalidraw){download="lupa-ejemplo-particiones.excalidraw"}](../../images/diagrams/sesion5/lupa-ejemplo-particiones.svg){fig-alt="Captura del ejemplo en Colab con la separación de validación y prueba resaltada: ambas salen de la partición oficial de prueba sin compartir imágenes."}
+
+Ambas versiones replican el canal gris de FashionMNIST para adaptar la entrada a la primera convolución preentrenada.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session05-transfer-learning/transfer_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion5/lupa-practica-canales.excalidraw){download="lupa-practica-canales.excalidraw"}](../../images/diagrams/sesion5/lupa-practica-canales.svg){fig-alt="Captura de Colab que resalta la conversión a tres canales: cada canal recibe la misma imagen gris."}
 
 ### Paso 2 — Feature extraction: congelar backbone y entrenar cabeza
 
@@ -305,6 +361,10 @@ print("Parámetros entrenables (feature extraction):", f"{trainable_params(model
 fit(model, make_train_loader(), val_loader, epochs=5)
 ```
 
+Las capas congeladas siguen trabajando en la pasada hacia delante; el optimizador solo actualiza los parámetros de la cabeza.
+
+![Elaboración propia a partir de [PyTorch: tutorial de transferencia](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/entrenar-cabeza.excalidraw){download="entrenar-cabeza.excalidraw"}](../../images/diagrams/sesion5/entrenar-cabeza.svg){fig-alt="Una imagen de 64 × 64 y tres canales pasa por el backbone fijo hasta la cabeza entrenable de 1 539 parámetros, que genera tres logits."}
+
 **Observa:** con el backbone congelado solo se entrenan **1,539 parámetros** (la capa lineal 512→3 y su sesgo), frente a ~11.2 millones totales. El bloque que pone en `eval` las `BatchNorm2d` congeladas evita que sus estadísticas acumuladas se alteren durante el entrenamiento de la cabeza.
 
 ### Paso 3 — Fine-tuning parcial: descongelar la última etapa
@@ -325,6 +385,10 @@ print("Parámetros entrenables (fine-tuning layer4):", f"{trainable_params(ft_mo
 
 fit(ft_model, make_train_loader(), val_loader, epochs=5, lr=3e-4)
 ```
+
+La copia conserva el punto de partida. Con 750 imágenes, poder cambiar más pesos no asegura mejorar en validación.
+
+![Elaboración propia a partir de [PyTorch: tutorial de transferencia](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/ajuste-ultima-etapa.excalidraw){download="ajuste-ultima-etapa.excalidraw"}](../../images/diagrams/sesion5/ajuste-ultima-etapa.svg){fig-alt="Dos tiras de ResNet18 comparan la base con solo la cabeza entrenable, 1 539 pesos, y su copia con layer4 y la cabeza entrenables, aproximadamente 8,4 millones."}
 
 **Observa:** descongelar `layer4` multiplica por ~5,000 los parámetros entrenables (de 1.5 mil a ~8.4 millones). Con solo 750 imágenes de entrenamiento, este fine-tuning amplio puede NO superar a la cabeza congelada: más capacidad sin más datos lleva a sobreajuste. Esa comparación es exactamente el experimento.
 
@@ -347,7 +411,15 @@ diff_model = unfreeze_last_stage(deepcopy(model), "resnet18")
 fit_differential(diff_model, make_train_loader(), val_loader, epochs=5)
 ```
 
+Separa los parámetros en dos grupos de Adam. Compara esta configuración con el ajuste de tasa uniforme del paso 3.
+
+![Elaboración propia a partir de [PyTorch: grupos de parámetros del optimizador](https://pytorch.org/docs/stable/optim.html#per-parameter-options). [Descargar para Excalidraw](../../images/diagrams/sesion5/grupos-tasas.excalidraw){download="grupos-tasas.excalidraw"}](../../images/diagrams/sesion5/grupos-tasas.svg){fig-alt="Una recta en escala logarítmica sitúa layer4 en 0,00001 y la cabeza en 0,001; las capas fijas quedan fuera del optimizador."}
+
 **Observa:** con LR diferencial el backbone se mueve con $10^{-5}$ (ajuste fino) y la cabeza nueva con $10^{-3}$ (aprendizaje rápido). La cabeza ya se entrenó en el paso 2. La tasa menor limita cuánto se modifican los pesos preentrenados; compara el resultado con la tasa uniforme del paso 3.
+
+En Colab, localiza el grupo de parámetros de la cabeza y contrástalo con el de la última etapa.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session05-transfer-learning/transfer_example.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion5/lupa-practica-tasa-cabeza.excalidraw){download="lupa-practica-tasa-cabeza.excalidraw"}](../../images/diagrams/sesion5/lupa-practica-tasa-cabeza.svg){fig-alt="Captura de Colab con la tasa de aprendizaje de la cabeza resaltada: 1e-3, o 0,001."}
 
 ### Paso 5 — Benchmark de precisión frente a costo y prueba final
 
@@ -395,6 +467,10 @@ test_loader = DataLoader(MappedSubset(ds_test_full, idx_test), batch_size=64)
 print(f"Prueba final — {best['arch']}: {accuracy(selected, test_loader):.3f}")
 ```
 
+Compara con las mismas condiciones. La latencia excluye la carga y la transferencia de imágenes; la prueba no decide el ganador.
+
+![Elaboración propia a partir de [PyTorch: guía de benchmark](https://pytorch.org/tutorials/recipes/recipes/benchmark.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/benchmark-y-prueba.excalidraw){download="benchmark-y-prueba.excalidraw"}](../../images/diagrams/sesion5/benchmark-y-prueba.svg){fig-alt="Línea de tiempo: cinco pasadas de calentamiento fuera del reloj, sincronización CUDA antes y después de las pasadas medidas, elección por validación o latencia en caso de empate y una prueba del ganador."}
+
 **Observa e interpreta:** la latencia mide solo las pasadas del modelo con `batch=1`, sin incluir la carga ni la transferencia de imágenes. En CUDA se espera a que termine el calentamiento antes de arrancar el reloj, y a que terminen las pasadas cronometradas antes de leerlo. En CPU no se requiere esa sincronización; la latencia puede variar ~10–30 % entre corridas. Repite la medición de latencia 3 veces para comprobar su estabilidad, no la evaluación de prueba. Usa la tabla de validación para identificar el frente de Pareto: ¿qué modelos son dominados en precisión y costo a la vez? No uses el resultado de prueba para volver a elegir.
 
 ### Paso 6 — Reflexión
@@ -405,6 +481,10 @@ print(f"Prueba final — {best['arch']}: {accuracy(selected, test_loader):.3f}")
 
 ---
 
+Para recomendar un modelo, cruza exactitud y latencia de tu tabla; no elijas solo por la arquitectura.
+
+![Elaboración propia a partir de [PyTorch: guía de benchmark](https://pytorch.org/tutorials/recipes/recipes/benchmark.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/reflexion-medidas.excalidraw){download="reflexion-medidas.excalidraw"}](../../images/diagrams/sesion5/reflexion-medidas.svg){fig-alt="Una recta de latencias coloca al candidato rápido a 12 ms y 90 % de exactitud, y al lento a 19 ms y 92 %. Solo el rápido cumple el límite estricto de 15 ms."}
+
 ## Práctica independiente / Desafío Anti-IA
 
 <div class="anti-ia-challenge">
@@ -412,10 +492,20 @@ print(f"Prueba final — {best['arch']}: {accuracy(selected, test_loader):.3f}")
 **Consigna.** Realiza un **benchmark reproducible de al menos tres backbones preentrenados** de `torchvision` (por ejemplo, ResNet-18, MobileNetV3-Small y EfficientNet-B0 o ConvNeXt-Tiny) adaptados a una tarea de clasificación de **tu elección** con al menos 5 clases y 100 imágenes reales o descargadas de un dataset público pequeño.
 
 1. Escribe un **protocolo de benchmark** (dispositivo, tamaño de imagen, warm-up, número de repeticiones, métrica de latencia y particiones disjuntas de entrenamiento, validación y prueba) y cúmplelo igual para todos los modelos.
+
+    ![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session05-transfer-learning/transfer_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion5/lupa-desafio-protocolo.excalidraw){download="lupa-desafio-protocolo.excalidraw"}](../../images/diagrams/sesion5/lupa-desafio-protocolo.svg){fig-alt="Captura de la plantilla de Colab con la consigna del protocolo de medición resaltada."}
+
 2. Para cada backbone, aplica **feature extraction** y reporta los siguientes datos: parámetros totales, parámetros entrenables, tamaño de pesos (MB), latencia media (ms/imagen), desviación estándar de la latencia y exactitud en el conjunto de validación.
 3. Aplica además **fine-tuning parcial** (última etapa o último bloque) a los dos mejores y compáralo con la extracción de características: constata si la ganancia de exactitud justifica el costo y el riesgo de sobreajuste.
-4. Construye una **tabla y una gráfica de precisión vs. latencia** y determina el frente de Pareto: qué modelos son dominados y cuáles no. Argumenta técnicamente por qué un modelo de la frontera domina a los demás para un caso descrito (p. ej., «app móvil sin conexión», «servidor con presupuesto de 30 ms»).
+4. Construye una **tabla y una gráfica de exactitud frente a latencia** y determina el frente de Pareto: qué modelos son dominados y cuáles no. Justifica qué modelo del frente elegirías para un escenario concreto (p. ej., «app móvil sin conexión», «servidor con presupuesto de 30 ms»): explicita las restricciones, descarta las opciones inviables y explica el compromiso entre exactitud y latencia.
+
+    ![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/session05-transfer-learning/transfer_challenge_submission.ipynb). [Descargar para Excalidraw](../../images/diagrams/sesion5/lupa-desafio-pareto.excalidraw){download="lupa-desafio-pareto.excalidraw"}](../../images/diagrams/sesion5/lupa-desafio-pareto.svg){fig-alt="Captura de la plantilla de Colab con la consigna de Pareto resaltada. Un modelo no dominado todavía puede superar el presupuesto de latencia."}
+
 5. Escribe una recomendación final de media página que **justifique la arquitectura elegida** con las cuatro métricas (exactitud, latencia, tamaño, entrenabilidad) y los riesgos residuales. Reporta la exactitud de prueba solo del modelo elegido, sin usarla para cambiar la decisión.
+
+Usa el mismo protocolo para todos. Tu recomendación debe enlazar las métricas con un escenario concreto.
+
+![Elaboración propia a partir de [PyTorch: guía de benchmark](https://pytorch.org/tutorials/recipes/recipes/benchmark.html). [Descargar para Excalidraw](../../images/diagrams/sesion5/desafio-protocolo.excalidraw){download="desafio-protocolo.excalidraw"}](../../images/diagrams/sesion5/desafio-protocolo.svg){fig-alt="Gráfico de validación frente a latencia: B (10 ms, 90 %), C (25 ms, 91 %) y A (45 ms, 92 %) son no dominados. Con menos de 30 ms solo cumplen B y C."}
 
 **Entregable:** cuaderno con código del protocolo, la tabla comparativa, la gráfica de Pareto, los resultados de fine-tuning y la sustentación escrita de la elección. No se acepta elegir «la que más exactitud da» sin medir y reportar latencia y tamaño; tampoco se acepta leer un ranking de blogs como sustituto de la medición propia. Prohibido: usar herramientas de AutoML o NPU search sin justificar la búsqueda manual previa.
 
@@ -438,7 +528,7 @@ Con un clasificador entrenado y evaluado, el próximo paso es **localizar** obje
 
 1. ¿Qué problema resolvió ResNet al introducir conexiones residuales y por qué una conexión de identidad no añade parámetros aprendidos?
 2. Un modelo preentrenado con ImageNet se aplica a radiografías con 300 imágenes. ¿Elegirías feature extraction, fine-tuning parcial o completo? Justifica con dos razones.
-3. Tienes tres modelos: A (92 % acc, 45 ms), B (90 % acc, 10 ms), C (91 % acc, 25 ms). ¿Cuál(es) están en el frente de Pareto y cuál está dominado? Explica el criterio.
+3. Tienes tres modelos: A (92 % de exactitud, 45 ms), B (90 % de exactitud, 10 ms) y C (91 % de exactitud, 25 ms). ¿Cuáles están en el frente de Pareto? ¿Hay algún modelo dominado? Explica el criterio.
 
 ---
 
@@ -460,7 +550,7 @@ Con un clasificador entrenado y evaluado, el próximo paso es **localizar** obje
     <summary>Ver respuestas</summary>
     1. Al apilar muchas capas, las redes profundas sufrían degradación: el error de entrenamiento empeoraba al aumentar la profundidad, no por sobreajuste sino por la dificultad de propagar el gradiente y optimizar la identidad. La conexión residual y = F(x) + x permite que el bloque aprenda solo la corrección F respecto a la identidad; si F = 0 y el atajo es la identidad, la suma devuelve x; el atajo ofrece una ruta directa para el gradiente. La suma de identidad no tiene parámetros aprendidos: es una suma elemento a elemento de tensores.<br>
     2. Feature extraction o, como máximo, fine-tuning parcial de las últimas capas. Razones: (a) solo 300 imágenes, insuficiente para fine-tuning completo sin sobreajustar; (b) las radiografías difieren de ImageNet en apariencia, pero las características tempranas (bordes, texturas, contraste) siguen siendo útiles, así que conviene adaptar la cabeza y quizá las capas finales con LR diferencial y augmentación cuidadosa.<br>
-    3. Están en el frente de Pareto A y B: ninguno domina al otro (A es más preciso pero más lento; B es menos preciso pero más rápido). C está dominado por B (menor precisión Y mayor latencia que B). El criterio es dominancia de Pareto: un modelo está dominado si otro es al menos igual de bueno en todos los criterios y mejor en al menos uno.
+    3. A, B y C están en el frente de Pareto; ninguno está dominado. A tiene la mayor exactitud y la mayor latencia; B tiene la menor latencia y la menor exactitud. C supera a B en exactitud (91 % frente a 90 %) a cambio de mayor latencia (25 ms frente a 10 ms), y es más rápido que A (25 ms frente a 45 ms) a cambio de menor exactitud (91 % frente a 92 %). Un modelo domina a otro si tiene al menos su exactitud y como máximo su latencia, con una mejora estricta en al menos uno de los dos criterios.
   </details>
 </div>
 ```

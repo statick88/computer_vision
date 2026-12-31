@@ -47,6 +47,10 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 print("device:", device)
 ```
 
+Que el código importe las bibliotecas no implica que CUDA esté disponible. Mira el dispositivo que se imprime antes de entrenar.
+
+![Elaboración propia a partir de [PyTorch: instalación local](https://pytorch.org/get-started/locally/). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/entorno-torch.excalidraw){download="entorno-torch.excalidraw"}](../images/diagrams/4_transfer_learning/entorno-torch.svg){fig-alt="Diagrama de decisión: después de imprimir las versiones de torch y torchvision, torch.cuda.is_available() determina si el código usa cuda o cpu."}
+
 ## Paso 1 — Dataset: subconjunto de FashionMNIST
 
 Usamos tres clases visualmente distintas para que el transfer learning tenga una señal clara: `0 = tshirt`, `1 = trouser`, `7 = sneaker`.
@@ -103,7 +107,19 @@ test_dl  = DataLoader(test_ds,  batch_size=32)
 print("train/val/test:", len(train_ds), len(val_ds), len(test_ds))
 ```
 
+En el código de esta página, entrenamiento y validación toman tramos contiguos sin solaparse del split de entrenamiento; la prueba sale del split oficial de test.
+
+![Elaboración propia a partir de [FashionMNIST: dataset original](https://github.com/zalandoresearch/fashion-mnist). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/particiones-fashion.excalidraw){download="particiones-fashion.excalidraw"}](../images/diagrams/4_transfer_learning/particiones-fashion.svg){fig-alt="Por clase, las posiciones 0–249 del entrenamiento oficial se usan para entrenar y 250–289 para validar. La prueba toma 0–79 del test oficial. Totales: 750, 120 y 240."}
+
 **Verificación**: `train/val/test: 750 120 240`. Por clase, se reservan las primeras 250 muestras del split de entrenamiento para entrenar y las 40 siguientes para validar, sin solapamiento. La prueba usa el split de test de FashionMNIST. Al cargar cada muestra, `KEEP` convierte las etiquetas originales `0`, `1` y `7` en `0`, `1` y `2`, que corresponden a las tres salidas del clasificador.
+
+En la plantilla de Colab, comprueba que entrenamiento y validación no reutilicen imágenes.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab04-transfer-learning/lab4_transfer_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/lupa-lab-particiones.excalidraw){download="lupa-lab-particiones.excalidraw"}](../images/diagrams/4_transfer_learning/lupa-lab-particiones.svg){fig-alt="Captura de Colab con la comprobación de que entrenamiento y validación no comparten índices."}
+
+La misma plantilla conserva las estadísticas de normalización de ImageNet para las entradas de la red preentrenada.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab04-transfer-learning/lab4_transfer_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/lupa-lab-normalizacion.excalidraw){download="lupa-lab-normalizacion.excalidraw"}](../images/diagrams/4_transfer_learning/lupa-lab-normalizacion.svg){fig-alt="Captura de Colab con la normalización de entrada resaltada; usa la media y la desviación de ImageNet por canal."}
 
 ## Paso 2 — Congelar el backbone y reemplazar el clasificador
 
@@ -144,6 +160,10 @@ total, train = trainable_params(model)
 print(f"parámetros totales: {total:,}")
 print(f"entrenables:        {train:,} ({100*train/total:.2f}%)")
 ```
+
+El 3 final corresponde a los tres sesgos, uno por cada salida. Si aparecen unos 11 millones de entrenables, revisa el congelamiento.
+
+![Elaboración propia a partir de [PyTorch: tutorial de transferencia](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/cabeza-resnet.excalidraw){download="cabeza-resnet.excalidraw"}](../images/diagrams/4_transfer_learning/cabeza-resnet.svg){fig-alt="Cada salida, camiseta, pantalón y zapatilla, usa 512 pesos y un sesgo. La cabeza tiene 1 539 parámetros entrenables de unos 11,2 millones totales."}
 
 **Verificación**: en ResNet18 el total ronda los **11.2M** y los entrenables son **1,539** (`3 × 512 + 3`). Si obtienes ~11M entrenables, el congelamiento no se aplicó.
 
@@ -201,6 +221,10 @@ torch.manual_seed(0)
 model, h_frozen = fit(model, make_train_loader(), val_dl, epochs=5, lr=1e-3, device=device)
 ```
 
+Congelar los parámetros no congela por sí mismo las estadísticas de BatchNorm: las capas congeladas vuelven a modo de evaluación.
+
+![Elaboración propia a partir de [PyTorch: BatchNorm2d](https://pytorch.org/docs/stable/generated/torch.nn.BatchNorm2d.html). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/entrenamiento-validacion.excalidraw){download="entrenamiento-validacion.excalidraw"}](../images/diagrams/4_transfer_learning/entrenamiento-validacion.svg){fig-alt="Curva ilustrativa de exactitud de validación: las épocas 3 y 4 empatan en el máximo y se restaura la época 3, la primera que lo alcanzó."}
+
 **Verificación**: se restaura la primera época con mayor exactitud de validación, incluso si esta es cero. Tras llamar a `model.train()`, las BatchNorm congeladas vuelven a modo de evaluación: congelar los parámetros no basta para proteger sus estadísticas acumuladas. Aun con el backbone congelado, la pasada hacia delante recorre toda la red.
 
 ## Paso 4 — Fine-tuning selectivo con learning rate diferencial
@@ -241,9 +265,17 @@ ft_model, h_ft = fit_differential(ft_model, make_train_loader(), val_dl,
                                    epochs=5, device=device)
 ```
 
+Compara las curvas de validación: ajustar más pesos puede ayudar o empeorar. No atribuyas una caída solo a la tasa de aprendizaje.
+
+![Elaboración propia a partir de [PyTorch: grupos de parámetros del optimizador](https://pytorch.org/docs/stable/optim.html#per-parameter-options). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/ajuste-diferencial.excalidraw){download="ajuste-diferencial.excalidraw"}](../images/diagrams/4_transfer_learning/ajuste-diferencial.svg){fig-alt="La copia de la mejor época entrena layer4 con tasa 0,00001 y la cabeza con 0,001. El resto sigue fijo, con unos 8,4 millones de parámetros entrenables."}
+
 **Verificación**: tras descongelar `layer4`, los parámetros entrenables suben a **~8.4M** (de 11.2M totales). El ajuste parte de una copia del mejor modelo congelado. Puede mejorar o empeorar en validación; una caída no basta para atribuirla a la tasa de aprendizaje.
 
 **Pregunta guiada**: compara `h_frozen["val_acc"]` y `h_ft["val_acc"]`. ¿El fine-tuning aportó algo con 750 imágenes? ¿Qué cambiaría con 7,500?
+
+La plantilla de Colab usa las curvas de validación para comparar los dos regímenes de entrenamiento.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab04-transfer-learning/lab4_transfer_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/lupa-lab-ajuste.excalidraw){download="lupa-lab-ajuste.excalidraw"}](../images/diagrams/4_transfer_learning/lupa-lab-ajuste.svg){fig-alt="Captura de la plantilla de Colab que resalta la tarea de implementar congelación, ajuste parcial y curvas de validación."}
 
 ## Paso 5 — Benchmark: precisión vs costo
 
@@ -300,9 +332,17 @@ best = max(results, key=lambda r: (r["val_acc"], -r["latency_ms"]))
 print(f"Prueba final ({best['arch']}): {accuracy(candidates[best['arch']], test_dl):.4f}")
 ```
 
+El tamaño de pesos es una estimación, no el tamaño de un archivo guardado. Justifica con latencia medida si un modelo cabe en 30 ms por frame.
+
+![Elaboración propia a partir de [PyTorch: guía de benchmark](https://pytorch.org/tutorials/recipes/recipes/benchmark.html). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/benchmark-movil.excalidraw){download="benchmark-movil.excalidraw"}](../images/diagrams/4_transfer_learning/benchmark-movil.svg){fig-alt="ResNet18 congelado y ajustado tienen unos 11,2 M de parámetros cada uno; MobileNetV3-Small tiene unos 1,5 M. Se mide la latencia, se elige por validación con desempate por latencia y se prueba solo al elegido."}
+
 **Verificación**: con tres salidas, MobileNetV3-Small tiene **~1.5M** parámetros y ResNet18 **~11.2M**. `size_MB` estima los bytes de los parámetros, no el tamaño de un archivo serializado. No des por sentada una menor latencia: mídela. El ejemplo elige por mayor exactitud de validación sin redondear y, en caso de empate, menor latencia; luego evalúa una sola vez en prueba. No uses ese resultado para volver a elegir.
 
 **Pregunta guiada**: si tu aplicación corre en un teléfono con 30 ms de presupuesto por frame, ¿qué arquitectura eliges? ¿Qué dato de la tabla justifica la decisión?
+
+En la plantilla de Colab, respalda la recomendación con las mediciones del escenario elegido.
+
+![Elaboración propia sobre una captura de [Google Colab](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab04-transfer-learning/lab4_transfer_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/lupa-lab-recomendacion.excalidraw){download="lupa-lab-recomendacion.excalidraw"}](../images/diagrams/4_transfer_learning/lupa-lab-recomendacion.svg){fig-alt="Captura de Colab con la recomendación del laboratorio resaltada: debe justificarse con mediciones para el escenario elegido."}
 
 ## Entregables y rúbrica
 
@@ -320,6 +360,10 @@ Entrega `lab4_transfer_<tunombre>.ipynb` con:
 | Fine-tuning diferencial | 25% | LRs separados y comparación en validación | Implementa pero sin comparar | No implementa |
 | Benchmark | 25% | Latencia medida con warm-up, tabla completa y conclusiones | Mide parcialmente | Copia resultados sin medir |
 | Recomendación | 20% | Elige con criterio de costo y escenario | Recomienda sin justificar | Sin recomendación |
+
+La conclusión puede favorecer al modelo grande o al pequeño: informa también los resultados que contradigan tu hipótesis.
+
+![Elaboración propia a partir de [PyTorch: guía de benchmark](https://pytorch.org/tutorials/recipes/recipes/benchmark.html). [Descargar para Excalidraw](../images/diagrams/4_transfer_learning/entrega-evidencia.excalidraw){download="entrega-evidencia.excalidraw"}](../images/diagrams/4_transfer_learning/entrega-evidencia.svg){fig-alt="Una anotación relaciona la frase de recomendación con la tabla de parámetros, las curvas de validación y el benchmark; la exactitud de prueba se presenta aparte."}
 
 ::: {.callout-important}
 ## Honestidad técnica
