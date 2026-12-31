@@ -17,6 +17,8 @@ SETUP = "SETUP.html"
 LESSON = "modulos/modulo1/sesion1.html"
 LAB = "lab-practicos/1_opencv_fundamentos.html"
 COLAB_PAGES = {
+    "modulos/modulo3/sesion7.html": 7,
+    "lab-practicos/5_yolo_inferencia.html": 3,
     "modulos/modulo3/sesion6.html": 5,
     "modulos/modulo3/sesion8.html": 4, "lab-practicos/6_yolo_custom.html": 3,
                "modulos/modulo2/sesion5.html": 5, "lab-practicos/4_transfer_learning.html": 4,

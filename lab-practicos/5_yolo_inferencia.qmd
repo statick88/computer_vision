@@ -20,6 +20,9 @@ draft: false
 
 Los enlaces abren una revisión fija. Para ejecutar el cuaderno o guardar tu propia copia, inicia sesión en Google. Las plantillas conservan sus `TODO`.
 
+
+![Elaboración propia sobre una captura de [Google Colab: laboratorio](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab05-yolo-inference/lab5_yolo_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/lupa-presupuesto.excalidraw){download="lupa-presupuesto.excalidraw"}](../images/diagrams/5_yolo_inferencia/lupa-presupuesto.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con FPS = 20. FPS = 20 determina el presupuesto de 50 ms por cuadro. No es el rendimiento observado de YOLO."}
+
 ## Objetivos del laboratorio
 
 Al finalizar este laboratorio, serás capaz de:
@@ -46,6 +49,9 @@ import ultralytics
 print("ultralytics:", ultralytics.__version__)
 ```
 
+![Elaboración propia a partir de [Ultralytics: instalación](https://docs.ultralytics.com/quickstart/) y [Python: módulos](https://docs.python.org/3/tutorial/modules.html). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/entorno.excalidraw){download="entorno.excalidraw"}](../images/diagrams/5_yolo_inferencia/entorno.svg){fig-alt="La instalación deja disponibles Ultralytics, OpenCV, NumPy y Matplotlib. El bloque siguiente importa los paquetes en el kernel activo e imprime la versión de Ultralytics para documentar el entorno."}
+
+
 ## Paso 1 — Cargar el modelo e inspeccionarlo
 
 ```python
@@ -54,6 +60,9 @@ model.info()                  # capas, parámetros, GFLOPs
 print("clases:", len(model.names))
 print("primeras 10:", {k: model.names[k] for k in list(model.names)[:10]})
 ```
+
+![Elaboración propia a partir de [Ultralytics: YOLO11](https://docs.ultralytics.com/models/yolo11/) y [Lin et al.: Microsoft COCO](https://arxiv.org/abs/1405.0312). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/leer-ficha-yolo.excalidraw){download="leer-ficha-yolo.excalidraw"}](../images/diagrams/5_yolo_inferencia/leer-ficha-yolo.svg){fig-alt="Los pesos yolo11n.pt definen el modelo. La ficha de YOLO11 reporta 2,6 millones de parámetros y 6,5 GFLOPs a 640 por 640; el mapa COCO tiene 80 clases. Ninguno de esos datos mide la latencia de tu dispositivo."}
+
 
 **Verificación**: `model.info()` reporta **~2.6M parámetros** y **~6.5 GFLOPs** a 640×640. `len(model.names)` es **80** (clases COCO).
 
@@ -82,6 +91,9 @@ conf = r.boxes.conf.cpu().numpy()   # (N,) confianza 0..1
 cls  = r.boxes.cls.cpu().numpy().astype(int)  # (N,) índice de clase
 print(xyxy.shape, conf.shape, cls.shape)
 ```
+
+![Elaboración propia a partir de [Ultralytics: Results](https://docs.ultralytics.com/reference/engine/results/) y [OpenCV: códecs de imagen](https://docs.opencv.org/4.x/d4/da8/group__imgcodecs.html). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/separar-boxes.excalidraw){download="separar-boxes.excalidraw"}](../images/diagrams/5_yolo_inferencia/separar-boxes.svg){fig-alt="Una caja de ejemplo del bus asocia su fila de cuatro coordenadas a un score y una clase. Las dimensiones son N por 4, N y N. orig_shape es alto por ancho de la imagen original; los tiempos están en Results.speed."}
+
 
 **Verificación**: en `bus.jpg` aparecen **4 detecciones** (personas y autobús). `speed` trae tres claves: `preprocess`, `inference`, `postprocess`.
 
@@ -119,6 +131,9 @@ plt.imshow(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB))
 plt.axis("off"); plt.show()
 ```
 
+![Elaboración propia a partir de [OpenCV: dibujo](https://docs.opencv.org/4.x/d6/d6e/group__imgproc__draw.html) y [OpenCV: códecs de imagen](https://docs.opencv.org/4.x/d4/da8/group__imgcodecs.html) y [Matplotlib: imshow](https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.imshow.html). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/cajas-colores-y-conteo.excalidraw){download="cajas-colores-y-conteo.excalidraw"}](../images/diagrams/5_yolo_inferencia/cajas-colores-y-conteo.svg){fig-alt="names traduce los índices de clase para contar detecciones. La imagen BGR se copia para dibujar cajas y etiquetas, y se mantiene en BGR al guardar con OpenCV. Antes de mostrar con Matplotlib se invierten los extremos de la tripleta para pasar a RGB."}
+
+
 **Verificación**: la imagen muestra las mismas cajas que `r.plot()` (que usa el dibujo interno de Ultralytics). Compara ambas: tu función debe reproducir el resultado.
 
 **Pregunta guiada**: OpenCV trabaja en BGR y Matplotlib espera RGB. ¿Dónde exactamente convertiste y qué habría pasado si no lo hubieras hecho? (Pista: los colores de la imagen, no las cajas.)
@@ -141,6 +156,9 @@ for g in grid:
     print(f"{g['conf']:>5} {g['iou']:>5} {g['n']:>6} {g['n_personas']:>9}")
 ```
 
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/) y [Ultralytics: NMS](https://docs.ultralytics.com/reference/utils/nms/). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/barrido-conf-iou.excalidraw){download="barrido-conf-iou.excalidraw"}](../images/diagrams/5_yolo_inferencia/barrido-conf-iou.svg){fig-alt="Matriz de cuatro umbrales de confianza por tres de IoU. Para comparar confianza se lee una columna; para comparar NMS se lee una fila. Se anotan los conteos observados, no se infieren falsos positivos o negativos sin referencia."}
+
+
 **Verificación**: al subir `conf` el número de detecciones **baja** (se descartan cajas débiles). Al subir `iou`, el número **sube o se mantiene** (NMS es menos agresivo y conserva cajas solapadas).
 
 **Pregunta guiada**: en un sistema de conteo de personas, ¿qué error es más caro: perder una persona (FN) o duplicarla (FP)? ¿Cómo ajustarías los dos umbrales según esa respuesta?
@@ -157,6 +175,9 @@ print("filtrado:", Counter(model.names[int(c)] for c in res_filtered.boxes.cls))
 res_agn = model("bus.jpg", agnostic_nms=True, verbose=False)[0]
 print("agnóstico:", len(res_agn.boxes))
 ```
+
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/) y [Ultralytics: NMS](https://docs.ultralytics.com/reference/utils/nms/). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/clases-y-nms.excalidraw){download="clases-y-nms.excalidraw"}](../images/diagrams/5_yolo_inferencia/clases-y-nms.svg){fig-alt="El selector classes con 0 y 5 conserva person y bus y excluye otras clases. En una escena ilustrativa distinta, una persona sobre una motocicleta está muy solapada con ella. NMS por clase puede conservar ambas cajas y un NMS agnóstico puede eliminar una detección válida."}
+
 
 **Verificación**: el filtrado deja solo `person` y `bus` (sin semáforos ni señales de tránsito). En `bus.jpg` el NMS agnóstico suele dar el mismo número; su efecto se ve cuando dos clases compiten por el mismo objeto.
 
@@ -197,6 +218,9 @@ try:
 finally:
     cap.release()
 ```
+
+![Elaboración propia a partir de [OpenCV: VideoWriter](https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoWriter.html) y [Lin et al.: Microsoft COCO](https://arxiv.org/abs/1405.0312) y [Cuaderno del laboratorio](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab05-yolo-inference/lab5_yolo_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/control-negativo.excalidraw){download="control-negativo.excalidraw"}](../images/diagrams/5_yolo_inferencia/control-negativo.svg){fig-alt="Tres cuadros ilustran el círculo moviéndose hacia la derecha y el rectángulo hacia la izquierda. No son objetos objetivo de COCO. Cero cajas es válido; una alarma se revisa como posible falso positivo. Este clip no permite estimar el recall."}
+
 
 **Verificación**: `fotogramas: 80 fps: 20.0`.
 
@@ -246,6 +270,9 @@ print(f"FPS del bucle de video: {len(lat) / elapsed:.1f}")
 print(f"detecciones por fotograma: {np.mean(n_det):.1f}")
 ```
 
+![Elaboración propia a partir de [Ultralytics: Results](https://docs.ultralytics.com/reference/engine/results/) y [Python: perf_counter](https://docs.python.org/3/library/time.html#time.perf_counter) y [OpenCV: VideoWriter](https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoWriter.html). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/presupuesto-50-ms.excalidraw){download="presupuesto-50-ms.excalidraw"}](../images/diagrams/5_yolo_inferencia/presupuesto-50-ms.svg){fig-alt="A 20 FPS hay 50 ms por fotograma. El cronómetro de latencia del lab va desde la lectura hasta el retorno de write; el FPS del bucle también incluye el conteo y el intento final de lectura. No incluye el vaciado final ni la apertura, y el primer fotograma no tiene calentamiento previo."}
+
+
 **Verificación**: la latencia por fotograma va desde `cap.read()` hasta el retorno de `writer.write()` e incluye la llamada a YOLO y el dibujo. Los FPS efectivos del bucle dividen los fotogramas procesados por el tiempo de pared del bucle, que también incluye el conteo y el último intento de lectura. Ninguna de las dos mediciones incluye la apertura ni el vaciado final del codificador. La medición sí incluye la primera predicción: indica que no hubo calentamiento explícito en este paso. `res.speed["inference"]`, en cambio, solo mide la inferencia. Para la fuente de 20 FPS, compara el rendimiento del bucle con 20 FPS y usa el p95 para ver si las demoras puntuales superan el presupuesto de 50 ms por fotograma.
 
 **Pregunta guiada**: si el video fuente es de 20 FPS, ¿el sistema procesa en tiempo real? ¿Qué harías para alcanzarlo: modelo más pequeño, entrada más pequeña, saltar frames o GPU?
@@ -271,6 +298,9 @@ for i, res in enumerate(model("demo.mp4", stream=True, verbose=False)):
 # cap.release(); cv2.destroyAllWindows()
 ```
 
+![Elaboración propia a partir de [Ultralytics: Predict](https://docs.ultralytics.com/modes/predict/) y [OpenCV: VideoCapture](https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoCapture.html). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/consumir-stream.excalidraw){download="consumir-stream.excalidraw"}](../images/diagrams/5_yolo_inferencia/consumir-stream.svg){fig-alt="Con stream=True el generador de video entrega un Results por fotograma, incluso si está vacío; el bucle de prueba puede parar sin acumular el video. La webcam de OpenCV exige ejecución local."}
+
+
 **Verificación**: `stream=True` devuelve un generador; el primer elemento ya es un `Results`, aunque no contenga detecciones. Sin `stream=True`, Ultralytics procesa todo el video antes de devolver la lista.
 
 **Pregunta guiada**: ¿por qué `stream=True` importa más en un video de 10 minutos que en uno de 80 frames? Piensa en memoria y en cuándo puedes empezar a mostrar resultados.
@@ -284,6 +314,13 @@ Entrega `lab5_yolo_<tunombre>.ipynb` con:
 3. **Barrido de umbrales**: tabla completa `conf × iou → n`, gráfica del conteo y conclusión de qué umbrales usarías para conteo de personas.
 4. **Video**: `demo_annotated.mp4` generado, latencia media/p95 y FPS efectivo, con diagnóstico de si cumple 20 FPS.
 5. **Auditoría manual de errores**: elige 3 fotogramas con objetos de clases COCO de otro clip (por ejemplo, el paneo sobre `bus.jpg` de la Sesión 7). Antes de consultar las predicciones, dibuja y etiqueta a mano las cajas de referencia de todos los objetos de las clases que vas a auditar. Empareja las predicciones en orden de confianza con cajas libres de la misma clase e IoU ≥ 0.5; cada anotación se usa una vez. Registra las predicciones sin pareja como FP y las anotaciones sin recuperar como FN. Muestra la evidencia por fotograma, incluso cuando no haya errores. Reporta aparte cualquier falsa alarma del control negativo de figuras.
+
+![Elaboración propia a partir de [Cuaderno del laboratorio](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab05-yolo-inference/lab5_yolo_submission.ipynb) y [Lin et al.: Microsoft COCO](https://arxiv.org/abs/1405.0312) y [COCO: evaluación de detección](https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/cocoeval.py). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/auditar-otro-clip.excalidraw){download="auditar-otro-clip.excalidraw"}](../images/diagrams/5_yolo_inferencia/auditar-otro-clip.svg){fig-alt="El clip de figuras solo informa sobre falsas alarmas. En otro clip se anotan las referencias COCO de tres cuadros antes de ver predicciones. En un ejemplo esquemático, una predicción coincide con una referencia y se anota TP, otra queda libre como FP y una referencia sin pareja queda como FN. Se empareja por confianza, misma clase e IoU de al menos 0,5."}
+
+![Elaboración propia sobre una captura de [Google Colab: laboratorio](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab05-yolo-inference/lab5_yolo_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/lupa-implementar-lab.excalidraw){download="lupa-implementar-lab.excalidraw"}](../images/diagrams/5_yolo_inferencia/lupa-implementar-lab.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con Results. El TODO enlaza lectura de Results, barrido, video y auditoría. Audita otro clip con objetos COCO, no solo el video de figuras."}
+
+![Elaboración propia sobre una captura de [Google Colab: laboratorio](https://github.com/statick88/computer_vision_practicas/blob/58f91b154ddcfb2b8d4d2c0602c69fb7c492c246/lab05-yolo-inference/lab5_yolo_submission.ipynb). [Descargar para Excalidraw](../images/diagrams/5_yolo_inferencia/lupa-verificar-lab.excalidraw){download="lupa-verificar-lab.excalidraw"}](../images/diagrams/5_yolo_inferencia/lupa-verificar-lab.svg){fig-alt="Captura oscura auténtica de la celda de Colab. La flecha señala la fila con mediciones reales. Conserva una observación por fotograma válido y reporta los tiempos que mediste, incluso si el bucle no alcanza 20 FPS."}
+
 
 | Criterio | Peso | Excelente (4) | Adecuado (3) | Insuficiente (1–2) |
 |---|---|---|---|---|
