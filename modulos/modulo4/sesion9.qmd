@@ -74,21 +74,21 @@ Un punto sutil: en segmentación **de instancias**, dos vasos vecinos tienen má
 
 ### 9.2 Pérdidas por píxel: entropía cruzada y Dice
 
-La salida de una red de segmentación es un tensor de logits $z \in \mathbb{R}^{C \times H \times W}$. Se aplica *softmax* por píxel y se compara con la máscara verdadera $y \in \{1,\dots,C\}^{H \times W}$. La **entropía cruzada por píxel ponderada** es:
+Por imagen, la red devuelve logits $z \in \mathbb{R}^{C \times H \times W}$ y la máscara contiene índices $y \in \{0,\dots,C-1\}^{H \times W}$. En `CrossEntropyLoss(weight=..., reduction="mean")`, la **entropía cruzada ponderada** es:
 
 <div class="formula-box">
 
-$$\mathcal{L}_{\text{CE}} = -\frac{1}{HW}\sum_{i=1}^{HW} \omega_{y_i}\,\log p_{i,\,y_i}$$
+$$\mathcal{L}_{\text{CE}} = -\frac{\sum_i \omega_{y_i}\,\log p_{i,\,y_i}}{\sum_i \omega_{y_i}}$$
 
 </div>
 
-donde $p_{i,c}$ es la probabilidad softmax del píxel $i$ en la clase $c$ y $\omega_c$ es un peso por clase (frecuentemente inverso a su frecuencia). Sin ponderar, el 95 % de los píxeles de fondo hace que la red prefiera predecir fondo casi siempre.
+Aquí $i$ recorre los píxeles del lote, $p_{i,c}$ es su probabilidad *softmax* y $\omega_c$ es el peso de clase. El denominador suma los pesos de las etiquetas verdaderas; con pesos unitarios es el número de píxeles del lote. Pasa los logits directamente a `CrossEntropyLoss`. Sin ponderar, un fondo muy frecuente puede dominar la pérdida.
 
 El **coeficiente de Dice** mide solapamiento entre la máscara predicha $P$ y la verdadera $G$:
 
 <div class="formula-box">
 
-$$\text{Dice} = \frac{2|P \cap G|}{|P| + |G|}, \qquad \mathcal{L}_{\text{Dice}} = 1 - \frac{1}{C}\sum_{c=1}^{C} \frac{2\sum_i p_{i,c}\,g_{i,c} + \epsilon}{\sum_i p_{i,c} + \sum_i g_{i,c} + \epsilon}$$
+$$\text{Dice} = \frac{2|P \cap G|}{|P| + |G|}, \qquad \mathcal{L}_{\text{Dice}} = 1 - \frac{1}{C}\sum_{c=0}^{C-1} \frac{2\sum_i p_{i,c}\,g_{i,c} + \epsilon}{\sum_i p_{i,c} + \sum_i g_{i,c} + \epsilon}$$
 
 </div>
 
@@ -104,8 +104,9 @@ La **U-Net** (Ronneberger et al., 2015) nació para segmentación biomédica con
 
 <div class="formula-box">
 
-Para una entrada divisible por $2^k$ (p. ej., $96 \times 96$ con $k=2$):
-$$H_{\text{out}} = H_{\text{in}} \cdot 2^k \text{ (ida y vuelta)} \;\Rightarrow\; H = W \text{ moderados y múltiplos de } 2^k.$$
+Con $k$ reducciones a la mitad y $k$ duplicaciones, si $H$ y $W$ son múltiplos de $2^k$:
+$$H_{\text{cuello}} = H_{\text{in}} / 2^k, \qquad H_{\text{out}} = H_{\text{cuello}} \cdot 2^k = H_{\text{in}}.$$
+Lo mismo vale para el ancho. Aquí cada eje sigue $96 \to 48 \to 24 \to 48 \to 96$; los saltos concatenan canales a igual resolución.
 
 </div>
 
@@ -302,7 +303,7 @@ print("Pérdida inicial:", round(float(total_loss(model(xb), yb)), 4))
 
 En este ejemplo, la matriz de confusión acumula todos los píxeles de validación **antes** de calcular las métricas. Si una clase no aparece en ninguna máscara de referencia ni predicha, su unión es cero: su IoU y Dice se muestran como **N/D** (no definido) y la clase se omite del promedio. Si aparece solo en la referencia o solo en la predicción, la unión es positiva: su IoU y Dice valen **0** y la clase sí cuenta en el promedio cuando corresponde.
 
-El mIoU macro da el mismo peso a cada clase con IoU definido. Reportamos dos variantes: **con fondo**, que puede incluir la clase 0, y **sin fondo**, que promedia solo las clases de objeto (1 y 2). Si no queda ninguna clase elegible, esa variante se muestra como **N/D**, no como 0.
+El mIoU macro da el mismo peso a cada clase con IoU definido. Reportamos dos variantes: **con fondo**, que puede incluir la clase 0, y **sin fondo**, que promedia solo las clases de objeto (1 y 2). Si no queda ninguna clase elegible, esa variante se muestra como **N/D**, no como 0. L07 conserva otra convención: asigna IoU y Dice de 0 a una clase ausente en ambas máscaras y la incluye en su mIoU. Si se evalúan las mismas tres clases, con fondo y círculo perfectos y sin cuadrados, el mIoU con fondo es 1 aquí y 2/3 con la convención de L07.
 
 ```python
 def train_one_epoch(model, loader, opt):
@@ -373,7 +374,7 @@ import matplotlib.pyplot as plt
 @torch.no_grad()
 def show_preds(model, ds, n=4):
     model.eval()
-    fig, axes = plt.subplots(n, 3, figsize=(7, 2.3 * n))
+    fig, axes = plt.subplots(n, 3, figsize=(7, 2.3 * n), squeeze=False)
     for i in range(n):
         x, y = ds[i]
         pred = model(x[None]).argmax(dim=1)[0]

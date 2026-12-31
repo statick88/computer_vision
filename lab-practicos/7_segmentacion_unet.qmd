@@ -203,12 +203,19 @@ loss, ce_v, dice_v = seg_loss(logits, yb.to(device))
 print(f"loss={loss.item():.4f}  ce={ce_v:.4f}  dice_loss={dice_v:.4f}")
 ```
 
-**Verificación**: `loss` es un escalar finito y `dice_loss` cae de ~1 hacia 0 al aprender. Comprueba en un tensor perfecto:
+**Verificación**: `loss` debe ser finita. El Dice suave ignora el fondo, pero no las clases de objeto ausentes: sin píxeles verdaderos, su coeficiente es $\epsilon/(\sum p + \epsilon)$. Incluso con `argmax` perfecto, *softmax* puede dejar masa residual en esas clases.
 
 ```python
-perfect = F.one_hot(yb.to(device), 4).permute(0, 3, 1, 2).float() * 20
-print("dice_loss perfecta:", multiclass_dice_loss(perfect, yb.to(device)).item())  # ~0
+target = torch.tensor([[[0, 1]]], device=device)  # sin clases 2 ni 3
+scores = F.one_hot(target, 4).permute(0, 3, 1, 2).float()
+residual = multiclass_dice_loss(scores * 20, target).item()
+perfect = multiclass_dice_loss(scores * 100, target).item()
+print("dice_loss con argmax correcto:", residual)
+print("dice_loss perfecta:", perfect)  # ~0 con softmax saturado
+assert 0 <= perfect < 1e-6 < residual
 ```
+
+Los logits saturados son solo para esta prueba, no para entrenar.
 
 **Pregunta guiada**: el fondo ocupa el ~90% de los píxeles. ¿Por qué la `CrossEntropy` sola tiende a predecir todo fondo y qué aporta `Dice` ponderando las clases minoritarias?
 
@@ -244,7 +251,7 @@ iou0, miou0 = metrics_from_confusion(compute_confusion(model, val_dl), CLASSES)
 print(f"mIoU inicial (sin entrenar): {miou0:.3f}")
 ```
 
-**Verificación**: obtienes una tabla de 4 filas (fondo + 3 clases) y un `mIoU` inicial bajo. En un modelo perfecto cada fila de la matriz de confusión tiene todo en la diagonal (IoU=1).
+**Verificación**: obtienes una tabla de 4 filas (fondo + 3 clases). Con predicciones perfectas, cada clase presente tiene IoU y Dice de 1. Si una clase no aparece ni en la referencia ni en la predicción, este laboratorio le asigna 0 en ambas métricas y la incluye en `mIoU`; la Sesión 9 la muestra como **N/D** y la excluye. Si aparece solo en una máscara, ambas convenciones le asignan 0 y la incluyen.
 
 **Pregunta guiada**: `mIoU` promedia las 4 clases por igual. ¿Qué clase domina el promedio si el modelo falla en `triangulo` (la más pequeña)? ¿Qué métrica adicional reportarías? (pista: frecuencia de cada clase)
 
