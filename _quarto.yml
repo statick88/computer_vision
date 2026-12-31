@@ -1,6 +1,8 @@
 project:
   type: book
   output-dir: docs
+  resources:
+    - js/code-lens.js
 
 book:
   title: "Computer Vision - De Píxeles a IA Multimodal"
@@ -81,7 +83,17 @@ book:
 format:
   html:
     theme: [solar, theme.scss]
-    css: css/styles.css
+    css: [css/styles.css, css/code-lens.css]
+    include-after-body:
+      text: |
+        <script>
+          (() => {
+            const offset = document.querySelector('meta[name="quarto:offset"]')?.content || './';
+            const script = document.createElement('script');
+            script.src = offset + 'js/code-lens.js';
+            document.head.append(script);
+          })();
+        </script>
     toc: true
     number-sections: true
     code-copy: true

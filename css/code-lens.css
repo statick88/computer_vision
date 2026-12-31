@@ -1,0 +1,82 @@
+/* A Colab-inspired palette scoped to the control and the enlarged Python block. */
+main .code-lens-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 44px;
+    margin-block: 0.25rem 0.45rem;
+    padding: 0.35em 0.85em;
+    border: 1px solid #aab4c2;
+    border-radius: 0.5rem;
+    background: #25272c;
+    color: #f1f3f4;
+    font: 600 0.875rem/1.4 system-ui, sans-serif;
+    cursor: pointer;
+}
+
+main .code-lens-button:hover { background: #3c4043; }
+
+main .code-lens-button[aria-pressed="true"] {
+    border-color: #fdd663;
+    background: #383027;
+    color: #fdd663;
+}
+
+main .code-lens-button:focus-visible {
+    outline: 2px solid #fdd663;
+    outline-offset: 2px;
+}
+
+.code-lens-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 1.05em;
+    height: 1.05em;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.code-lens-icon::before { content: "+"; }
+
+.code-lens-button[aria-pressed="true"] .code-lens-icon::before { content: "−"; }
+
+.code-lens-icon::after {
+    position: absolute;
+    right: -0.3em;
+    bottom: -0.14em;
+    width: 0.4em;
+    height: 2px;
+    background: currentColor;
+    transform: rotate(45deg);
+    content: "";
+}
+
+main pre.code-lens-enlarged {
+    background: #202124;
+    color: #e8eaed;
+    font-size: 1.125rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    outline: 1px solid #fdd663;
+    outline-offset: -1px;
+}
+
+main pre.code-lens-enlarged > code {
+    color: inherit;
+    font-size: inherit;
+}
+
+main pre.code-lens-enlarged code span { color: inherit; }
+main pre.code-lens-enlarged code span:is(.kw, .cf, .im, .op) { color: #c5adff; }
+main pre.code-lens-enlarged code span:is(.st, .vs, .ch, .ss) { color: #a8dab5; }
+main pre.code-lens-enlarged code span:is(.co, .cv, .do, .an) { color: #adb9c9; }
+main pre.code-lens-enlarged code span:is(.bu, .fu, .at) { color: #aecbfa; }
+main pre.code-lens-enlarged code span:is(.dv, .bn, .fl, .cn) { color: #fdd663; }
+
+main:has(#guia-colab) code:not(pre code) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
