@@ -1,4 +1,4 @@
-/* A Colab-inspired palette scoped to the control and the enlarged Python block. */
+/* Colab-inspired palette for the screenshot magnifier. */
 main .code-lens-button {
     display: inline-flex;
     align-items: center;
@@ -54,27 +54,20 @@ main .code-lens-button:focus-visible {
     content: "";
 }
 
-main pre.code-lens-enlarged {
+main .code-lens-crop {
+    margin-block: 0.25rem 0.75rem;
+    border: 2px solid #fdd663;
+    border-radius: 0.5rem;
     background: #202124;
-    color: #e8eaed;
-    font-size: 1.125rem;
-    line-height: 1.55;
-    overflow-x: auto;
-    outline: 1px solid #fdd663;
-    outline-offset: -1px;
+    overflow: hidden;
 }
 
-main pre.code-lens-enlarged > code {
-    color: inherit;
-    font-size: inherit;
+main .code-lens-crop > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: hidden;
 }
-
-main pre.code-lens-enlarged code span { color: inherit; }
-main pre.code-lens-enlarged code span:is(.kw, .cf, .im, .op) { color: #c5adff; }
-main pre.code-lens-enlarged code span:is(.st, .vs, .ch, .ss) { color: #a8dab5; }
-main pre.code-lens-enlarged code span:is(.co, .cv, .do, .an) { color: #adb9c9; }
-main pre.code-lens-enlarged code span:is(.bu, .fu, .at) { color: #aecbfa; }
-main pre.code-lens-enlarged code span:is(.dv, .bn, .fl, .cn) { color: #fdd663; }
 
 main:has(#guia-colab) code:not(pre code) {
     white-space: normal;
